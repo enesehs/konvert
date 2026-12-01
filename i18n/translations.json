@@ -867,819 +867,976 @@
         "de": "Konvertieren",
         "fr": "Convertir",
         "es": "Convertir",
-        "en": "Convert"
+        "en": "Convert",
+        "ru": "Конвертация"
       },
       "tab_history": {
         "tr": "İşlem Günlüğü",
         "de": "Verlauf",
         "fr": "Historique",
         "es": "Historial",
-        "en": "History"
+        "en": "History",
+        "ru": "История"
       },
       "tab_about": {
         "tr": "Hakkında",
         "de": "Über",
         "fr": "À propos",
         "es": "Acerca de",
-        "en": "About"
+        "en": "About",
+        "ru": "О программе"
       },
       "tab_settings": {
         "tr": "Ayarlar",
         "de": "Einstellungen",
         "fr": "Paramètres",
         "es": "Configuración",
-        "en": "Settings"
+        "en": "Settings",
+        "ru": "Настройки"
       },
       "cat_photos": {
         "tr": "Görseller",
         "de": "Bilder",
         "fr": "Images",
         "es": "Imágenes",
-        "en": "Photos"
+        "en": "Photos",
+        "ru": "Фото"
       },
       "cat_videos": {
         "tr": "Videolar",
         "de": "Videos",
         "fr": "Vidéos",
         "es": "Videos",
-        "en": "Videos"
+        "en": "Videos",
+        "ru": "Видео"
       },
       "cat_music": {
         "tr": "Müzikler",
         "de": "Audio",
         "fr": "Audio",
         "es": "Audio",
-        "en": "Audio"
+        "en": "Audio",
+        "ru": "Аудио"
       },
       "cat_documents": {
         "tr": "Belgeler",
         "de": "Dokumente",
         "fr": "Documents",
         "es": "Documentos",
-        "en": "Documents"
+        "en": "Documents",
+        "ru": "Документы"
       },
       "card_actions": {
         "tr": "Sağ Tık Menüsü Eylemleri",
         "de": "Aktionen im Kontextmenü",
         "fr": "Actions du menu contextuel",
         "es": "Acciones del menú contextual",
-        "en": "Context Menu Actions"
+        "en": "Context Menu Actions",
+        "ru": "Действия контекстного меню"
       },
       "card_photo_comp": {
         "tr": "Görsel Kalite ve Sıkıştırma",
         "de": "Bildqualität & Komprimierung",
         "fr": "Qualité d'image et compression",
         "es": "Calidad de imagen y compresión",
-        "en": "Image Quality & Compression"
+        "en": "Image Quality & Compression",
+        "ru": "Качество и сжатие изображений"
       },
       "card_video_comp": {
         "tr": "Video Sıkıştırma Parametreleri",
         "de": "Videokomprimierung",
         "fr": "Compression vidéo",
         "es": "Compresión de video",
-        "en": "Video Compression"
+        "en": "Video Compression",
+        "ru": "Сжатие видео"
       },
       "card_audio_comp": {
         "tr": "Ses Kalite Ayarları",
         "de": "Audioqualität",
         "fr": "Qualité audio",
         "es": "Calidad de audio",
-        "en": "Audio Quality"
+        "en": "Audio Quality",
+        "ru": "Качество аудио"
       },
       "card_doc_comp": {
         "tr": "Belge İşleme Parametreleri",
         "de": "Dokumentenverarbeitung",
         "fr": "Traitement des documents",
         "es": "Procesamiento de documentos",
-        "en": "Document Processing"
+        "en": "Document Processing",
+        "ru": "Обработка документов"
       },
       "card_general_settings": {
         "tr": "Genel Tercihler",
         "de": "Allgemeine Einstellungen",
         "fr": "Préférences générales",
         "es": "Preferencias generales",
-        "en": "General Preferences"
+        "en": "General Preferences",
+        "ru": "Общие настройки"
       },
       "card_process_monitor": {
         "tr": "Aktif Görev İzleyici",
         "de": "Aktive Prozessüberwachung",
         "fr": "Surveillance des tâches",
         "es": "Monitor de tareas activas",
-        "en": "Active Task Monitor"
+        "en": "Active Task Monitor",
+        "ru": "Монитор активных задач"
       },
       "card_desktop_integration": {
         "tr": "Masaüstü Entegrasyonları & Sistem Sağlığı",
         "de": "Desktop-Integrationen & Systemstatus",
         "fr": "Intégrations de bureau & Santé du système",
         "es": "Integraciones de escritorio y estado",
-        "en": "Desktop Integrations & System Health"
+        "en": "Desktop Integrations & System Health",
+        "ru": "Интеграция с рабочим столом и состояние системы"
       },
       "lbl_photo_quality": {
         "tr": "Varsayılan Görsel Kalitesi:",
         "de": "Standard-Bildqualität:",
         "fr": "Qualité d'image par défaut :",
         "es": "Calidad de imagen predeterminada:",
-        "en": "Default Image Quality:"
+        "en": "Default Image Quality:",
+        "ru": "Качество изображения по умолчанию:"
       },
       "lbl_lossless_photo": {
         "tr": "Kayıpsız Modu Zorla",
         "de": "Verlustfreien Modus erzwingen",
         "fr": "Forcer le mode sans perte",
         "es": "Forzar modo sin pérdidas",
-        "en": "Force Lossless Mode"
+        "en": "Force Lossless Mode",
+        "ru": "Принудительный режим без потерь"
       },
       "lbl_video_crf": {
         "tr": "CRF Kalitesi:",
         "de": "CRF-Qualität:",
         "fr": "Qualité CRF :",
         "es": "Calidad CRF:",
-        "en": "CRF Quality:"
+        "en": "CRF Quality:",
+        "ru": "Качество CRF:"
       },
       "lbl_video_preset": {
         "tr": "Sıkıştırma Hız / Önayar:",
         "de": "Geschwindigkeit / Preset:",
         "fr": "Vitesse / Préréglage :",
         "es": "Velocidad / Ajuste:",
-        "en": "Compression Speed / Preset:"
+        "en": "Compression Speed / Preset:",
+        "ru": "Скорость сжатия / пресет:"
       },
       "lbl_video_hwaccel": {
         "tr": "Donanım Hızlandırma (GPU):",
         "de": "Hardwarebeschleunigung (GPU):",
         "fr": "Accélération matérielle (GPU) :",
         "es": "Aceleración por hardware (GPU):",
-        "en": "Hardware Acceleration (GPU):"
+        "en": "Hardware Acceleration (GPU):",
+        "ru": "Аппаратное ускорение (GPU):"
       },
       "hwaccel_auto": {
         "tr": "Otomatik (VA-API / NVENC)",
         "de": "Automatisch (VA-API / NVENC)",
         "fr": "Automatique (VA-API / NVENC)",
         "es": "Automático (VA-API / NVENC)",
-        "en": "Auto (VA-API / NVENC)"
+        "en": "Auto (VA-API / NVENC)",
+        "ru": "Авто (VA-API / NVENC)"
       },
       "hwaccel_none": {
         "tr": "Devre Dışı (Sadece CPU)",
         "de": "Deaktiviert (Nur CPU)",
         "fr": "Désactivé (CPU uniquement)",
         "es": "Desactivado (Solo CPU)",
-        "en": "Disabled (CPU Only)"
+        "en": "Disabled (CPU Only)",
+        "ru": "Выключено (только CPU)"
       },
       "lbl_video_lossless": {
         "tr": "Kayıpsız Video Modu",
         "de": "Verlustfreier Videomodus",
         "fr": "Mode vidéo sans perte",
         "es": "Modo de video sin pérdidas",
-        "en": "Lossless Video Mode"
+        "en": "Lossless Video Mode",
+        "ru": "Режим видео без потерь"
       },
       "lbl_audio_bitrate": {
         "tr": "Hedef Ses Bitrate:",
         "de": "Ziel-Bitrate:",
         "fr": "Débit audio cible :",
         "es": "Tasa de bits de audio:",
-        "en": "Target Audio Bitrate:"
+        "en": "Target Audio Bitrate:",
+        "ru": "Целевой битрейт аудио:"
       },
       "lbl_pdf_dpi": {
         "tr": "PDF Döküm Çözünürlüğü (DPI):",
         "de": "PDF-Auflösung (DPI):",
         "fr": "Résolution de rendu PDF (DPI) :",
         "es": "Resolución de renderizado PDF (DPI):",
-        "en": "PDF Render Resolution (DPI):"
+        "en": "PDF Render Resolution (DPI):",
+        "ru": "Разрешение отрисовки PDF (DPI):"
       },
       "lbl_output_dir": {
         "tr": "Varsayılan Çıktı Klasörü:",
         "de": "Standard-Ausgabeverzeichnis:",
         "fr": "Dossier de sortie par défaut :",
         "es": "Carpeta de salida predeterminada:",
-        "en": "Default Output Directory:"
+        "en": "Default Output Directory:",
+        "ru": "Папка вывода по умолчанию:"
       },
       "lbl_naming_mode": {
         "en": "Output File Naming:",
         "tr": "Çıktı Dosya Adlandırma:",
         "de": "Dateinamensschema:",
         "fr": "Nommage des fichiers :",
-        "es": "Nombre del archivo de salida:"
+        "es": "Nombre del archivo de salida:",
+        "ru": "Именование выходных файлов:"
       },
       "opt_naming_replace": {
         "en": "Replace extension (image.jxl)",
         "tr": "Uzantıyı değiştir (image.jxl)",
         "de": "Erweiterung ersetzen (image.jxl)",
         "fr": "Remplacer l'extension (image.jxl)",
-        "es": "Reemplazar extensión (image.jxl)"
+        "es": "Reemplazar extensión (image.jxl)",
+        "ru": "Заменить расширение (image.jxl)"
       },
       "opt_naming_append": {
         "en": "Keep original extension (image.png.jxl)",
         "tr": "Orijinal uzantıyı koru (image.png.jxl)",
         "de": "Originalerweiterung behalten (image.png.jxl)",
         "fr": "Conserver l'extension d'origine (image.png.jxl)",
-        "es": "Conservar extensión original (image.png.jxl)"
+        "es": "Conservar extensión original (image.png.jxl)",
+        "ru": "Сохранить исходное расширение (image.png.jxl)"
       },
       "lbl_output_dir_default": {
         "tr": "Varsayılan (Girdi dosyasının bulunduğu klasör)",
         "de": "Standard (Ordner der Eingabedatei)",
         "fr": "Par défaut (Dossier du fichier source)",
         "es": "Predeterminado (Carpeta del archivo origen)",
-        "en": "Default (Same directory as input file)"
+        "en": "Default (Same directory as input file)",
+        "ru": "По умолчанию (рядом с исходным файлом)"
       },
       "lbl_process_idle": {
         "tr": "Durum: Boşta (Aktif işlem yok)",
         "de": "Status: Leerlauf (Keine aktive Konvertierung)",
         "fr": "État : Inactif (Aucune conversion en cours)",
         "es": "Estado: Inactivo (Sin tareas en curso)",
-        "en": "Status: Idle (No active conversion)"
+        "en": "Status: Idle (No active conversion)",
+        "ru": "Статус: простой (нет активных конвертаций)"
       },
       "lbl_process_running": {
         "tr": "Durum: Dönüştürme çalışıyor (PID: %1)",
         "de": "Status: Konvertierung läuft (PID: %1)",
         "fr": "État : Conversion en cours (PID : %1)",
         "es": "Estado: Conversión en curso (PID: %1)",
-        "en": "Status: Conversion in progress (PID: %1)"
+        "en": "Status: Conversion in progress (PID: %1)",
+        "ru": "Статус: идёт конвертация (PID: %1)"
       },
       "lbl_process_paused": {
         "tr": "Durum: Duraklatıldı (PID: %1)",
         "de": "Status: Konvertierung pausiert (PID: %1)",
         "fr": "État : Conversion en pause (PID : %1)",
         "es": "Estado: Conversión en pausa (PID: %1)",
-        "en": "Status: Conversion paused (PID: %1)"
+        "en": "Status: Conversion paused (PID: %1)",
+        "ru": "Статус: конвертация приостановлена (PID: %1)"
       },
       "lbl_notifications": {
         "tr": "Sistem Bildirimlerini Göster",
         "de": "Systembenachrichtigungen anzeigen",
         "fr": "Afficher les notifications système",
         "es": "Mostrar notificaciones del sistema",
-        "en": "Show System Notifications"
+        "en": "Show System Notifications",
+        "ru": "Показывать системные уведомления"
       },
       "lbl_language": {
         "tr": "Uygulama Dili:",
         "de": "Anwendungssprache:",
         "fr": "Langue de l'application :",
         "es": "Idioma de la aplicación:",
-        "en": "Application Language:"
+        "en": "Application Language:",
+        "ru": "Язык приложения:"
       },
       "btn_browse": {
         "tr": "Gözat...",
         "de": "Durchsuchen...",
         "fr": "Parcourir...",
         "es": "Examinar...",
-        "en": "Browse..."
+        "en": "Browse...",
+        "ru": "Обзор..."
       },
       "btn_reset": {
         "tr": "Sıfırla",
         "de": "Zurücksetzen",
         "fr": "Réinitialiser",
         "es": "Restablecer",
-        "en": "Reset"
+        "en": "Reset",
+        "ru": "Сбросить"
       },
       "btn_pause_process": {
         "tr": "Duraklat",
         "de": "Pausieren",
         "fr": "Mettre en pause",
         "es": "Pausar",
-        "en": "Pause"
+        "en": "Pause",
+        "ru": "Пауза"
       },
       "btn_resume_process": {
         "tr": "Devam Et",
         "de": "Fortsetzen",
         "fr": "Reprendre",
         "es": "Reanudar",
-        "en": "Resume"
+        "en": "Resume",
+        "ru": "Продолжить"
       },
       "btn_cancel_process": {
         "tr": "Görevi İptal Et",
         "de": "Aufgabe abbrechen",
         "fr": "Annuler la tâche",
         "es": "Cancelar tarea",
-        "en": "Cancel Task"
+        "en": "Cancel Task",
+        "ru": "Отменить задачу"
       },
       "btn_install_integration": {
         "tr": "Entegrasyonları Kur",
         "de": "Integrationen installieren",
         "fr": "Installer les intégrations",
         "es": "Instalar integraciones",
-        "en": "Install Integrations"
+        "en": "Install Integrations",
+        "ru": "Установить интеграции"
       },
       "btn_uninstall_integration": {
         "tr": "Entegrasyonları Kaldır",
         "de": "Integrationen entfernen",
         "fr": "Désinstaller les intégrations",
         "es": "Desinstalar integraciones",
-        "en": "Uninstall Integrations"
+        "en": "Uninstall Integrations",
+        "ru": "Удалить интеграции"
       },
       "btn_check_deps": {
         "tr": "Bağımlılıkları Denetle",
         "de": "Abhängigkeiten prüfen",
         "fr": "Vérifier les dépendances",
         "es": "Comprobar dependencias",
-        "en": "Check Dependencies"
+        "en": "Check Dependencies",
+        "ru": "Проверить зависимости"
       },
       "btn_refresh": {
         "tr": "Yenile",
         "de": "Aktualisieren",
         "fr": "Actualiser",
         "es": "Actualizar",
-        "en": "Refresh"
+        "en": "Refresh",
+        "ru": "Обновить"
       },
       "btn_clear_history": {
         "tr": "Geçmişi Temizle",
         "de": "Verlauf löschen",
         "fr": "Effacer l'historique",
         "es": "Borrar historial",
-        "en": "Clear History"
+        "en": "Clear History",
+        "ru": "Очистить историю"
       },
       "about_tab_info": {
         "tr": "Hakkında",
         "de": "Über",
         "fr": "À propos",
         "es": "Acerca de",
-        "en": "About"
+        "en": "About",
+        "ru": "О программе"
       },
       "about_tab_components": {
         "tr": "Bileşenler & Teşekkür",
         "de": "Komponenten & Danksagung",
         "fr": "Composants & Remerciements",
         "es": "Componentes y Agradecimientos",
-        "en": "Components & Thanks"
+        "en": "Components & Thanks",
+        "ru": "Компоненты и благодарности"
       },
       "about_tab_license": {
         "tr": "Lisans",
         "de": "Lizenz",
         "fr": "Licence",
         "es": "Licencia",
-        "en": "License"
+        "en": "License",
+        "ru": "Лицензия"
       },
       "lang_auto": {
         "en": "Auto Detect (System)",
         "tr": "Otomatik Algıla (Sistem Dili)",
         "de": "Automatisch (Systemsprache)",
         "fr": "Détection automatique (Système)",
-        "es": "Detección automática (Sistema)"
+        "es": "Detección automática (Sistema)",
+        "ru": "Автоопределение (системный)"
       },
       "card_history_stats": {
         "en": "Conversion Statistics",
         "tr": "Dönüştürme İstatistikleri",
         "de": "Konvertierungsstatistiken",
         "fr": "Statistiques de conversion",
-        "es": "Estadísticas de conversión"
+        "es": "Estadísticas de conversión",
+        "ru": "Статистика конвертаций"
       },
       "card_history_preview": {
         "en": "File Preview & Location",
         "tr": "Dosya Önizleme ve Konum",
         "de": "Dateivorschau & Speicherort",
         "fr": "Aperçu du fichier et emplacement",
-        "es": "Vista previa y ubicación"
+        "es": "Vista previa y ubicación",
+        "ru": "Просмотр файла и расположение"
       },
       "lbl_total_operations_init": {
         "en": "<b>Total Conversions:</b> 0",
         "tr": "<b>Toplam İşlem:</b> 0",
         "de": "<b>Konvertierungen gesamt:</b> 0",
         "fr": "<b>Total des conversions :</b> 0",
-        "es": "<b>Conversiones totales:</b> 0"
+        "es": "<b>Conversiones totales:</b> 0",
+        "ru": "<b>Всего конвертаций:</b> 0"
       },
       "lbl_total_operations_fmt": {
         "en": "<b>Total Conversions:</b> %1 (%2 files)",
         "tr": "<b>Toplam İşlem:</b> %1 (%2 dosya)",
         "de": "<b>Konvertierungen gesamt:</b> %1 (%2 Dateien)",
         "fr": "<b>Total des conversions :</b> %1 (%2 fichiers)",
-        "es": "<b>Conversiones totales:</b> %1 (%2 archivos)"
+        "es": "<b>Conversiones totales:</b> %1 (%2 archivos)",
+        "ru": "<b>Всего конвертаций:</b> %1 (файлов: %2)"
       },
       "lbl_total_savings_init": {
         "en": "<b>Total Saved:</b> 0 MB",
         "tr": "<b>Toplam Tasarruf:</b> 0 MB",
         "de": "<b>Gesamtersparnis:</b> 0 MB",
         "fr": "<b>Espace économisé :</b> 0 Mo",
-        "es": "<b>Ahorro total:</b> 0 MB"
+        "es": "<b>Ahorro total:</b> 0 MB",
+        "ru": "<b>Всего сэкономлено:</b> 0 МБ"
       },
       "lbl_total_savings_fmt": {
         "en": "<b>Total Saved:</b> %1",
         "tr": "<b>Toplam Tasarruf:</b> %1",
         "de": "<b>Gesamtersparnis:</b> %1",
         "fr": "<b>Espace économisé :</b> %1",
-        "es": "<b>Ahorro total:</b> %1"
+        "es": "<b>Ahorro total:</b> %1",
+        "ru": "<b>Всего сэкономлено:</b> %1"
       },
       "hdr_date_time": {
         "en": "Date / Time",
         "tr": "Tarih / Saat",
         "de": "Datum / Zeit",
         "fr": "Date / Heure",
-        "es": "Fecha / Hora"
+        "es": "Fecha / Hora",
+        "ru": "Дата / время"
       },
       "hdr_action": {
         "en": "Action",
         "tr": "İşlem",
         "de": "Aktion",
         "fr": "Action",
-        "es": "Acción"
+        "es": "Acción",
+        "ru": "Действие"
       },
       "hdr_files": {
         "en": "Files",
         "tr": "Dosya",
         "de": "Dateien",
         "fr": "Fichiers",
-        "es": "Archivos"
+        "es": "Archivos",
+        "ru": "Файлы"
       },
       "hdr_original": {
         "en": "Original",
         "tr": "Orijinal",
         "de": "Original",
         "fr": "Original",
-        "es": "Original"
+        "es": "Original",
+        "ru": "Исходный"
       },
       "hdr_output": {
         "en": "Output",
         "tr": "Çıktı",
         "de": "Ausgabe",
         "fr": "Sortie",
-        "es": "Salida"
+        "es": "Salida",
+        "ru": "Результат"
       },
       "hdr_savings": {
         "en": "Savings",
         "tr": "Tasarruf",
         "de": "Ersparnis",
         "fr": "Gain",
-        "es": "Ahorro"
+        "es": "Ahorro",
+        "ru": "Экономия"
       },
       "hdr_status": {
         "en": "Status",
         "tr": "Durum",
         "de": "Status",
         "fr": "Statut",
-        "es": "Estado"
+        "es": "Estado",
+        "ru": "Статус"
       },
       "lbl_preview_select": {
         "en": "Select a row from the table to preview file.",
         "tr": "Önizleme için tablodan bir satır seçin.",
         "de": "Wählen Sie eine Zeile für die Vorschau aus.",
         "fr": "Sélectionnez une ligne pour l'aperçu.",
-        "es": "Seleccione una fila para ver la vista previa."
+        "es": "Seleccione una fila para ver la vista previa.",
+        "ru": "Выберите строку в таблице для просмотра файла."
       },
       "lbl_preview_no_path": {
         "en": "No file path recorded for this operation.",
         "tr": "Bu işlem için dosya yolu kaydedilmemiş.",
         "de": "Für diesen Vorgang wurde kein Dateipfad gespeichert.",
         "fr": "Aucun chemin enregistré pour cette opération.",
-        "es": "No hay ruta registrada para esta operación."
+        "es": "No hay ruta registrada para esta operación.",
+        "ru": "Для этой операции путь к файлу не записан."
       },
       "lbl_preview_missing": {
         "en": "File not found on disk (may have been moved or deleted).",
         "tr": "Dosya diskte bulunamadı (taşınmış veya silinmiş olabilir).",
         "de": "Datei nicht gefunden (möglicherweise verschoben oder gelöscht).",
         "fr": "Fichier introuvable (peut-être déplacé ou supprimé).",
-        "es": "Archivo no encontrado (puede haberse movido o eliminado)."
+        "es": "Archivo no encontrado (puede haberse movido o eliminado).",
+        "ru": "Файл не найден на диске (возможно, перемещён или удалён)."
       },
       "btn_open_file": {
         "en": "Open File",
         "tr": "Dosyayı Aç",
         "de": "Datei öffnen",
         "fr": "Ouvrir le fichier",
-        "es": "Abrir archivo"
+        "es": "Abrir archivo",
+        "ru": "Открыть файл"
       },
       "btn_show_in_fm": {
         "en": "Show in File Manager",
         "tr": "Dolphin'de Göster",
         "de": "Im Dateimanager zeigen",
         "fr": "Afficher dans le dossier",
-        "es": "Mostrar en carpeta"
+        "es": "Mostrar en carpeta",
+        "ru": "Показать в файловом менеджере"
       },
       "dlg_clear_history_title": {
         "en": "Clear history",
         "tr": "Geçmişi temizle",
         "de": "Verlauf löschen",
         "fr": "Effacer l'historique",
-        "es": "Borrar historial"
+        "es": "Borrar historial",
+        "ru": "Очистить историю"
       },
       "dlg_clear_history_body": {
         "en": "All conversion history will be deleted. Continue?",
         "tr": "Tüm dönüşüm geçmişi silinecek. Emin misiniz?",
         "de": "Der gesamte Konvertierungsverlauf wird gelöscht. Fortfahren?",
         "fr": "Tout l'historique des conversions sera supprimé. Continuer ?",
-        "es": "Se eliminará todo el historial de conversiones. ¿Continuar?"
+        "es": "Se eliminará todo el historial de conversiones. ¿Continuar?",
+        "ru": "Вся история конвертаций будет удалена. Продолжить?"
       },
       "dlg_error_title": {
         "en": "Error",
         "tr": "Hata",
         "de": "Fehler",
         "fr": "Erreur",
-        "es": "Error"
+        "es": "Error",
+        "ru": "Ошибка"
       },
       "dlg_clear_history_err": {
         "en": "Could not delete the history file.",
         "tr": "Geçmiş dosyası silinemedi.",
         "de": "Verlaufsdatei konnte nicht gelöscht werden.",
         "fr": "Impossible de supprimer le fichier d'historique.",
-        "es": "No se pudo eliminar el archivo de historial."
+        "es": "No se pudo eliminar el archivo de historial.",
+        "ru": "Не удалось удалить файл истории."
       },
       "about_subtitle": {
         "en": "Native file converter for Linux and KDE Plasma",
         "tr": "Linux ve KDE Plasma için yerel dosya dönüştürücü",
         "de": "Nativer Dateikonverter für Linux und KDE Plasma",
         "fr": "Convertisseur de fichiers natif pour Linux et KDE Plasma",
-        "es": "Conversor de archivos nativo para Linux y KDE Plasma"
+        "es": "Conversor de archivos nativo para Linux y KDE Plasma",
+        "ru": "Нативный конвертер файлов для Linux и KDE Plasma"
       },
       "about_description": {
         "en": "Konvert is a fast, offline, and native file conversion utility designed for Linux and KDE Plasma. All processing runs entirely on your local machine with strict zero-telemetry privacy.",
         "tr": "Konvert; Linux masaüstü ortamları ve KDE Plasma için sıfır telemetri ve tam gizlilik esasıyla geliştirilmiş yerel bir dosya işleme aracıdır. Dosyalarınız cihazınızdan asla ayrılmaz; tüm dönüştürme ve optimizasyon işlemleri yerel donanım kaynaklarıyla gerçekleştirilir.",
         "de": "Konvert ist ein schnelles, natives Offline-Konvertierungswerkzeug für Linux und KDE Plasma. Alle Vorgänge laufen lokal und ohne Telemetrie ab.",
         "fr": "Konvert est un outil de conversion de fichiers natif, rapide et hors ligne conçu pour Linux et KDE Plasma, sans aucune télémétrie.",
-        "es": "Konvert es una utilidad de conversión de archivos nativa, rápida y sin conexión diseñada para Linux y KDE Plasma, sin telemetría."
+        "es": "Konvert es una utilidad de conversión de archivos nativa, rápida y sin conexión diseñada para Linux y KDE Plasma, sin telemetría.",
+        "ru": "Konvert — быстрая, автономная и нативная утилита конвертации файлов для Linux и KDE Plasma. Вся обработка выполняется на вашем компьютере, без какой-либо телеметрии."
       },
       "about_spec_version": {
         "en": "Version:",
         "tr": "Sürüm:",
         "de": "Version:",
         "fr": "Version :",
-        "es": "Versión:"
+        "es": "Versión:",
+        "ru": "Версия:"
       },
       "about_spec_desktop": {
         "en": "Desktop Environment:",
         "tr": "Masaüstü Ortamı:",
         "de": "Desktop-Umgebung:",
         "fr": "Environnement :",
-        "es": "Entorno de escritorio:"
+        "es": "Entorno de escritorio:",
+        "ru": "Окружение рабочего стола:"
       },
       "about_spec_gui": {
         "en": "GUI Framework:",
         "tr": "Grafik Arayüzü:",
         "de": "GUI-Framework:",
         "fr": "Interface graphique :",
-        "es": "Interfaz gráfica:"
+        "es": "Interfaz gráfica:",
+        "ru": "GUI-фреймворк:"
       },
       "about_spec_gui_val": {
         "en": "Qt 6 (KDE Breeze Compliant)",
         "tr": "Qt 6 (KDE Breeze Uyumlu)",
         "de": "Qt 6 (KDE Breeze-konform)",
         "fr": "Qt 6 (Compatible KDE Breeze)",
-        "es": "Qt 6 (Compatible con KDE Breeze)"
+        "es": "Qt 6 (Compatible con KDE Breeze)",
+        "ru": "Qt 6 (совместим с KDE Breeze)"
       },
       "about_spec_engine": {
         "en": "Core Engine:",
         "tr": "Çekirdek Motor:",
         "de": "Kern-Engine:",
         "fr": "Moteur principal :",
-        "es": "Motor principal:"
+        "es": "Motor principal:",
+        "ru": "Ядро:"
       },
       "about_spec_engine_val": {
         "en": "Rust 2024 & Rayon Multi-Core Engine",
         "tr": "Rust 2024 & Rayon Çok Çekirdekli Motor",
         "de": "Rust 2024 & Rayon Multi-Core-Engine",
         "fr": "Moteur multicœur Rust 2024 & Rayon",
-        "es": "Motor multinúcleo Rust 2024 y Rayon"
+        "es": "Motor multinúcleo Rust 2024 y Rayon",
+        "ru": "Rust 2024 и многоядерный движок Rayon"
       },
       "about_spec_homepage": {
         "en": "Homepage:",
         "tr": "Web Sitesi:",
         "de": "Webseite:",
         "fr": "Site web :",
-        "es": "Sitio web:"
+        "es": "Sitio web:",
+        "ru": "Домашняя страница:"
       },
       "about_spec_bugs": {
         "en": "Bug Tracker:",
         "tr": "Hata Bildirimi:",
         "de": "Fehlerberichte:",
         "fr": "Suivi des bogues :",
-        "es": "Registro de errores:"
+        "es": "Registro de errores:",
+        "ru": "Баг-трекер:"
       },
       "about_author_title": {
         "en": "Author",
         "tr": "Geliştirici",
         "de": "Autor",
         "fr": "Auteur",
-        "es": "Autor"
+        "es": "Autor",
+        "ru": "Автор"
       },
       "about_author_desc": {
         "en": "Core architecture, Rust conversion engine, and Qt6 GUI design.",
         "tr": "Çekirdek mimari, Rust dönüştürme motoru ve Qt6 arayüz tasarımı.",
         "de": "Kernarchitektur, Rust-Konvertierungs-Engine und Qt6-GUI-Design.",
         "fr": "Architecture principale, moteur de conversion Rust et interface Qt6.",
-        "es": "Arquitectura principal, motor de conversión Rust e interfaz Qt6."
+        "es": "Arquitectura principal, motor de conversión Rust e interfaz Qt6.",
+        "ru": "Базовая архитектура, движок конвертации на Rust и дизайн GUI на Qt6."
       },
       "about_comp_rust": {
         "en": "Multi-threaded parallel systems engine and memory safety.",
         "tr": "Paralel çok çekirdekli sistem motoru ve güvenli bellek yönetimi.",
         "de": "Parallele Multi-Thread-System-Engine und Speichersicherheit.",
         "fr": "Moteur système parallèle multicœur et sûreté mémoire.",
-        "es": "Motor de sistemas paralelo multihilo y seguridad de memoria."
+        "es": "Motor de sistemas paralelo multihilo y seguridad de memoria.",
+        "ru": "Многопоточный параллельный системный движок и безопасность памяти."
       },
       "about_comp_qt": {
         "en": "Native KDE Breeze compliant graphical user interface.",
         "tr": "KDE Breeze ile kusursuz uyumlu yerel grafik kullanıcı arayüzü.",
         "de": "Native KDE-Breeze-konforme grafische Benutzeroberfläche.",
         "fr": "Interface graphique native compatible avec KDE Breeze.",
-        "es": "Interfaz gráfica nativa compatible con KDE Breeze."
+        "es": "Interfaz gráfica nativa compatible con KDE Breeze.",
+        "ru": "Нативный графический интерфейс, совместимый с KDE Breeze."
       },
       "about_comp_zbus": {
         "en": "Native KDE Plasma 6 JobView (kuiserver) progress and notification integration.",
         "tr": "KDE Plasma 6 JobView (kuiserver) yerel ilerleme ve bildirim entegrasyonu.",
         "de": "Native KDE-Plasma-6-JobView-(kuiserver)-Fortschrittsintegration.",
         "fr": "Intégration native KDE Plasma 6 JobView (kuiserver) et notifications.",
-        "es": "Integración nativa de progreso y notificaciones KDE Plasma 6 JobView."
+        "es": "Integración nativa de progreso y notificaciones KDE Plasma 6 JobView.",
+        "ru": "Нативная интеграция прогресса и уведомлений KDE Plasma 6 JobView (kuiserver)."
       },
       "about_comp_ffmpeg": {
         "en": "High performance video & audio transcoding framework.",
         "tr": "Gelişmiş video ve ses kodlama altyapısı, dalga formu üretimi.",
         "de": "Leistungsstarkes Video- und Audio-Transkodierungs-Framework.",
         "fr": "Infrastructure haute performance de transcodage vidéo et audio.",
-        "es": "Plataforma de transcodificación de audio y video de alto rendimiento."
+        "es": "Plataforma de transcodificación de audio y video de alto rendimiento.",
+        "ru": "Высокопроизводительный фреймворк транскодирования видео и аудио."
       },
       "about_comp_potrace": {
         "en": "Vector tracing (bitmap to SVG) and lossless PNG optimization.",
         "tr": "Vektörleştirme (bitmap'ten SVG'ye) ve kayıpsız PNG optimizasyonu.",
         "de": "Vektorisierung (Bitmap zu SVG) und verlustfreie PNG-Optimierung.",
         "fr": "Vectorisation (bitmap vers SVG) et optimisation PNG sans perte.",
-        "es": "Vectorización (mapa de bits a SVG) y optimización PNG sin pérdidas."
+        "es": "Vectorización (mapa de bits a SVG) y optimización PNG sin pérdidas.",
+        "ru": "Векторная трассировка (растр в SVG) и оптимизация PNG без потерь."
       },
       "about_comp_jxl": {
         "en": "Next-gen high efficiency image coding and compression.",
         "tr": "Yeni nesil yüksek verimli görsel sıkıştırma ve kod çözücü.",
         "de": "Hocheffiziente Bildkodierung und -komprimierung der nächsten Generation.",
         "fr": "Codage et compression d'image haute efficacité nouvelle génération.",
-        "es": "Codificación y compresión de imágenes de alta eficiencia."
+        "es": "Codificación y compresión de imágenes de alta eficiencia.",
+        "ru": "Кодирование и сжатие изображений нового поколения с высокой эффективностью."
       },
       "about_comp_pdf": {
         "en": "PDF page rasterization, text extraction, and document compression.",
         "tr": "PDF sayfa ayrıştırma, metin çıkarma ve belge sıkıştırma.",
         "de": "PDF-Rasterisierung, Textextraktion und Dokumentenkomprimierung.",
         "fr": "Rastérisation PDF, extraction de texte et compression de documents.",
-        "es": "Rasterización PDF, extracción de texto y compresión de documentos."
+        "es": "Rasterización PDF, extracción de texto y compresión de documentos.",
+        "ru": "Растеризация страниц PDF, извлечение текста и сжатие документов."
       },
       "about_comp_im": {
         "en": "Image manipulation, PDF merging, and metadata stripping.",
         "tr": "Görsel format dönüşümleri, PDF birleştirme ve metadata temizleme.",
         "de": "Bildbearbeitung, PDF-Zusammenführung und Metadatenbereinigung.",
         "fr": "Traitement d'images, fusion PDF et suppression des métadonnées.",
-        "es": "Procesamiento de imágenes, fusión de PDF y eliminación de metadatos."
+        "es": "Procesamiento de imágenes, fusión de PDF y eliminación de metadatos.",
+        "ru": "Обработка изображений, объединение PDF и удаление метаданных."
       },
       "msg_desk_desc": {
         "en": "Install or remove context menu integrations for KDE Dolphin, GNOME Nautilus, Cinnamon Nemo, and XFCE Thunar.",
         "tr": "KDE Dolphin, GNOME Nautilus, Cinnamon Nemo ve XFCE Thunar dosya yöneticisi entegrasyonlarını kurabilir veya kaldırabilirsiniz.",
         "de": "Kontextmenü-Integrationen für KDE Dolphin, GNOME Nautilus, Cinnamon Nemo und XFCE Thunar installieren oder entfernen.",
         "fr": "Installer ou supprimer les intégrations de menu contextuel pour KDE Dolphin, GNOME Nautilus, Cinnamon Nemo et XFCE Thunar.",
-        "es": "Instale o elimine las integraciones del menú contextual para KDE Dolphin, GNOME Nautilus, Cinnamon Nemo y XFCE Thunar."
+        "es": "Instale o elimine las integraciones del menú contextual para KDE Dolphin, GNOME Nautilus, Cinnamon Nemo y XFCE Thunar.",
+        "ru": "Установка или удаление интеграций контекстного меню для KDE Dolphin, GNOME Nautilus, Cinnamon Nemo и XFCE Thunar."
       },
       "msg_install_ok": {
         "en": "Integrations installed successfully.",
         "tr": "Entegrasyonlar başarıyla kuruldu.",
         "de": "Integrationen erfolgreich installiert.",
         "fr": "Intégrations installées avec succès.",
-        "es": "Integraciones instaladas correctamente."
+        "es": "Integraciones instaladas correctamente.",
+        "ru": "Интеграции успешно установлены."
       },
       "msg_install_fail": {
         "en": "Failed to install integrations.",
         "tr": "Entegrasyon kurulumu başarısız oldu.",
         "de": "Installation der Integrationen fehlgeschlagen.",
         "fr": "Échec de l'installation des intégrations.",
-        "es": "Error al instalar las integraciones."
+        "es": "Error al instalar las integraciones.",
+        "ru": "Не удалось установить интеграции."
       },
       "msg_uninstall_confirm": {
         "en": "Are you sure you want to remove Konvert context menu actions from all file managers?",
         "tr": "Konvert sağ tık menüsü eylemlerini tüm dosya yöneticilerinden kaldırmak istediğinize emin misiniz?",
         "de": "Möchten Sie die Konvert-Kontextmenüaktionen wirklich aus allen Dateimanagern entfernen?",
         "fr": "Voulez-vous vraiment supprimer les actions Konvert de tous les gestionnaires de fichiers ?",
-        "es": "¿Está seguro de que desea eliminar las acciones de Konvert de todos los gestores de archivos?"
+        "es": "¿Está seguro de que desea eliminar las acciones de Konvert de todos los gestores de archivos?",
+        "ru": "Удалить действия контекстного меню Konvert из всех файловых менеджеров?"
       },
       "msg_uninstall_ok": {
         "en": "Integrations uninstalled.",
         "tr": "Entegrasyonlar kaldırıldı.",
         "de": "Integrationen entfernt.",
         "fr": "Intégrations désinstallées.",
-        "es": "Integraciones desinstaladas."
+        "es": "Integraciones desinstaladas.",
+        "ru": "Интеграции удалены."
       },
       "msg_uninstall_fail": {
         "en": "Failed to uninstall integrations.",
         "tr": "Entegrasyonlar kaldırılamadı.",
         "de": "Entfernen der Integrationen fehlgeschlagen.",
         "fr": "Échec de la désinstallation des intégrations.",
-        "es": "Error al desinstalar las integraciones."
+        "es": "Error al desinstalar las integraciones.",
+        "ru": "Не удалось удалить интеграции."
       },
       "msg_doctor_fail": {
         "en": "Could not collect diagnostics output.",
         "tr": "Tanılama çıktısı alınamadı.",
         "de": "Diagnoseausgabe konnte nicht abgerufen werden.",
         "fr": "Impossible de récupérer le diagnostic.",
-        "es": "No se pudo obtener el diagnóstico."
+        "es": "No se pudo obtener el diagnóstico.",
+        "ru": "Не удалось собрать диагностические данные."
       },
       "msg_save_err_title": {
         "en": "Could not save settings",
         "tr": "Ayarlar kaydedilemedi",
         "de": "Einstellungen konnten nicht gespeichert werden",
         "fr": "Impossible d'enregistrer les paramètres",
-        "es": "No se pudieron guardar los ajustes"
+        "es": "No se pudieron guardar los ajustes",
+        "ru": "Не удалось сохранить настройки"
       },
       "msg_save_err_body": {
         "en": "The settings file could not be written. Check file permissions.",
         "tr": "Ayar dosyası yazılamadı. Disk izinlerini kontrol edin.",
         "de": "Einstellungsdatei konnte nicht geschrieben werden. Dateirechte prüfen.",
         "fr": "Impossible d'écrire le fichier de configuration. Vérifiez les permissions.",
-        "es": "No se pudo escribir el archivo de configuración. Compruebe los permisos."
+        "es": "No se pudo escribir el archivo de configuración. Compruebe los permisos.",
+        "ru": "Не удалось записать файл настроек. Проверьте права доступа."
       },
       "warn_video_lossless": {
         "en": "Lossless mode active: CRF is ignored and output files can be 5x-15x larger.",
         "tr": "Kayıpsız mod aktif: CRF ayarı yok sayılır ve çıktı dosyaları 5x-15x daha büyük olabilir.",
         "de": "Verlustfreier Modus aktiv: CRF wird ignoriert und Dateien können 5x-15x größer sein.",
         "fr": "Mode sans perte actif : CRF ignoré et les fichiers peuvent être 5 à 15 fois plus volumineux.",
-        "es": "Modo sin pérdidas activo: se ignora CRF y los archivos pueden ser 5x-15x más grandes."
+        "es": "Modo sin pérdidas activo: se ignora CRF y los archivos pueden ser 5x-15x más grandes.",
+        "ru": "Режим без потерь включён: CRF игнорируется, файлы могут быть в 5–15 раз больше."
       },
       "tip_photo_quality": {
         "en": "Target image quality percentage (1-100). 85 is recommended.",
         "tr": "Hedef görsel kalitesi (1-100). 85 önerilir.",
         "de": "Ziel-Bildqualität (1-100). Empfohlen: 85.",
         "fr": "Qualité d'image cible (1-100). 85 recommandé.",
-        "es": "Calidad de imagen objetivo (1-100). Se recomienda 85."
+        "es": "Calidad de imagen objetivo (1-100). Se recomienda 85.",
+        "ru": "Целевое качество изображения в процентах (1–100). Рекомендуется 85."
       },
       "tip_lossless_photo": {
         "en": "Forces mathematically lossless mode in WebP, PNG, and JXL conversions.",
         "tr": "WebP, PNG ve JXL dönüşümlerinde tam kayıpsız modu zorlar.",
         "de": "Erzwingt verlustfreien Modus bei WebP-, PNG- und JXL-Konvertierungen.",
         "fr": "Force le mode sans perte pour WebP, PNG et JXL.",
-        "es": "Fuerza el modo sin pérdidas en WebP, PNG y JXL."
+        "es": "Fuerza el modo sin pérdidas en WebP, PNG y JXL.",
+        "ru": "Принудительно включает математически точный режим без потерь для WebP, PNG и JXL."
       },
       "tip_video_crf": {
         "en": "Constant Rate Factor (0-51): 0 is lossless, 18-23 is balanced high quality, 28+ is high compression.",
         "tr": "Sabit Oran Faktörü (0-51): 0 kayıpsız, 18-23 dengeli yüksek kalite, 28+ yüksek sıkıştırma.",
         "de": "Constant Rate Factor (0-51): 0 verlustfrei, 18-23 ausgewogen, 28+ hohe Komprimierung.",
         "fr": "Facteur de qualité CRF (0-51) : 0 sans perte, 18-23 équilibré, 28+ compression élevée.",
-        "es": "Factor de tasa constante (0-51): 0 sin pérdidas, 18-23 equilibrado, 28+ alta compresión."
+        "es": "Factor de tasa constante (0-51): 0 sin pérdidas, 18-23 equilibrado, 28+ alta compresión.",
+        "ru": "Constant Rate Factor (0–51): 0 — без потерь, 18–23 — сбалансированное высокое качество, 28+ — сильное сжатие."
       },
       "tip_video_preset": {
         "en": "Encoder speed preset: 'slow' or 'medium' offers the best compression-to-time ratio.",
         "tr": "Kodlayıcı hız önayarı: 'slow' veya 'medium' en iyi sıkıştırma/süre dengesini sunar.",
         "de": "Encoder-Geschwindigkeit: 'slow' oder 'medium' bietet das beste Verhältnis.",
         "fr": "Préréglage de vitesse : 'slow' ou 'medium' offre le meilleur compromis.",
-        "es": "Preajuste de velocidad: 'slow' o 'medium' ofrece el mejor equilibrio."
+        "es": "Preajuste de velocidad: 'slow' o 'medium' ofrece el mejor equilibrio.",
+        "ru": "Пресет скорости кодировщика: 'slow' или 'medium' дают лучшее соотношение сжатия и времени."
       },
       "tip_video_hwaccel": {
         "en": "GPU hardware acceleration encoder (NVIDIA NVENC or Intel/AMD VA-API). Automatically falls back to CPU if unsupported.",
         "tr": "GPU donanım hızlandırma kodlayıcısı (NVIDIA NVENC veya Intel/AMD VA-API). Desteklenmeyen sistemlerde otomatik olarak CPU'ya geri döner.",
         "de": "GPU-Hardwarebeschleunigung (NVIDIA NVENC oder VA-API). Fällt automatisch auf CPU zurück.",
         "fr": "Accélération matérielle GPU (NVENC ou VA-API). Repli automatique sur CPU.",
-        "es": "Aceleración por GPU (NVENC o VA-API). Vuelve a CPU si no es compatible."
+        "es": "Aceleración por GPU (NVENC o VA-API). Vuelve a CPU si no es compatible.",
+        "ru": "Аппаратное GPU-ускорение кодирования (NVIDIA NVENC или Intel/AMD VA-API). При отсутствии поддержки автоматически используется CPU."
       },
       "tip_video_lossless": {
         "en": "Encodes using x264 RGB with CRF 0 without lossy compression artifacts.",
         "tr": "CRF 0 ile x264 RGB kayıpsız kodlama yapar.",
         "de": "Kodiert mit x264 RGB und CRF 0 verlustfrei.",
         "fr": "Encode en x264 RGB avec CRF 0 sans perte.",
-        "es": "Codifica con x264 RGB CRF 0 sin pérdida."
+        "es": "Codifica con x264 RGB CRF 0 sin pérdida.",
+        "ru": "Кодирование x264 RGB с CRF 0 без артефактов сжатия с потерями."
       },
       "tip_audio_bitrate": {
         "en": "Target audio bitrate for MP3 and AAC encoding. 320k provides transparent CD quality.",
         "tr": "MP3 ve AAC kodlama için hedef ses bit hızı. 320k şeffaf stüdyo kalitesi sunar.",
         "de": "Ziel-Audiobitrate für MP3 und AAC. 320k bietet transparente CD-Qualität.",
         "fr": "Débit audio cible pour MP3 et AAC. 320k offre une qualité CD transparente.",
-        "es": "Tasa de bits de audio objetivo para MP3 y AAC. 320k ofrece calidad CD."
+        "es": "Tasa de bits de audio objetivo para MP3 y AAC. 320k ofrece calidad CD.",
+        "ru": "Целевой битрейт аудио для кодирования MP3 и AAC. 320k даёт прозрачное качество CD."
       },
       "tip_pdf_dpi": {
         "en": "DPI resolution when rendering PDF pages to images. 300 DPI is standard print quality.",
         "tr": "PDF sayfaları görsele aktarılırken kullanılacak DPI çözünürlüğü. 300 DPI standart baskı kalitesidir.",
         "de": "DPI-Auflösung beim Rendern von PDF-Seiten. 300 DPI entspricht Druckqualität.",
         "fr": "Résolution DPI lors du rendu des pages PDF. 300 DPI est standard pour l'impression.",
-        "es": "Resolución DPI al convertir páginas PDF a imagen. 300 DPI es calidad de impresión."
+        "es": "Resolución DPI al convertir páginas PDF a imagen. 300 DPI es calidad de impresión.",
+        "ru": "Разрешение при отрисовке страниц PDF в изображения. 300 DPI — стандартное качество печати."
       },
       "tip_notifications": {
         "en": "Displays real-time D-Bus notification with progress bar during conversion.",
         "tr": "Dönüştürme esnasında yerel ilerleme çubuğu ve D-Bus bildirimlerini gösterir.",
         "de": "Zeigt während der Konvertierung D-Bus-Benachrichtigungen mit Fortschrittsbalken.",
         "fr": "Affiche des notifications D-Bus avec barre de progression en temps réel.",
-        "es": "Muestra notificaciones D-Bus en tiempo real con barra de progreso."
+        "es": "Muestra notificaciones D-Bus en tiempo real con barra de progreso.",
+        "ru": "Показывает уведомление D-Bus с индикатором прогресса во время конвертации."
       },
       "tip_output_dir": {
         "en": "Default directory where converted files will be saved. If left empty, files are saved in the same folder as the input file.",
         "tr": "Dönüştürülen tüm dosyaların kaydedileceği varsayılan klasör. Boş bırakıldığında girdi dosyasıyla aynı klasöre kaydedilir.",
         "de": "Standardverzeichnis für konvertierte Dateien. Leer speichert im Quellordner.",
         "fr": "Dossier par défaut des fichiers convertis. Vide enregistre dans le dossier source.",
-        "es": "Carpeta predeterminada de salida. Si está vacía se guarda junto al original."
+        "es": "Carpeta predeterminada de salida. Si está vacía se guarda junto al original.",
+        "ru": "Папка по умолчанию для сохранения конвертированных файлов. Если пусто, файлы сохраняются рядом с исходным."
       },
       "tip_naming_mode": {
         "en": "Choose whether converted files replace the original extension (image.jxl) or append the new extension (image.png.jxl).",
         "tr": "Dönüştürülen dosyaların orijinal uzantıyı mı değiştireceğini (image.jxl) yoksa sonuna mı ekleyeceğini (image.png.jxl) seçin.",
         "de": "Wählen Sie, ob konvertierte Dateien die Erweiterung ersetzen (image.jxl) oder anhängen (image.png.jxl).",
         "fr": "Choisissez si les fichiers convertis remplacent l'extension (image.jxl) ou l'ajoutent (image.png.jxl).",
-        "es": "Elija si los archivos convertidos reemplazan la extensión (image.jxl) o la añaden (image.png.jxl)."
+        "es": "Elija si los archivos convertidos reemplazan la extensión (image.jxl) o la añaden (image.png.jxl).",
+        "ru": "Выберите: заменять исходное расширение (image.jxl) или добавлять новое (image.png.jxl)."
       },
       "lbl_delete_original": {
         "en": "Move original files to Trash after successful conversion",
         "tr": "Başarılı dönüştürme sonrası orijinal dosyaları Çöp Kutusuna taşı",
         "de": "Originaldateien nach erfolgreicher Konvertierung in den Papierkorb verschieben",
         "fr": "Déplacer les fichiers d'origine vers la corbeille après conversion réussie",
-        "es": "Mover los archivos originales a la Papelera tras convertir con éxito"
+        "es": "Mover los archivos originales a la Papelera tras convertir con éxito",
+        "ru": "Перемещать исходные файлы в Корзину после успешной конвертации"
       },
       "tip_delete_original": {
         "en": "Safely moves input files to the desktop Trash once the converted output is verified non-empty. Never permanently deletes files.",
         "tr": "Dönüştürülen çıktı doğrulandıktan sonra girdi dosyalarını güvenle Çöp Kutusuna taşır. Dosyaları asla kalıcı olarak silmez.",
         "de": "Verschiebt Eingabedateien sicher in den Papierkorb, sobald die Ausgabe geprüft wurde. Löscht niemals endgültig.",
         "fr": "Déplace les fichiers source vers la corbeille une fois la sortie vérifiée. Ne supprime jamais définitivement.",
-        "es": "Mueve los archivos de entrada a la Papelera una vez verificada la salida. Nunca elimina permanentemente."
+        "es": "Mueve los archivos de entrada a la Papelera una vez verificada la salida. Nunca elimina permanentemente.",
+        "ru": "Безопасно перемещает исходные файлы в Корзину после проверки, что результат не пуст. Файлы никогда не удаляются навсегда."
       },
       "lbl_skip_same_ext": {
         "en": "Skip files whose extension already matches target format",
         "tr": "Uzantısı zaten hedef formatla eşleşen dosyaları atla",
         "de": "Dateien überspringen, deren Erweiterung bereits dem Zielformat entspricht",
         "fr": "Ignorer les fichiers dont l'extension correspond déjà au format cible",
-        "es": "Omitir archivos cuya extensión ya coincida con el formato de destino"
+        "es": "Omitir archivos cuya extensión ya coincida con el formato de destino",
+        "ru": "Пропускать файлы, расширение которых уже соответствует целевому формату"
       },
       "tip_skip_same_ext": {
         "en": "During batch format conversions, leaves files that are already in the target format untouched instead of creating duplicates.",
         "tr": "Toplu format dönüştürmelerinde zaten hedef formatta olan dosyaları çoğaltmadan atlar (sıkıştırma/yeniden boyutlandırma eylemlerini etkilemez).",
         "de": "Überspringt bei Stapelkonvertierungen Dateien im Zielformat, statt Duplikate anzulegen.",
         "fr": "Lors des conversions par lot, ignore les fichiers déjà au format cible sans créer de doublons.",
-        "es": "En conversiones por lotes, omite los archivos que ya están en el formato destino sin crear duplicados."
+        "es": "En conversiones por lotes, omite los archivos que ya están en el formato destino sin crear duplicados.",
+        "ru": "При пакетной конвертации не трогает файлы, уже имеющие целевой формат, вместо создания дубликатов."
+      },
+      "status_success": {
+        "tr": "Başarılı",
+        "de": "Erfolgreich",
+        "fr": "Réussi",
+        "es": "Correcto",
+        "ru": "Успешно",
+        "en": "Success"
+      },
+      "status_failed": {
+        "tr": "Başarısız",
+        "de": "Fehlgeschlagen",
+        "fr": "Échec",
+        "es": "Fallido",
+        "ru": "Ошибка",
+        "en": "Failed"
+      },
+      "status_cancelled": {
+        "tr": "İptal edildi",
+        "de": "Abgebrochen",
+        "fr": "Annulé",
+        "es": "Cancelado",
+        "ru": "Отменено",
+        "en": "Cancelled"
+      },
+      "status_partial": {
+        "tr": "Kısmi",
+        "de": "Teilweise",
+        "fr": "Partiel",
+        "es": "Parcial",
+        "ru": "Частично",
+        "en": "Partial"
+      },
+      "about_tab_authors": {
+        "tr": "Yazarlar",
+        "de": "Autoren",
+        "fr": "Auteurs",
+        "es": "Autores",
+        "ru": "Авторы",
+        "en": "Authors"
       }
     },
     "action_labels": {
@@ -1688,301 +1845,344 @@
         "tr": "Görseli Sıkıştır",
         "de": "Bild komprimieren",
         "fr": "Compresser l'image",
-        "es": "Comprimir imagen"
+        "es": "Comprimir imagen",
+        "ru": "Сжать изображение"
       },
       "to_webp": {
         "en": "Convert to WebP",
         "tr": "WebP'ye Dönüştür",
         "de": "In WebP umwandeln",
         "fr": "Convertir en WebP",
-        "es": "Convertir a WebP"
+        "es": "Convertir a WebP",
+        "ru": "Конвертировать в WebP"
       },
       "to_png": {
         "en": "Convert to PNG",
         "tr": "PNG'ye Dönüştür",
         "de": "In PNG umwandeln",
         "fr": "Convertir en PNG",
-        "es": "Convertir a PNG"
+        "es": "Convertir a PNG",
+        "ru": "Конвертировать в PNG"
       },
       "to_jpg": {
         "en": "Convert to JPG",
         "tr": "JPG'ye Dönüştür",
         "de": "In JPG umwandeln",
         "fr": "Convertir en JPG",
-        "es": "Convertir a JPG"
+        "es": "Convertir a JPG",
+        "ru": "Конвертировать в JPG"
       },
       "to_svg": {
         "en": "Trace to SVG",
         "tr": "SVG'ye Vektörleştir",
         "de": "In SVG vektorisieren",
         "fr": "Vectoriser en SVG",
-        "es": "Vectorizar a SVG"
+        "es": "Vectorizar a SVG",
+        "ru": "Трассировать в SVG"
       },
       "to_ico": {
         "en": "Convert to ICO",
         "tr": "ICO'ya Dönüştür",
         "de": "In ICO umwandeln",
         "fr": "Convertir en ICO",
-        "es": "Convertir a ICO"
+        "es": "Convertir a ICO",
+        "ru": "Конвертировать в ICO"
       },
       "to_heic": {
         "en": "Convert to HEIC",
         "tr": "HEIC'e Dönüştür",
         "de": "In HEIC umwandeln",
         "fr": "Convertir en HEIC",
-        "es": "Convertir a HEIC"
+        "es": "Convertir a HEIC",
+        "ru": "Конвертировать в HEIC"
       },
       "to_bmp": {
         "en": "Convert to BMP",
         "tr": "BMP'ye Dönüştür",
         "de": "In BMP umwandeln",
         "fr": "Convertir en BMP",
-        "es": "Convertir a BMP"
+        "es": "Convertir a BMP",
+        "ru": "Конвертировать в BMP"
       },
       "to_avif": {
         "en": "Convert to AVIF",
         "tr": "AVIF'e Dönüştür",
         "de": "In AVIF umwandeln",
         "fr": "Convertir en AVIF",
-        "es": "Convertir a AVIF"
+        "es": "Convertir a AVIF",
+        "ru": "Конвертировать в AVIF"
       },
       "to_jxl": {
         "en": "Convert to JXL",
         "tr": "JXL'e Dönüştür",
         "de": "In JXL umwandeln",
         "fr": "Convertir en JXL",
-        "es": "Convertir a JXL"
+        "es": "Convertir a JXL",
+        "ru": "Конвертировать в JXL"
       },
       "to_jxl_lossless": {
         "en": "Convert to Lossless JXL",
         "tr": "Kayıpsız JXL'e Dönüştür",
         "de": "In JXL umwandeln (Verlustfrei)",
         "fr": "Convertir en JXL (Sans perte)",
-        "es": "Convertir a JXL (Sin pérdidas)"
+        "es": "Convertir a JXL (Sin pérdidas)",
+        "ru": "Конвертировать в JXL без потерь"
       },
       "merge_to_pdf": {
         "en": "Merge to PDF",
         "tr": "PDF Olarak Birleştir",
         "de": "In ein PDF zusammenführen",
         "fr": "Fusionner en un seul PDF",
-        "es": "Combinar en un solo PDF"
+        "es": "Combinar en un solo PDF",
+        "ru": "Объединить в PDF"
       },
       "strip_metadata": {
         "en": "Strip Metadata",
         "tr": "Metadata Temizle",
         "de": "Metadaten entfernen",
         "fr": "Supprimer les métadonnées",
-        "es": "Eliminar metadatos"
+        "es": "Eliminar metadatos",
+        "ru": "Удалить метаданные"
       },
       "resize_50": {
         "en": "Resize 50%",
         "tr": "%50 Küçült",
         "de": "Um 50 % verkleinern",
         "fr": "Redimensionner de 50 %",
-        "es": "Redimensionar al 50%"
+        "es": "Redimensionar al 50%",
+        "ru": "Уменьшить до 50%"
       },
       "resize_1080p": {
         "en": "Resize to 1080p",
         "tr": "1080p'ye Ölçekle",
         "de": "Auf 1080p skalieren",
         "fr": "Redimensionner en 1080p",
-        "es": "Escalar a 1080p"
+        "es": "Escalar a 1080p",
+        "ru": "Уменьшить до 1080p"
       },
       "web_opt": {
         "en": "Optimize for Web",
         "tr": "Web İçin Optimize Et",
         "de": "Für Web optimieren",
         "fr": "Optimiser pour le Web",
-        "es": "Optimizar para la Web"
+        "es": "Optimizar para la Web",
+        "ru": "Оптимизировать для веба"
       },
       "discord_20mb_photo": {
         "en": "Compress for Discord (20 MB)",
         "tr": "Discord İçin Sıkıştır (20 MB)",
         "de": "Für Discord komprimieren (20 MB)",
         "fr": "Compresser pour Discord (20 Mo)",
-        "es": "Comprimir para Discord (20 MB)"
+        "es": "Comprimir para Discord (20 MB)",
+        "ru": "Сжать для Discord (20 МБ)"
       },
       "email_25mb_photo": {
         "en": "Compress for Email (25 MB)",
         "tr": "E-Posta İçin Sıkıştır (25 MB)",
         "de": "Für E-Mail komprimieren (25 MB)",
         "fr": "Compresser pour e-mail (25 Mo)",
-        "es": "Comprimir para correo (25 MB)"
+        "es": "Comprimir para correo (25 MB)",
+        "ru": "Сжать для почты (25 МБ)"
       },
       "compress_video": {
         "en": "Compress Video",
         "tr": "Videoyu Sıkıştır",
         "de": "Video komprimieren",
         "fr": "Compresser la vidéo",
-        "es": "Comprimir video"
+        "es": "Comprimir video",
+        "ru": "Сжать видео"
       },
       "to_mp4": {
         "en": "Convert to MP4",
         "tr": "MP4'e Dönüştür",
         "de": "In MP4 umwandeln",
         "fr": "Convertir en MP4",
-        "es": "Convertir a MP4"
+        "es": "Convertir a MP4",
+        "ru": "Конвертировать в MP4"
       },
       "to_mkv": {
         "en": "Convert to MKV",
         "tr": "MKV'ye Dönüştür",
         "de": "In MKV umwandeln",
         "fr": "Convertir en MKV",
-        "es": "Convertir a MKV"
+        "es": "Convertir a MKV",
+        "ru": "Конвертировать в MKV"
       },
       "to_webm": {
         "en": "Convert to WebM",
         "tr": "WebM'ye Dönüştür",
         "de": "In WebM umwandeln",
         "fr": "Convertir en WebM",
-        "es": "Convertir a WebM"
+        "es": "Convertir a WebM",
+        "ru": "Конвертировать в WebM"
       },
       "to_av1": {
         "en": "Convert to AV1",
         "tr": "AV1'e Dönüştür",
         "de": "In AV1 umwandeln",
         "fr": "Convertir en AV1",
-        "es": "Convertir a AV1"
+        "es": "Convertir a AV1",
+        "ru": "Конвертировать в AV1"
       },
       "to_gif": {
         "en": "Convert to GIF",
         "tr": "GIF'e Dönüştür",
         "de": "In GIF umwandeln",
         "fr": "Convertir en GIF",
-        "es": "Convertir a GIF"
+        "es": "Convertir a GIF",
+        "ru": "Конвертировать в GIF"
       },
       "extract_audio": {
         "en": "Extract Audio",
         "tr": "Videodan Sesi Ayıkla",
         "de": "Audio extrahieren",
         "fr": "Extraire l'audio",
-        "es": "Extraer audio"
+        "es": "Extraer audio",
+        "ru": "Извлечь аудио"
       },
       "discord_20mb_video": {
         "en": "Compress for Discord (20 MB)",
         "tr": "Discord İçin Sıkıştır (20 MB)",
         "de": "Für Discord komprimieren (20 MB)",
         "fr": "Compresser pour Discord (20 Mo)",
-        "es": "Comprimir para Discord (20 MB)"
+        "es": "Comprimir para Discord (20 MB)",
+        "ru": "Сжать для Discord (20 МБ)"
       },
       "email_25mb_video": {
         "en": "Compress for Email (25 MB)",
         "tr": "E-Posta İçin Sıkıştır (25 MB)",
         "de": "Für E-Mail komprimieren (25 MB)",
         "fr": "Compresser pour e-mail (25 Mo)",
-        "es": "Comprimir para correo (25 MB)"
+        "es": "Comprimir para correo (25 MB)",
+        "ru": "Сжать для почты (25 МБ)"
       },
       "strip_metadata_video": {
         "en": "Strip Metadata",
         "tr": "Metadata Temizle",
         "de": "Metadaten entfernen",
         "fr": "Supprimer les métadonnées",
-        "es": "Eliminar metadatos"
+        "es": "Eliminar metadatos",
+        "ru": "Удалить метаданные"
       },
       "extract_frames": {
         "en": "Export Frames",
         "tr": "Kareleri Klasöre Aktar",
         "de": "Frames in Ordner exportieren",
         "fr": "Exporter les images vers un dossier",
-        "es": "Exportar fotogramas a carpeta"
+        "es": "Exportar fotogramas a carpeta",
+        "ru": "Экспорт кадров"
       },
       "to_mp3": {
         "en": "Convert to MP3",
         "tr": "MP3'e Dönüştür",
         "de": "In MP3 umwandeln",
         "fr": "Convertir en MP3",
-        "es": "Convertir a MP3"
+        "es": "Convertir a MP3",
+        "ru": "Конвертировать в MP3"
       },
       "to_opus": {
         "en": "Convert to Opus",
         "tr": "Opus'a Dönüştür",
         "de": "In Opus umwandeln",
         "fr": "Convertir en Opus",
-        "es": "Convertir a Opus"
+        "es": "Convertir a Opus",
+        "ru": "Конвертировать в Opus"
       },
       "to_flac": {
         "en": "Convert to FLAC",
         "tr": "FLAC'a Dönüştür",
         "de": "In FLAC umwandeln",
         "fr": "Convertir en FLAC",
-        "es": "Convertir a FLAC"
+        "es": "Convertir a FLAC",
+        "ru": "Конвертировать в FLAC"
       },
       "to_wav": {
         "en": "Convert to WAV",
         "tr": "WAV'a Dönüştür",
         "de": "In WAV umwandeln",
         "fr": "Convertir en WAV",
-        "es": "Convertir a WAV"
+        "es": "Convertir a WAV",
+        "ru": "Конвертировать в WAV"
       },
       "to_ogg": {
         "en": "Convert to OGG",
         "tr": "OGG'ye Dönüştür",
         "de": "In OGG umwandeln",
         "fr": "Convertir en OGG",
-        "es": "Convertir a OGG"
+        "es": "Convertir a OGG",
+        "ru": "Конвертировать в OGG"
       },
       "to_aac": {
         "en": "Convert to AAC",
         "tr": "AAC'ye Dönüştür",
         "de": "In AAC umwandeln",
         "fr": "Convertir en AAC",
-        "es": "Convertir a AAC"
+        "es": "Convertir a AAC",
+        "ru": "Конвертировать в AAC"
       },
       "to_m4a": {
         "en": "Convert to M4A",
         "tr": "M4A'ya Dönüştür",
         "de": "In M4A umwandeln",
         "fr": "Convertir en M4A",
-        "es": "Convertir a M4A"
+        "es": "Convertir a M4A",
+        "ru": "Конвертировать в M4A"
       },
       "audio_to_video": {
         "en": "Convert to Video",
         "tr": "Videoya Dönüştür",
         "de": "In Video umwandeln",
         "fr": "Convertir en vidéo",
-        "es": "Convertir a video"
+        "es": "Convertir a video",
+        "ru": "Конвертировать в видео"
       },
       "compress_doc": {
         "en": "Compress PDF",
         "tr": "PDF Sıkıştır",
         "de": "PDF komprimieren",
         "fr": "Compresser le PDF",
-        "es": "Comprimir PDF"
+        "es": "Comprimir PDF",
+        "ru": "Сжать PDF"
       },
       "udf_to_pdf": {
         "en": "Convert UDF to PDF",
         "tr": "UDF'i PDF'e Dönüştür",
         "de": "UDF in PDF umwandeln",
         "fr": "Convertir UDF en PDF",
-        "es": "Convertir UDF a PDF"
+        "es": "Convertir UDF a PDF",
+        "ru": "Конвертировать UDF в PDF"
       },
       "udf_to_txt": {
         "en": "Convert UDF to Text",
         "tr": "UDF'i Metne Dönüştür",
         "de": "UDF in Text umwandeln",
         "fr": "Convertir UDF en Texte",
-        "es": "Convertir UDF a Texto"
+        "es": "Convertir UDF a Texto",
+        "ru": "Конвертировать UDF в текст"
       },
       "pdf_to_images": {
         "en": "Extract Pages to PNG",
         "tr": "Sayfaları PNG'ye Çıkar",
         "de": "Seiten als PNG extrahieren",
         "fr": "Extraire les pages en PNG",
-        "es": "Extraer páginas a PNG"
+        "es": "Extraer páginas a PNG",
+        "ru": "Извлечь страницы в PNG"
       },
       "docx_to_pdf": {
         "en": "Convert DOCX to PDF",
         "tr": "DOCX'i PDF'e Dönüştür",
         "de": "DOCX in PDF umwandeln",
         "fr": "Convertir DOCX en PDF",
-        "es": "Convertir DOCX a PDF"
+        "es": "Convertir DOCX a PDF",
+        "ru": "Конвертировать DOCX в PDF"
       },
       "docx_to_txt": {
         "en": "Convert DOCX to Text",
         "tr": "DOCX'i Metne Dönüştür",
         "de": "DOCX in Text umwandeln",
         "fr": "Convertir DOCX en Texte",
-        "es": "Convertir DOCX a Texto"
+        "es": "Convertir DOCX a Texto",
+        "ru": "Конвертировать DOCX в текст"
       }
     },
     "action_descs": {
@@ -1991,301 +2191,344 @@
         "tr": "Görseli insan gözünün fark edemeyeceği maksimum görsel kalite ve en küçük dosya boyutu dengesiyle WebP formatında sıkıştırır.",
         "de": "Komprimiert das Bild in WebP mit optimaler Balance aus Qualität und Dateigröße.",
         "fr": "Compresse l'image en WebP avec un équilibre optimal qualité/poids.",
-        "es": "Comprime la imagen a WebP equilibrando calidad visual y tamaño mínimo."
+        "es": "Comprime la imagen a WebP equilibrando calidad visual y tamaño mínimo.",
+        "ru": "Сжимает изображение в WebP с оптимальным балансом визуального качества и размера файла."
       },
       "to_webp": {
         "en": "Converts to modern WebP format, providing significant size reduction compared to JPEG and PNG.",
         "tr": "Modern WebP formatına dönüştürür. JPEG ve PNG'ye kıyasla yüksek oranda boyut tasarrufu sağlar.",
         "de": "Wandelt in modernes WebP-Format mit deutlich kleinerer Dateigröße um.",
         "fr": "Convertit au format moderne WebP, bien plus léger que JPEG et PNG.",
-        "es": "Convierte al formato WebP moderno, reduciendo el tamaño frente a JPEG y PNG."
+        "es": "Convierte al formato WebP moderno, reduciendo el tamaño frente a JPEG y PNG.",
+        "ru": "Конвертирует в современный формат WebP со значительным уменьшением размера по сравнению с JPEG и PNG."
       },
       "to_png": {
         "en": "Converts to lossless standard PNG with transparency support.",
         "tr": "Kayıpsız ve şeffaflık (alpha) kanalını destekleyen standart PNG formatına dönüştürür.",
         "de": "Wandelt in verlustfreies PNG mit Transparenzunterstützung um.",
         "fr": "Convertit en PNG sans perte avec gestion de la transparence.",
-        "es": "Convierte a PNG estándar sin pérdidas con transparencia."
+        "es": "Convierte a PNG estándar sin pérdidas con transparencia.",
+        "ru": "Конвертирует в стандартный PNG без потерь с поддержкой прозрачности."
       },
       "to_jpg": {
         "en": "Converts to universal standard JPEG image.",
         "tr": "Evrensel uyumluluğa sahip standart JPEG formatına dönüştürür.",
         "de": "Wandelt in das universelle JPEG-Bildformat um.",
         "fr": "Convertit au format JPEG standard universel.",
-        "es": "Convierte al formato estándar universal JPEG."
+        "es": "Convierte al formato estándar universal JPEG.",
+        "ru": "Конвертирует в универсальный стандартный JPEG."
       },
       "to_svg": {
         "en": "Traces raster image to scalable vector graphic (SVG) format using potrace.",
         "tr": "Görseli potrace ile izleyerek ölçeklenebilir vektör (SVG) grafiğine dönüştürür.",
         "de": "Vektorisiert Rasterbilder mithilfe von Potrace als skalierbare SVG-Grafik.",
         "fr": "Vectorise une image matricielle en graphique vectoriel SVG via potrace.",
-        "es": "Vectoriza la imagen rasterizada en un gráfico vectorial SVG con potrace."
+        "es": "Vectoriza la imagen rasterizada en un gráfico vectorial SVG con potrace.",
+        "ru": "Трассирует растровое изображение в масштабируемую векторную графику (SVG) с помощью potrace."
       },
       "to_ico": {
         "en": "Converts to standard Windows and favicon ICO format.",
         "tr": "Web sitesi favicon veya uygulama simgesi olarak kullanılan ICO formatına dönüştürür.",
         "de": "Wandelt in das Standard-Windows- und Favicon-ICO-Format um.",
         "fr": "Convertit au format ICO standard pour icônes et favicons.",
-        "es": "Convierte al formato ICO estándar para iconos y favicons."
+        "es": "Convierte al formato ICO estándar para iconos y favicons.",
+        "ru": "Конвертирует в стандартный формат ICO для Windows и фавиконов."
       },
       "to_heic": {
         "en": "Converts to high-efficiency HEIC format.",
         "tr": "Apple ve modern cihazlarda kullanılan yüksek verimli HEIC formatına dönüştürür.",
         "de": "Wandelt in das hocheffiziente HEIC-Format um.",
         "fr": "Convertit au format haute efficacité HEIC.",
-        "es": "Convierte al formato de alta eficiencia HEIC."
+        "es": "Convierte al formato de alta eficiencia HEIC.",
+        "ru": "Конвертирует в высокоэффективный формат HEIC."
       },
       "to_bmp": {
         "en": "Converts to uncompressed standard Windows Bitmap format.",
         "tr": "Sıkıştırmasız standart Windows Bitmap formatına dönüştürür.",
         "de": "Wandelt in unkomprimiertes Windows-Bitmap-Format um.",
         "fr": "Convertit au format Windows Bitmap non compressé.",
-        "es": "Convierte al formato Windows Bitmap sin compresión."
+        "es": "Convierte al formato Windows Bitmap sin compresión.",
+        "ru": "Конвертирует в несжатый стандартный формат Windows Bitmap."
       },
       "to_avif": {
         "en": "Next-generation image format based on AV1, providing superior compression.",
         "tr": "AV1 video kodlayıcı tabanlı, yüksek sıkıştırma verimliliği sunan yeni nesil görsel formatı.",
         "de": "AV1-basiertes Bildformat der nächsten Generation mit überragender Komprimierung.",
         "fr": "Format d'image nouvelle génération basé sur AV1.",
-        "es": "Formato de imagen de nueva generación basado en AV1."
+        "es": "Formato de imagen de nueva generación basado en AV1.",
+        "ru": "Формат изображений нового поколения на основе AV1 с превосходным сжатием."
       },
       "to_jxl": {
         "en": "Converts to next-generation JPEG XL format with wide color gamut and high compression.",
         "tr": "Yeni nesil JPEG XL formatına dönüştürür. Geniş renk gamutu ve üstün sıkıştırma oranı sunar.",
         "de": "Wandelt in das moderne JPEG-XL-Format mit hohem Farbraum um.",
         "fr": "Convertit en JPEG XL nouvelle génération avec large gamme chromatique.",
-        "es": "Convierte al formato JPEG XL con amplia gama de color y alta compresión."
+        "es": "Convierte al formato JPEG XL con amplia gama de color y alta compresión.",
+        "ru": "Конвертирует в формат JPEG XL нового поколения с широким цветовым охватом и высоким сжатием."
       },
       "to_jxl_lossless": {
         "en": "Mathematically lossless JPEG XL compression without pixel loss.",
         "tr": "Piksel kaybı olmaksızın matematiksel olarak tam kayıpsız JPEG XL sıkıştırması uygular.",
         "de": "Mathematisch verlustfreie JPEG-XL-Komprimierung ohne Pixelverlust.",
         "fr": "Compression JPEG XL mathématiquement sans perte.",
-        "es": "Compresión JPEG XL matemáticamente sin pérdidas."
+        "es": "Compresión JPEG XL matemáticamente sin pérdidas.",
+        "ru": "Математически точное сжатие JPEG XL без потери пикселей."
       },
       "merge_to_pdf": {
         "en": "Merges all selected images into a single multi-page PDF document.",
         "tr": "Seçilen tüm görselleri tek bir PDF belgesi içerisinde sayfalar halinde birleştirir.",
         "de": "Führt alle ausgewählten Bilder in einem mehrseitigen PDF-Dokument zusammen.",
         "fr": "Fusionne toutes les images sélectionnées en un seul document PDF.",
-        "es": "Combina todas las imágenes seleccionadas en un único documento PDF."
+        "es": "Combina todas las imágenes seleccionadas en un único documento PDF.",
+        "ru": "Объединяет все выбранные изображения в один многостраничный PDF-документ."
       },
       "strip_metadata": {
         "en": "Cleans GPS coordinates, camera model, shooting date, and personal tags for privacy.",
         "tr": "Görseldeki GPS konumu, çekim tarihi, kamera modeli ve etiketleri temizleyerek gizliliği korur.",
         "de": "Entfernt GPS-Koordinaten, Kameramodell, Aufnahmedatum und Tags für Datenschutz.",
         "fr": "Supprime coordonnées GPS, appareil et date pour protéger la vie privée.",
-        "es": "Elimina coordenadas GPS, cámara y fecha para proteger la privacidad."
+        "es": "Elimina coordenadas GPS, cámara y fecha para proteger la privacidad.",
+        "ru": "Удаляет GPS-координаты, модель камеры, дату съёмки и личные теги для конфиденциальности."
       },
       "resize_50": {
         "en": "Reduces image dimensions by half (50%) to shrink file size.",
         "tr": "Görselin genişlik ve yükseklik çözünürlüğünü yarıya indirerek dosya boyutunu büyük oranda azaltır.",
         "de": "Halbiert Bildbreite und -höhe zur starken Verkleinerung der Datei.",
         "fr": "Réduit les dimensions de moitié (50 %) pour alléger le fichier.",
-        "es": "Reduce las dimensiones a la mitad (50 %) para disminuir el tamaño."
+        "es": "Reduce las dimensiones a la mitad (50 %) para disminuir el tamaño.",
+        "ru": "Уменьшает размеры изображения вдвое (50%) для сокращения размера файла."
       },
       "resize_1080p": {
         "en": "Scales image proportionally to fit within 1920x1080 Full HD bounds.",
         "tr": "Görselin en-boy oranını koruyarak 1920x1080 Full HD sınırlarına sığacak şekilde ölçekler.",
         "de": "Skaliert das Bild proportional auf maximal 1920x1080 Full HD.",
         "fr": "Redimensionne proportionnellement dans la limite Full HD 1920x1080.",
-        "es": "Escala proporcionalmente la imagen dentro de 1920x1080 Full HD."
+        "es": "Escala proporcionalmente la imagen dentro de 1920x1080 Full HD.",
+        "ru": "Пропорционально масштабирует изображение до размеров Full HD 1920x1080."
       },
       "web_opt": {
         "en": "Converts to WebP with 82% quality and stripped EXIF for fast web delivery.",
         "tr": "WebP formatında %82 kalite ve sıfır EXIF ile web için ideal boyuta getirir.",
         "de": "Wandelt in WebP (Qualität 82 %) ohne EXIF für das Web um.",
         "fr": "Convertit en WebP qualité 82 % sans EXIF pour le Web.",
-        "es": "Convierte a WebP al 82 % de calidad y sin EXIF para la Web."
+        "es": "Convierte a WebP al 82 % de calidad y sin EXIF para la Web.",
+        "ru": "Конвертирует в WebP с качеством 82% и без EXIF для быстрой загрузки в вебе."
       },
       "discord_20mb_photo": {
         "en": "Optimizes image to guarantee size under 20 MB.",
         "tr": "Görseli 20 MB sınırına sığacak şekilde optimize eder.",
         "de": "Optimiert das Bild sicher unter die 20-MB-Grenze.",
         "fr": "Optimise l'image pour rester sous 20 Mo.",
-        "es": "Optimiza la imagen para que no supere los 20 MB."
+        "es": "Optimiza la imagen para que no supere los 20 MB.",
+        "ru": "Оптимизирует изображение, гарантируя размер менее 20 МБ."
       },
       "email_25mb_photo": {
         "en": "Optimizes image to fit standard 25 MB email attachment limits.",
         "tr": "Görseli 25 MB e-posta ek sınırına uyacak şekilde optimize eder.",
         "de": "Optimiert das Bild für E-Mail-Anhänge bis 25 MB.",
         "fr": "Optimise l'image pour la limite de 25 Mo des e-mails.",
-        "es": "Optimiza la imagen para el límite de 25 MB en correos electrónicos."
+        "es": "Optimiza la imagen para el límite de 25 MB en correos electrónicos.",
+        "ru": "Оптимизирует изображение под стандартный лимит вложений почты 25 МБ."
       },
       "compress_video": {
         "en": "Compresses video with H.264 CRF 28 and slow preset preserving visual quality.",
         "tr": "Videoyu H.264 CRF 28 ve slow kodlama önayarı ile görsel kalitesini koruyarak %80'e varan oranda sıkıştırır.",
         "de": "Komprimiert Video mit H.264 CRF 28 und Slow-Preset bei hoher Qualität.",
         "fr": "Compresse la vidéo en H.264 CRF 28 (preset slow) en préservant la qualité.",
-        "es": "Comprime el video con H.264 CRF 28 y preajuste slow preservando la calidad."
+        "es": "Comprime el video con H.264 CRF 28 y preajuste slow preservando la calidad.",
+        "ru": "Сжимает видео с H.264 CRF 28 и пресетом slow с сохранением визуального качества."
       },
       "to_mp4": {
         "en": "Converts to standard H.264/AAC MP4 for universal device and browser compatibility.",
         "tr": "Evrensel cihaz ve tarayıcı uyumluluğu için standart H.264/AAC MP4 formatına dönüştürür.",
         "de": "Wandelt in universelles H.264/AAC-MP4 für Geräte und Browser um.",
         "fr": "Convertit en MP4 H.264/AAC compatible avec tous appareils et navigateurs.",
-        "es": "Convierte a MP4 H.264/AAC estándar compatible con todos los dispositivos."
+        "es": "Convierte a MP4 H.264/AAC estándar compatible con todos los dispositivos.",
+        "ru": "Конвертирует в стандартный MP4 (H.264/AAC) для совместимости с любыми устройствами и браузерами."
       },
       "to_mkv": {
         "en": "Converts to versatile Matroska video container supporting multiple audio and subtitle streams.",
         "tr": "Çoklu ses ve altyazı izlerini destekleyen esnek Matroska video kapsayıcısına dönüştürür.",
         "de": "Wandelt in den flexiblen Matroska-Container für Audio- und Untertitelspuren um.",
         "fr": "Convertit au conteneur Matroska prenant en charge plusieurs pistes audio et sous-titres.",
-        "es": "Convierte al contenedor Matroska compatible con múltiples pistas de audio y subtítulos."
+        "es": "Convierte al contenedor Matroska compatible con múltiples pistas de audio y subtítulos.",
+        "ru": "Конвертирует в универсальный контейнер Matroska с поддержкой нескольких аудиодорожек и субтитров."
       },
       "to_webm": {
         "en": "Converts to open-source VP9 WebM format for web and HTML5 streaming.",
         "tr": "Web ve HTML5 uyumlu açık kaynaklı VP9 video formatına dönüştürür.",
         "de": "Wandelt in quelloffenes VP9-WebM für Web- und HTML5-Streaming um.",
         "fr": "Convertit au format ouvert VP9 WebM pour le streaming Web et HTML5.",
-        "es": "Convierte al formato abierto VP9 WebM para la Web y HTML5."
+        "es": "Convierte al formato abierto VP9 WebM para la Web y HTML5.",
+        "ru": "Конвертирует в открытый формат VP9 WebM для веба и HTML5-стриминга."
       },
       "to_av1": {
         "en": "Converts to modern open AV1 video format with high compression efficiency via hardware acceleration or SVT-AV1.",
         "tr": "Modern açık AV1 formatına dönüştürür. Donanım hızlandırma veya SVT-AV1 ile yüksek sıkıştırma verimliliği sağlar.",
         "de": "Wandelt in modernes AV1-Videoformat per Hardware-Beschleunigung oder SVT-AV1 um.",
         "fr": "Convertit au format vidéo ouvert AV1 avec SVT-AV1 ou accélération matérielle.",
-        "es": "Convierte al formato de video AV1 moderno con SVT-AV1 o aceleración GPU."
+        "es": "Convierte al formato de video AV1 moderno con SVT-AV1 o aceleración GPU.",
+        "ru": "Конвертирует в современный открытый видеоформат AV1 с высокой эффективностью сжатия через аппаратное ускорение или SVT-AV1."
       },
       "to_gif": {
         "en": "Converts the first 15 seconds of video to a high-quality animated GIF using two-pass palette optimization.",
         "tr": "İki geçişli renk paleti analiziyle videonun ilk 15 saniyesini yüksek kaliteli animasyonlu GIF'e dönüştürür.",
         "de": "Wandelt die ersten 15 Sekunden per Zwei-Pass-Palette in ein animiertes GIF um.",
         "fr": "Convertit les 15 premières secondes en GIF animé via palette deux passes.",
-        "es": "Convierte los primeros 15 segundos en GIF animado con paleta de dos pasadas."
+        "es": "Convierte los primeros 15 segundos en GIF animado con paleta de dos pasadas.",
+        "ru": "Конвертирует первые 15 секунд видео в качественный анимированный GIF с двухпроходной оптимизацией палитры."
       },
       "extract_audio": {
         "en": "Demuxes and extracts the audio stream directly into an MP3 file.",
         "tr": "Videonun ses izini doğrudan ayrı bir MP3 ses dosyası olarak dışa aktarır.",
         "de": "Extrahiert die Audiospur direkt als MP3-Datei.",
         "fr": "Extrait directement la piste audio vers un fichier MP3.",
-        "es": "Extrae directamente la pista de audio a un archivo MP3."
+        "es": "Extrae directamente la pista de audio a un archivo MP3.",
+        "ru": "Извлекает аудиопоток напрямую в файл MP3."
       },
       "discord_20mb_video": {
         "en": "Automatically computes video bitrate according to length to fit within 20 MB.",
         "tr": "Videonun süresine göre bit hızını otomatik ayarlayarak 20 MB boyutuna sığdırır.",
         "de": "Berechnet die Bitrate automatisch passend für das 20-MB-Limit.",
         "fr": "Calcule le débit automatiquement pour rester sous 20 Mo.",
-        "es": "Calcula automáticamente el bitrate para ajustarse a 20 MB."
+        "es": "Calcula automáticamente el bitrate para ajustarse a 20 MB.",
+        "ru": "Автоматически вычисляет битрейт видео по длительности, чтобы уложиться в 20 МБ."
       },
       "email_25mb_video": {
         "en": "Automatically calculates bitrate to fit within 25 MB email attachment limit.",
         "tr": "Videonun süresine göre bit hızını otomatik ayarlayarak 25 MB e-posta ek sınırına sığdırır.",
         "de": "Berechnet die Bitrate automatisch für E-Mail-Anhänge bis 25 MB.",
         "fr": "Calcule automatiquement le débit pour la limite e-mail de 25 Mo.",
-        "es": "Calcula el bitrate para el límite de 25 MB de correo."
+        "es": "Calcula el bitrate para el límite de 25 MB de correo.",
+        "ru": "Автоматически вычисляет битрейт, чтобы уложиться в лимит вложений почты 25 МБ."
       },
       "strip_metadata_video": {
         "en": "Removes all metadata tags via lossless stream copy without re-encoding or inflating file size.",
         "tr": "Yeniden kodlama yapmadan ve dosya boyutunu büyütmeden tüm metadata etiketlerini kopya akışla temizler.",
         "de": "Entfernt alle Metadaten verlustfrei per Stream-Copy ohne Neukodierung.",
         "fr": "Supprime toutes les métadonnées sans réencodage par copie de flux.",
-        "es": "Elimina todos los metadatos sin recodificar mediante copia directa de flujo."
+        "es": "Elimina todos los metadatos sin recodificar mediante copia directa de flujo.",
+        "ru": "Удаляет все теги метаданных копированием потоков без перекодирования и увеличения размера."
       },
       "extract_frames": {
         "en": "Exports all video frames as individual PNG images to a dedicated folder.",
         "tr": "Videonun her video karesini PNG resimleri olarak yeni bir klasöre döker.",
         "de": "Exportiert alle Videobilder als PNG-Dateien in einen eigenen Ordner.",
         "fr": "Exporte toutes les images de la vidéo en PNG dans un dossier dédié.",
-        "es": "Exporta todos los fotogramas del video como PNG a una carpeta dedicada."
+        "es": "Exporta todos los fotogramas del video como PNG a una carpeta dedicada.",
+        "ru": "Экспортирует все кадры видео в виде отдельных PNG-изображений в отдельную папку."
       },
       "to_mp3": {
         "en": "Converts to universal standard MP3 audio.",
         "tr": "En yaygın evrensel ses formatı olan MP3'e dönüştürür.",
         "de": "Wandelt in universelles Standard-MP3-Audio um.",
         "fr": "Convertit en audio MP3 universel.",
-        "es": "Convierte a audio MP3 estándar universal."
+        "es": "Convierte a audio MP3 estándar universal.",
+        "ru": "Конвертирует в универсальный стандартный аудиоформат MP3."
       },
       "to_opus": {
         "en": "Converts to modern high-efficiency Opus audio.",
         "tr": "Yüksek verimli ve düşük boyutlu modern Opus ses formatına dönüştürür.",
         "de": "Wandelt in modernes, hocheffizientes Opus-Audio um.",
         "fr": "Convertit en audio Opus moderne à haute efficacité.",
-        "es": "Convierte a audio Opus moderno de alta eficiencia."
+        "es": "Convierte a audio Opus moderno de alta eficiencia.",
+        "ru": "Конвертирует в современный высокоэффективный аудиоформат Opus."
       },
       "to_flac": {
         "en": "Converts to lossless compressed FLAC audio.",
         "tr": "Kayıpsız sıkıştırılmış FLAC ses formatına dönüştürür.",
         "de": "Wandelt in verlustfrei komprimiertes FLAC-Audio um.",
         "fr": "Convertit en audio FLAC compressé sans perte.",
-        "es": "Convierte a audio FLAC comprimido sin pérdida."
+        "es": "Convierte a audio FLAC comprimido sin pérdida.",
+        "ru": "Конвертирует в аудио FLAC со сжатием без потерь."
       },
       "to_wav": {
         "en": "Converts to uncompressed studio-quality PCM WAV audio.",
         "tr": "Stüdyo kalitesinde, tam kayıpsız ve sıkıştırmasız PCM WAV ses dosyası üretir.",
         "de": "Wandelt in unkomprimiertes PCM-WAV-Audio in Studioqualität um.",
         "fr": "Convertit en audio PCM WAV sans compression de qualité studio.",
-        "es": "Convierte a audio PCM WAV sin compresión con calidad de estudio."
+        "es": "Convierte a audio PCM WAV sin compresión con calidad de estudio.",
+        "ru": "Конвертирует в несжатое PCM WAV студийного качества."
       },
       "to_ogg": {
         "en": "Converts to open-source Ogg Vorbis audio.",
         "tr": "Açık kaynaklı Ogg Vorbis ses formatına dönüştürür.",
         "de": "Wandelt in Open-Source-Ogg-Vorbis-Audio um.",
         "fr": "Convertit en audio Ogg Vorbis open source.",
-        "es": "Convierte a audio Ogg Vorbis de código abierto."
+        "es": "Convierte a audio Ogg Vorbis de código abierto.",
+        "ru": "Конвертирует в открытый формат Ogg Vorbis."
       },
       "to_aac": {
         "en": "Converts to widely compatible AAC audio.",
         "tr": "Geniş uyumlu AAC ses formatına dönüştürür.",
         "de": "Wandelt in breit kompatibles AAC-Audio um.",
         "fr": "Convertit en audio AAC largement compatible.",
-        "es": "Convierte a audio AAC ampliamente compatible."
+        "es": "Convierte a audio AAC ampliamente compatible.",
+        "ru": "Конвертирует в широко совместимый аудиоформат AAC."
       },
       "to_m4a": {
         "en": "Converts to AAC audio packaged in an M4A container.",
         "tr": "M4A kapsayıcısı içinde AAC ses dosyasına dönüştürür.",
         "de": "Wandelt in AAC-Audio im M4A-Container um.",
         "fr": "Convertit en audio AAC dans un conteneur M4A.",
-        "es": "Convierte a audio AAC en un contenedor M4A."
+        "es": "Convierte a audio AAC en un contenedor M4A.",
+        "ru": "Конвертирует в аудио AAC в контейнере M4A."
       },
       "audio_to_video": {
         "en": "Generates an aesthetic KDE-blue waveform visualization video in MP4 format from audio.",
         "tr": "Ses dosyası için arka planda KDE mavisi ses dalga formu üreterek paylaşılabilir bir MP4 videosu oluşturur.",
         "de": "Erzeugt ein MP4-Video mit blauer KDE-Wellenform-Visualisierung.",
         "fr": "Génère une vidéo MP4 avec forme d'onde bleue KDE depuis l'audio.",
-        "es": "Genera un video MP4 con visualización de onda en azul KDE."
+        "es": "Genera un video MP4 con visualización de onda en azul KDE.",
+        "ru": "Создаёт из аудио видео в формате MP4 со стильной визуализацией волны в синих тонах KDE."
       },
       "compress_doc": {
         "en": "Compresses high-resolution embedded images and streams in PDF files to minimize file size.",
         "tr": "PDF belgesinin içerisindeki yüksek çözünürlüklü görselleri ve veri akışlarını sıkıştırarak dosya boyutunu düşürür.",
         "de": "Komprimiert eingebettete Bilder und Datenströme in PDF-Dateien.",
         "fr": "Compresse les images intégrées et les flux des PDF pour réduire la taille.",
-        "es": "Comprime imágenes incrustadas y flujos de PDF para reducir el tamaño."
+        "es": "Comprime imágenes incrustadas y flujos de PDF para reducir el tamaño.",
+        "ru": "Сжимает встроенные изображения высокого разрешения и потоки в PDF для уменьшения размера файла."
       },
       "udf_to_pdf": {
         "en": "Converts Turkish National Judicial Network (.udf) legal documents directly into standard PDF.",
         "tr": "Ulusal Yargı Ağı Bilişim Sistemi (.udf) belgelerini doğrudan görüntülenebilir PDF belgesine dönüştürür.",
         "de": "Wandelt UYAP-.udf-Rechtsdokumente direkt in Standard-PDF um.",
         "fr": "Convertit directement les documents UYAP .udf en PDF standard.",
-        "es": "Convierte documentos legales .udf de UYAP directamente a PDF."
+        "es": "Convierte documentos legales .udf de UYAP directamente a PDF.",
+        "ru": "Напрямую конвертирует юридические документы Национальной судебной сети Турции (.udf) в стандартный PDF."
       },
       "udf_to_txt": {
         "en": "Extracts clean text content from .udf documents into a standard text file.",
         "tr": "UYAP .udf belgesinin içindeki saf metin içeriğini ayrıştırarak .txt dosyası olarak kaydeder.",
         "de": "Extrahiert reinen Text aus .udf-Dokumenten als Textdatei.",
         "fr": "Extrait le texte brut des documents .udf vers un fichier texte.",
-        "es": "Extrae el texto limpio de documentos .udf a un archivo de texto."
+        "es": "Extrae el texto limpio de documentos .udf a un archivo de texto.",
+        "ru": "Извлекает чистый текст из документов .udf в обычный текстовый файл."
       },
       "pdf_to_images": {
         "en": "Renders all pages of a PDF document into high-resolution PNG image files.",
         "tr": "PDF belgesinin her bir sayfasını yüksek çözünürlüklü PNG resimleri olarak ayrı ayrı klasöre aktarır.",
         "de": "Rendert alle PDF-Seiten als hochauflösende PNG-Dateien in einen Ordner.",
         "fr": "Convertit toutes les pages PDF en fichiers PNG haute résolution.",
-        "es": "Convierte todas las páginas PDF en imágenes PNG de alta resolución."
+        "es": "Convierte todas las páginas PDF en imágenes PNG de alta resolución.",
+        "ru": "Отрисовывает все страницы PDF-документа в PNG-файлы высокого разрешения."
       },
       "docx_to_pdf": {
         "en": "Converts Microsoft Word (.docx) documents to PDF using LibreOffice.",
         "tr": "Microsoft Word (.docx) belgelerini LibreOffice motoruyla PDF belgesine dönüştürür.",
         "de": "Wandelt Word-(.docx)-Dokumente mit LibreOffice in PDF um.",
         "fr": "Convertit les documents Word (.docx) en PDF via LibreOffice.",
-        "es": "Convierte documentos Word (.docx) a PDF usando LibreOffice."
+        "es": "Convierte documentos Word (.docx) a PDF usando LibreOffice.",
+        "ru": "Конвертирует документы Microsoft Word (.docx) в PDF с помощью LibreOffice."
       },
       "docx_to_txt": {
         "en": "Extracts text content from .docx documents into a standard text file.",
         "tr": "DOCX belgesinin metin içeriğini ayrıştırarak .txt dosyası olarak kaydeder.",
         "de": "Extrahiert Textinhalte aus .docx-Dokumenten in eine Textdatei.",
         "fr": "Extrait le texte des documents .docx vers un fichier texte.",
-        "es": "Extrae el texto de documentos .docx a un archivo de texto."
+        "es": "Extrae el texto de documentos .docx a un archivo de texto.",
+        "ru": "Извлекает текст из документов .docx в обычный текстовый файл."
       }
     }
   }
