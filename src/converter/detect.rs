@@ -7,6 +7,38 @@ pub enum ResizeSpec {
     Fit720p,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RotateAngle {
+    Deg90,
+    Deg180,
+    Deg270,
+}
+
+impl RotateAngle {
+    pub fn degrees(self) -> u16 {
+        match self {
+            Self::Deg90 => 90,
+            Self::Deg180 => 180,
+            Self::Deg270 => 270,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlipAxis {
+    Horizontal,
+    Vertical,
+}
+
+impl FlipAxis {
+    pub fn suffix(self) -> &'static str {
+        match self {
+            Self::Horizontal => "flipped_h",
+            Self::Vertical => "flipped_v",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TargetAction {
     Convert(String),
@@ -15,6 +47,13 @@ pub enum TargetAction {
     WebOpt,
     StripMetadata,
     Resize(ResizeSpec),
+    Rotate(RotateAngle),
+    Flip(FlipAxis),
+    SplitPdf,
+    PdfPages(String),
+    DecodeQr,
+    NormalizeAudio,
+    RemoveAudio,
     ExtractAudio,
     Frames,
     Gif,
@@ -81,6 +120,23 @@ impl TargetAction {
             "extract-audio" | "extract_audio" => Ok(TargetAction::ExtractAudio),
             "frames" | "png-frames" => Ok(TargetAction::Frames),
             "gif" => Ok(TargetAction::Gif),
+            "rotate-90" | "rotate_90" => Ok(TargetAction::Rotate(RotateAngle::Deg90)),
+            "rotate-180" | "rotate_180" => Ok(TargetAction::Rotate(RotateAngle::Deg180)),
+            "rotate-270" | "rotate_270" => Ok(TargetAction::Rotate(RotateAngle::Deg270)),
+            "flip-h" | "flip_h" | "flip-horizontal" | "flip_horizontal" => {
+                Ok(TargetAction::Flip(FlipAxis::Horizontal))
+            }
+            "flip-v" | "flip_v" | "flip-vertical" | "flip_vertical" => {
+                Ok(TargetAction::Flip(FlipAxis::Vertical))
+            }
+            "split-pdf" | "split_pdf" => Ok(TargetAction::SplitPdf),
+            _ if t.starts_with("pdf-pages:") || t.starts_with("pdf_pages:") => {
+                let spec = t.split_once(':').map(|(_, s)| s.trim()).unwrap_or("");
+                Ok(TargetAction::PdfPages(spec.to_string()))
+            }
+            "decode-qr" | "decode_qr" => Ok(TargetAction::DecodeQr),
+            "normalize" | "normalize-audio" | "normalize_audio" => Ok(TargetAction::NormalizeAudio),
+            "remove-audio" | "remove_audio" | "mute" => Ok(TargetAction::RemoveAudio),
             _ if t.starts_with("resize_") => {
                 let spec = t.trim_start_matches("resize_");
                 match spec {
@@ -139,6 +195,7 @@ pub fn detect_extension_from_bytes(bytes: &[u8]) -> &'static str {
             b"heic" | b"heix" | b"hevc" | b"hevx" | b"mif1" | b"msf1" => "heic",
             b"M4A " | b"M4B " => "m4a",
             b"qt  " => "mov",
+            b"3gp4" | b"3gp5" | b"3gp6" | b"3g2a" => "3gp",
             _ => "mp4",
         }
     } else if bytes.len() >= 8 && (&bytes[4..8] == b"ftyp" || &bytes[4..8] == b"moov") {
@@ -198,7 +255,7 @@ pub fn is_image_ext(ext: &str) -> bool {
 pub fn is_video_ext(ext: &str) -> bool {
     matches!(
         ext.to_lowercase().as_str(),
-        "mp4" | "mkv" | "webm" | "avi" | "mov" | "flv" | "wmv" | "m4v" | "ts"
+        "mp4" | "mkv" | "webm" | "avi" | "mov" | "flv" | "wmv" | "m4v" | "ts" | "3gp" | "3g2"
     )
 }
 
@@ -207,6 +264,14 @@ pub fn is_audio_ext(ext: &str) -> bool {
         ext.to_lowercase().as_str(),
         "mp3" | "wav" | "flac" | "ogg" | "m4a" | "aac" | "opus" | "wma" | "aiff"
     )
+}
+
+pub fn is_subtitle_ext(ext: &str) -> bool {
+    matches!(ext.to_lowercase().as_str(), "srt" | "vtt")
+}
+
+pub fn is_supported_subtitle_target(target: &str) -> bool {
+    matches!(target.to_lowercase().as_str(), "srt" | "vtt" | "txt")
 }
 
 fn canonical_ext(ext: &str) -> String {
@@ -308,5 +373,35 @@ mod tests {
             Path::new("photo.jpg"),
             "strip-metadata"
         ));
+    }
+
+    #[test]
+    fn test_detect_3gp_and_subtitles() {
+        assert!(is_video_ext("3gp"));
+        assert!(is_video_ext("3G2"));
+        assert_eq!(
+            detect_extension_from_bytes(b"\x00\x00\x00\x18ftyp3gp4\x00\x00"),
+            "3gp"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"\x00\x00\x00\x18ftyp3gp5\x00\x00"),
+            "3gp"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"\x00\x00\x00\x18ftyp3gp6\x00\x00"),
+            "3gp"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"\x00\x00\x00\x18ftyp3g2a\x00\x00"),
+            "3gp"
+        );
+
+        assert!(is_subtitle_ext("srt"));
+        assert!(is_subtitle_ext("VTT"));
+        assert!(!is_subtitle_ext("txt"));
+        assert!(is_supported_subtitle_target("srt"));
+        assert!(is_supported_subtitle_target("vtt"));
+        assert!(is_supported_subtitle_target("txt"));
+        assert!(!is_supported_subtitle_target("pdf"));
     }
 }

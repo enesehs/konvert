@@ -74,6 +74,8 @@ pub struct GeneralConfig {
     pub delete_original: bool,
     /// Skip input files whose extension already matches the target format.
     pub skip_same_ext: bool,
+    /// Skip (and discard) outputs that are larger than or equal to the input file.
+    pub skip_if_larger: bool,
 }
 
 impl Default for GeneralConfig {
@@ -85,14 +87,25 @@ impl Default for GeneralConfig {
             naming_mode: "replace".to_string(),
             delete_original: false,
             skip_same_ext: false,
+            skip_if_larger: false,
         }
     }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct ContextMenuConfig {
     pub enabled_actions: Vec<String>,
+    #[serde(default = "default_true")]
+    pub dolphin_top_level: bool,
+    #[serde(default)]
+    pub dolphin_flat_menu: bool,
+    #[serde(default)]
+    pub pinned_actions: Vec<String>,
 }
 
 impl Default for ContextMenuConfig {
@@ -104,6 +117,9 @@ impl Default for ContextMenuConfig {
                 .filter(|action| action.default_enabled)
                 .map(|action| action.id.to_string())
                 .collect(),
+            dolphin_top_level: true,
+            dolphin_flat_menu: false,
+            pinned_actions: Vec::new(),
         }
     }
 }
@@ -485,11 +501,23 @@ impl Config {
             if let Some(skip) = general_cfg.skip_same_ext {
                 next.general.skip_same_ext = skip;
             }
+            if let Some(skip_larger) = general_cfg.skip_if_larger {
+                next.general.skip_if_larger = skip_larger;
+            }
         }
-        if let Some(ctx) = update.context_menu
-            && let Some(actions) = ctx.enabled_actions
-        {
-            next.context_menu.enabled_actions = actions;
+        if let Some(ctx) = update.context_menu {
+            if let Some(actions) = ctx.enabled_actions {
+                next.context_menu.enabled_actions = actions;
+            }
+            if let Some(top_level) = ctx.dolphin_top_level {
+                next.context_menu.dolphin_top_level = top_level;
+            }
+            if let Some(flat_menu) = ctx.dolphin_flat_menu {
+                next.context_menu.dolphin_flat_menu = flat_menu;
+            }
+            if let Some(pinned) = ctx.pinned_actions {
+                next.context_menu.pinned_actions = pinned;
+            }
         }
         if let Some(img) = update.image {
             if let Some(q) = img.quality {
@@ -559,6 +587,11 @@ impl Config {
                     .parse::<bool>()
                     .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
             }
+            "general.skip_if_larger" => {
+                self.general.skip_if_larger = trimmed_val
+                    .parse::<bool>()
+                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+            }
             "image.quality" => {
                 let q = trimmed_val
                     .parse::<u8>()
@@ -603,6 +636,23 @@ impl Config {
                     .filter(|s| !s.is_empty())
                     .collect();
             }
+            "context_menu.dolphin_top_level" => {
+                self.context_menu.dolphin_top_level = trimmed_val
+                    .parse::<bool>()
+                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+            }
+            "context_menu.dolphin_flat_menu" => {
+                self.context_menu.dolphin_flat_menu = trimmed_val
+                    .parse::<bool>()
+                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+            }
+            "context_menu.pinned_actions" => {
+                self.context_menu.pinned_actions = trimmed_val
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+            }
             _ => {
                 anyhow::bail!("Bilinmeyen ayar anahtarı: '{}'", key);
             }
@@ -625,6 +675,7 @@ impl Config {
             "general.naming_mode" => Some(self.general.naming_mode.clone()),
             "general.delete_original" => Some(self.general.delete_original.to_string()),
             "general.skip_same_ext" => Some(self.general.skip_same_ext.to_string()),
+            "general.skip_if_larger" => Some(self.general.skip_if_larger.to_string()),
             "image.quality" => Some(self.image.quality.to_string()),
             "image.lossless" => Some(self.image.lossless.to_string()),
             "video.crf" => Some(self.video.crf.to_string()),
@@ -634,6 +685,13 @@ impl Config {
             "audio.bitrate" => Some(self.audio.bitrate.clone()),
             "document.pdf_dpi" => Some(self.document.pdf_dpi.to_string()),
             "context_menu.enabled_actions" => Some(self.context_menu.enabled_actions.join(",")),
+            "context_menu.dolphin_top_level" => {
+                Some(self.context_menu.dolphin_top_level.to_string())
+            }
+            "context_menu.dolphin_flat_menu" => {
+                Some(self.context_menu.dolphin_flat_menu.to_string())
+            }
+            "context_menu.pinned_actions" => Some(self.context_menu.pinned_actions.join(",")),
             _ => None,
         }
     }
@@ -659,11 +717,15 @@ pub struct GeneralConfigUpdate {
     pub naming_mode: Option<String>,
     pub delete_original: Option<bool>,
     pub skip_same_ext: Option<bool>,
+    pub skip_if_larger: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct ContextMenuConfigUpdate {
     pub enabled_actions: Option<Vec<String>>,
+    pub dolphin_top_level: Option<bool>,
+    pub dolphin_flat_menu: Option<bool>,
+    pub pinned_actions: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
@@ -987,5 +1049,233 @@ quality = 77
             validate_custom_profile("  social-hq_1  ", &valid_profile).unwrap(),
             "social-hq_1"
         );
+    }
+
+    #[test]
+    fn test_config_regression_profile_preservation_under_json_update() {
+        let raw_initial_toml = r#"
+[general]
+notification_enabled = true
+language = "tr"
+
+[context_menu]
+enabled_actions = ["convert_webp", "convert_png"]
+
+[image]
+quality = 85
+lossless = false
+
+[video]
+crf = 23
+preset = "medium"
+lossless = false
+hwaccel = "auto"
+
+[audio]
+bitrate = "320k"
+
+[document]
+pdf_dpi = 300
+
+[profiles.discord_preset]
+quality = 70
+bitrate = "96k"
+lossless = false
+
+[profiles.web_opt_extreme]
+quality = 65
+crf = 30
+preset = "veryfast"
+lossless = false
+
+[custom_thirdparty_section]
+feature_flag = true
+version = 2
+"#;
+
+        let mut config: Config =
+            toml::from_str(raw_initial_toml).expect("Failed to deserialize initial configuration");
+
+        assert!(config.profiles.contains_key("discord_preset"));
+        assert!(config.profiles.contains_key("web_opt_extreme"));
+        assert!(config.extra.contains_key("custom_thirdparty_section"));
+
+        let gui_save_payload = r#"{
+            "general": {
+                "notification_enabled": false,
+                "language": "en"
+            },
+            "image": {
+                "quality": 95,
+                "lossless": true
+            },
+            "video": {
+                "crf": 18,
+                "preset": "slow",
+                "lossless": false,
+                "hwaccel": "nvenc"
+            },
+            "context_menu": {
+                "enabled_actions": ["convert_avif", "convert_jxl"]
+            }
+        }"#;
+
+        config
+            .update_from_json(gui_save_payload)
+            .expect("Failed to apply GUI update payload");
+
+        let serialized_toml =
+            toml::to_string_pretty(&config).expect("Failed to serialize updated configuration");
+
+        let reloaded: Config =
+            toml::from_str(&serialized_toml).expect("Failed to parse serialized TOML");
+
+        assert!(!reloaded.general.notification_enabled);
+        assert_eq!(reloaded.general.language.as_deref(), Some("en"));
+        assert_eq!(reloaded.image.quality, 95);
+        assert!(reloaded.image.lossless);
+        assert_eq!(reloaded.video.crf, 18);
+        assert_eq!(reloaded.video.preset, "slow");
+        assert_eq!(reloaded.video.hwaccel, "nvenc");
+        assert_eq!(
+            reloaded.context_menu.enabled_actions,
+            vec!["convert_avif", "convert_jxl"]
+        );
+
+        assert!(
+            reloaded.profiles.contains_key("discord_preset"),
+            "REGRESSION: discord_preset was deleted!"
+        );
+        assert_eq!(reloaded.profiles["discord_preset"].quality, Some(70));
+        assert_eq!(
+            reloaded.profiles["discord_preset"].bitrate.as_deref(),
+            Some("96k")
+        );
+
+        assert!(
+            reloaded.profiles.contains_key("web_opt_extreme"),
+            "REGRESSION: web_opt_extreme was deleted!"
+        );
+        assert_eq!(reloaded.profiles["web_opt_extreme"].quality, Some(65));
+        assert_eq!(reloaded.profiles["web_opt_extreme"].crf, Some(30));
+
+        assert!(
+            reloaded.extra.contains_key("custom_thirdparty_section"),
+            "REGRESSION: custom_thirdparty_section was deleted!"
+        );
+    }
+
+    #[test]
+    fn test_config_regression_cli_set_preserves_profiles() {
+        let raw_initial_toml = r#"
+[general]
+notification_enabled = true
+
+[context_menu]
+enabled_actions = []
+
+[image]
+quality = 85
+lossless = false
+
+[video]
+crf = 23
+preset = "medium"
+lossless = false
+
+[audio]
+bitrate = "320k"
+
+[document]
+pdf_dpi = 300
+
+[profiles.my_saved_preset]
+quality = 45
+lossless = true
+"#;
+
+        let mut config: Config = toml::from_str(raw_initial_toml).unwrap();
+        assert!(config.profiles.contains_key("my_saved_preset"));
+
+        config.set_key_value("image.quality", "50").unwrap();
+        config.set_key_value("video.hwaccel", "vaapi").unwrap();
+
+        let serialized = toml::to_string_pretty(&config).unwrap();
+        let reloaded: Config = toml::from_str(&serialized).unwrap();
+
+        assert_eq!(reloaded.image.quality, 50);
+        assert_eq!(reloaded.video.hwaccel, "vaapi");
+        assert!(
+            reloaded.profiles.contains_key("my_saved_preset"),
+            "REGRESSION: CLI set deleted my_saved_preset!"
+        );
+        assert_eq!(reloaded.profiles["my_saved_preset"].quality, Some(45));
+    }
+
+    #[test]
+    fn test_config_v060_fields_defaults_set_get_and_json_update() {
+        let cfg = Config::default();
+        assert!(!cfg.general.skip_if_larger);
+        assert!(cfg.context_menu.dolphin_top_level);
+        assert!(!cfg.context_menu.dolphin_flat_menu);
+        assert!(cfg.context_menu.pinned_actions.is_empty());
+
+        // Legacy TOML omitting new fields must retain defaults (including dolphin_top_level = true)
+        let parsed: Config = toml::from_str(&minimal_toml("")).unwrap();
+        assert!(!parsed.general.skip_if_larger);
+        assert!(parsed.context_menu.dolphin_top_level);
+        assert!(!parsed.context_menu.dolphin_flat_menu);
+        assert!(parsed.context_menu.pinned_actions.is_empty());
+
+        let mut mut_cfg = Config::default();
+        mut_cfg
+            .set_key_value("general.skip_if_larger", "true")
+            .unwrap();
+        mut_cfg
+            .set_key_value("context_menu.dolphin_top_level", "false")
+            .unwrap();
+        mut_cfg
+            .set_key_value("context_menu.dolphin_flat_menu", "true")
+            .unwrap();
+        mut_cfg
+            .set_key_value("context_menu.pinned_actions", "compress_photo, to_webp")
+            .unwrap();
+
+        assert_eq!(
+            mut_cfg.get_key_value("general.skip_if_larger").as_deref(),
+            Some("true")
+        );
+        assert_eq!(
+            mut_cfg
+                .get_key_value("context_menu.dolphin_top_level")
+                .as_deref(),
+            Some("false")
+        );
+        assert_eq!(
+            mut_cfg
+                .get_key_value("context_menu.dolphin_flat_menu")
+                .as_deref(),
+            Some("true")
+        );
+        assert_eq!(
+            mut_cfg
+                .get_key_value("context_menu.pinned_actions")
+                .as_deref(),
+            Some("compress_photo,to_webp")
+        );
+
+        let payload = r#"{
+            "general": { "skip_if_larger": false },
+            "context_menu": {
+                "dolphin_top_level": true,
+                "dolphin_flat_menu": false,
+                "pinned_actions": ["to_avif"]
+            }
+        }"#;
+        mut_cfg.update_from_json(payload).unwrap();
+        assert!(!mut_cfg.general.skip_if_larger);
+        assert!(mut_cfg.context_menu.dolphin_top_level);
+        assert!(!mut_cfg.context_menu.dolphin_flat_menu);
+        assert_eq!(mut_cfg.context_menu.pinned_actions, vec!["to_avif"]);
     }
 }

@@ -177,6 +177,13 @@ pub fn format_action_headline(target: &str, target_display: &str) -> String {
         "strip-metadata" => t("notify_status_stripping").to_string(),
         "frames" | "images" => format!("{}: {}", t("notify_status_extracting"), target_display),
         "merge-pdf" => t("notify_status_merging").to_string(),
+        "split-pdf" => "Splitting PDF".to_string(),
+        s if s.starts_with("pdf-pages:") => "Reordering PDF Pages".to_string(),
+        s if s.starts_with("rotate-") => format!("Rotating: {}", target_display),
+        s if s.starts_with("flip-") => format!("Flipping: {}", target_display),
+        "decode-qr" => "Decoding QR Code".to_string(),
+        "normalize" | "normalize-audio" => "Normalizing Audio".to_string(),
+        "remove-audio" | "mute" => "Removing Audio".to_string(),
         _ => format!("{}: {}", t("notify_status_converting"), target_display),
     }
 }
@@ -341,6 +348,9 @@ pub fn run_dry_run(files: &[PathBuf], opts: &ConvertOptions, force: bool) -> Res
     if let Some(dir) = &opts.custom_output_dir {
         println!("  Output Folder : {}", dir.display());
     }
+    if opts.skip_if_larger {
+        println!("  Skip If Larger: enabled");
+    }
     println!();
 
     let mut collisions = 0;
@@ -463,7 +473,7 @@ pub fn run_single_conversion(
     let convert_opts = opts.clone();
     let progress_tx = tx.clone();
     std::thread::spawn(move || {
-        let res = converter::convert_single_with_progress(
+        let res = converter::convert_single_outcome_with_progress(
             &target_file,
             &convert_opts,
             move |pct, text| {
@@ -484,8 +494,27 @@ pub fn run_single_conversion(
     );
 
     match convert_res {
-        Ok(output) => {
+        Ok(converter::ConvertOutcome::Converted(output)) => {
             remove_pid_lock();
+            if opts.target == "decode-qr" {
+                notifier.finish_progress(
+                    &mut progress_handle,
+                    "QR Code Decoded",
+                    &format!("{}\nPayload printed & copied to clipboard", file_name),
+                );
+                let _ = add_history_entry(HistoryEntry {
+                    timestamp: history::current_timestamp(),
+                    target: opts.target.clone(),
+                    file_count: 1,
+                    original_size_bytes: orig_total_bytes,
+                    output_size_bytes: orig_total_bytes,
+                    savings_percent: 0.0,
+                    status: "Success".into(),
+                    output_path: Some(output.to_string_lossy().to_string()),
+                });
+                return Ok(());
+            }
+
             let out_bytes = history::path_size_bytes(&output);
             let savings_str = calculate_savings_str(orig_total_bytes, out_bytes);
             let out_name = output
@@ -511,6 +540,59 @@ pub fn run_single_conversion(
                 savings_percent: savings_pct,
                 status: "Success".into(),
                 output_path: Some(output.to_string_lossy().to_string()),
+            });
+            Ok(())
+        }
+        Ok(converter::ConvertOutcome::Skipped(skipped_path, reason)) => {
+            remove_pid_lock();
+            match reason {
+                converter::SkipReason::LargerThanInput {
+                    orig_bytes,
+                    out_bytes,
+                } => {
+                    println!(
+                        "Skipped (output would be larger: {} -> {}): {}",
+                        format_bytes(orig_bytes),
+                        format_bytes(out_bytes),
+                        skipped_path.display()
+                    );
+                    notifier.finish_progress(
+                        &mut progress_handle,
+                        "Skipped (Larger Output)",
+                        &format!(
+                            "{}\n{} -> {}",
+                            file_name,
+                            format_bytes(orig_bytes),
+                            format_bytes(out_bytes)
+                        ),
+                    );
+                }
+                converter::SkipReason::SameExtension => {
+                    println!("{}: {}", t("msg_skipped_same_ext"), skipped_path.display());
+                    notifier.finish_progress(
+                        &mut progress_handle,
+                        t("notify_all_skipped"),
+                        &format!("{}: {}", file_name, t("msg_skipped_same_ext")),
+                    );
+                }
+                converter::SkipReason::UnsupportedInMixedBatch => {
+                    println!("Skipped (unsupported format): {}", skipped_path.display());
+                    notifier.finish_progress(
+                        &mut progress_handle,
+                        "Skipped (Unsupported)",
+                        file_name,
+                    );
+                }
+            }
+            let _ = add_history_entry(HistoryEntry {
+                timestamp: history::current_timestamp(),
+                target: opts.target.clone(),
+                file_count: 1,
+                original_size_bytes: orig_total_bytes,
+                output_size_bytes: 0,
+                savings_percent: 0.0,
+                status: "Skipped".into(),
+                output_path: None,
             });
             Ok(())
         }
@@ -736,6 +818,377 @@ pub fn run_batch_conversion(
     Ok(())
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct MixedTargets {
+    pub image: Option<String>,
+    pub video: Option<String>,
+    pub audio: Option<String>,
+    pub doc: Option<String>,
+    pub subtitle: Option<String>,
+    pub ignore_unsupported: bool,
+}
+
+impl MixedTargets {
+    pub fn any_set(&self) -> bool {
+        self.image.is_some()
+            || self.video.is_some()
+            || self.audio.is_some()
+            || self.doc.is_some()
+            || self.subtitle.is_some()
+    }
+
+    pub fn resolve_target_for_file(&self, file: &Path) -> Option<String> {
+        let ext = file
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let raw = if converter::is_image_ext(&ext) {
+            self.image.as_deref()
+        } else if converter::is_video_ext(&ext) {
+            self.video.as_deref()
+        } else if converter::is_audio_ext(&ext) {
+            self.audio.as_deref()
+        } else if matches!(ext.as_str(), "pdf" | "docx" | "udf") {
+            self.doc.as_deref()
+        } else if converter::is_subtitle_ext(&ext) {
+            self.subtitle.as_deref()
+        } else {
+            None
+        };
+        raw.map(|t| t.trim().trim_start_matches('.').to_lowercase())
+    }
+
+    pub fn summary_label(&self) -> String {
+        let mut parts = Vec::new();
+        if let Some(ref t) = self.image {
+            parts.push(format!("img->{}", t));
+        }
+        if let Some(ref t) = self.video {
+            parts.push(format!("vid->{}", t));
+        }
+        if let Some(ref t) = self.audio {
+            parts.push(format!("aud->{}", t));
+        }
+        if let Some(ref t) = self.doc {
+            parts.push(format!("doc->{}", t));
+        }
+        if let Some(ref t) = self.subtitle {
+            parts.push(format!("sub->{}", t));
+        }
+        if parts.is_empty() {
+            "mixed".to_string()
+        } else {
+            parts.join(", ")
+        }
+    }
+}
+
+/// Routes each file in a batch according to `MixedTargets` (or filters unsupported files
+/// when `--ignore-unsupported` is set with a single target).
+pub fn run_mixed_or_filtered_conversion(
+    files: &[PathBuf],
+    base_opts: &ConvertOptions,
+    mixed: &MixedTargets,
+    dry_run: bool,
+    notifier: &Notifier,
+) -> Result<()> {
+    let mut work_items: Vec<(PathBuf, ConvertOptions)> = Vec::new();
+    let mut pre_skipped: Vec<(PathBuf, converter::SkipReason)> = Vec::new();
+    let mut unsupported_errors: Vec<(PathBuf, String)> = Vec::new();
+
+    for file in files {
+        let resolved_target = if mixed.any_set() {
+            mixed.resolve_target_for_file(file)
+        } else {
+            Some(base_opts.target.clone())
+        };
+
+        let Some(target) = resolved_target else {
+            if mixed.ignore_unsupported {
+                pre_skipped.push((file.clone(), converter::SkipReason::UnsupportedInMixedBatch));
+            } else {
+                unsupported_errors.push((
+                    file.clone(),
+                    format!("No target format specified for '{}'", file.display()),
+                ));
+            }
+            continue;
+        };
+
+        let mut per_opts = base_opts.clone();
+        per_opts.target = target.clone();
+        let supported = converter::TargetAction::parse(&target)
+            .map(|act| converter::is_input_supported_for_action(file, &act))
+            .unwrap_or(false);
+        if !supported {
+            if mixed.ignore_unsupported {
+                pre_skipped.push((file.clone(), converter::SkipReason::UnsupportedInMixedBatch));
+            } else {
+                unsupported_errors.push((
+                    file.clone(),
+                    format!(
+                        "{}: {} -> {}",
+                        t("err_unsupported_conversion"),
+                        file.display(),
+                        target
+                    ),
+                ));
+            }
+            continue;
+        }
+
+        if per_opts.skip_same_ext && converter::should_skip_same_ext(file, &per_opts.target) {
+            pre_skipped.push((file.clone(), converter::SkipReason::SameExtension));
+            continue;
+        }
+
+        work_items.push((file.clone(), per_opts));
+    }
+
+    if dry_run {
+        println!(
+            "[Dry Run] Planning mixed-media conversion for {} file(s):",
+            files.len()
+        );
+        for (i, (file, _)) in pre_skipped.iter().enumerate() {
+            println!(
+                "  {:2}. {} -> [Skipped (unsupported/same-ext)]",
+                i + 1,
+                file.display()
+            );
+        }
+        for (i, (file, opts)) in work_items.iter().enumerate() {
+            let idx = pre_skipped.len() + i + 1;
+            match converter::plan_output_path(file, opts, opts.force) {
+                Ok((pred, _)) => {
+                    println!(
+                        "  {:2}. {} -> {} ({})",
+                        idx,
+                        file.display(),
+                        pred.display(),
+                        opts.target
+                    );
+                }
+                Err(err) => {
+                    println!("  {:2}. {} -> [Error: {}]", idx, file.display(), err);
+                }
+            }
+        }
+        for (file, err) in &unsupported_errors {
+            println!("  [Error] {}: {}", file.display(), err);
+        }
+        if !unsupported_errors.is_empty() {
+            bail!(
+                "Dry run failed with {} unsupported file(s).",
+                unsupported_errors.len()
+            );
+        }
+        return Ok(());
+    }
+
+    if !unsupported_errors.is_empty() && work_items.is_empty() {
+        remove_pid_lock();
+        for (file, err) in &unsupported_errors {
+            eprintln!("Error ({}): {}", file.display(), err);
+        }
+        bail!("{}", unsupported_errors[0].1);
+    }
+
+    let target_label = if mixed.any_set() {
+        mixed.summary_label()
+    } else {
+        base_opts.target.to_uppercase()
+    };
+
+    if work_items.is_empty() {
+        remove_pid_lock();
+        for (path, _) in &pre_skipped {
+            println!("Skipped (unsupported/same-ext): {}", path.display());
+        }
+        notifier.success(
+            t("notify_all_skipped"),
+            &format!("{} {}", pre_skipped.len(), t("label_skipped")),
+        );
+        let _ = add_history_entry(HistoryEntry {
+            timestamp: history::current_timestamp(),
+            target: target_label,
+            file_count: files.len(),
+            original_size_bytes: 0,
+            output_size_bytes: 0,
+            savings_percent: 0.0,
+            status: "Skipped".into(),
+            output_path: None,
+        });
+        return Ok(());
+    }
+
+    let orig_total_bytes: u64 = work_items
+        .iter()
+        .map(|(f, _)| f.metadata().map(|m| m.len()).unwrap_or(0))
+        .sum();
+    let total_work = work_items.len();
+    let headline = format!("{}: {}", t("notify_status_converting"), target_label);
+    let initial_source = format!("[0/{}] ({})", total_work, format_bytes(orig_total_bytes));
+    let mut progress_handle = notifier.start_job(&JobProgressUpdate {
+        headline: &headline,
+        source_value: &initial_source,
+        target_value: &target_label,
+        percent: Some(0),
+        detail_text: Some("0%"),
+        batch_progress: Some((0, total_work as u64)),
+    });
+
+    converter::reset_claimed_outputs();
+    let jobs = base_opts.jobs.max(1).min(total_work.max(1));
+    converter::set_job_count(jobs);
+
+    enum MixedItem {
+        Succeeded(PathBuf, PathBuf),
+        Skipped(PathBuf),
+        Failed(PathBuf, String),
+        Cancelled,
+    }
+
+    let counter = std::sync::atomic::AtomicUsize::new(0);
+    let run_par = || {
+        use rayon::prelude::*;
+        work_items
+            .par_iter()
+            .map(|(file, per_opts)| {
+                if crate::process::wait_if_paused_or_cancelled().is_err() {
+                    return MixedItem::Cancelled;
+                }
+                let res =
+                    converter::convert_single_outcome_with_progress(file, per_opts, |_, _| {});
+                let curr = counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                let file_name = file.file_name().and_then(|s| s.to_str()).unwrap_or("file");
+                let pct = ((curr as f32 / total_work as f32) * 100.0) as i32;
+                println!("[{}/{}] {} ({}%)", curr, total_work, file_name, pct);
+                match res {
+                    Ok(converter::ConvertOutcome::Converted(out)) => {
+                        MixedItem::Succeeded(file.clone(), out)
+                    }
+                    Ok(converter::ConvertOutcome::Skipped(_, _)) => {
+                        MixedItem::Skipped(file.clone())
+                    }
+                    Err(e) if crate::process::is_cancelled_error(&e) => MixedItem::Cancelled,
+                    Err(e) => MixedItem::Failed(file.clone(), format!("{:#}", e)),
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let results = match rayon::ThreadPoolBuilder::new().num_threads(jobs).build() {
+        Ok(pool) => pool.install(run_par),
+        Err(_) => run_par(),
+    };
+
+    remove_pid_lock();
+
+    let mut succeeded_out = Vec::new();
+    let mut converted_orig_bytes = 0u64;
+    let mut skipped_files: Vec<PathBuf> = pre_skipped.into_iter().map(|(p, _)| p).collect();
+    let mut failed_items = unsupported_errors;
+    let mut any_cancelled = crate::process::is_job_cancelled();
+
+    for r in results {
+        match r {
+            MixedItem::Succeeded(inp, out) => {
+                converted_orig_bytes += inp.metadata().map(|m| m.len()).unwrap_or(0);
+                succeeded_out.push(out);
+            }
+            MixedItem::Skipped(inp) => skipped_files.push(inp),
+            MixedItem::Failed(inp, err) => failed_items.push((inp, err)),
+            MixedItem::Cancelled => any_cancelled = true,
+        }
+    }
+
+    let out_total_bytes: u64 = succeeded_out
+        .iter()
+        .map(|p| history::path_size_bytes(p))
+        .sum();
+    let savings_str = calculate_savings_str(converted_orig_bytes, out_total_bytes);
+    let savings_pct = calculate_savings_pct(converted_orig_bytes, out_total_bytes);
+    let success_count = succeeded_out.len();
+    let skipped_count = skipped_files.len();
+    let fail_count = failed_items.len();
+
+    println!(
+        "Batch conversion finished: {} succeeded, {} skipped, {} failed. {}",
+        success_count, skipped_count, fail_count, savings_str
+    );
+    for (file, err) in &failed_items {
+        eprintln!("Error ({}): {}", file.display(), err);
+    }
+
+    let _ = add_history_entry(HistoryEntry {
+        timestamp: history::current_timestamp(),
+        target: target_label,
+        file_count: files.len(),
+        original_size_bytes: converted_orig_bytes,
+        output_size_bytes: out_total_bytes,
+        savings_percent: savings_pct,
+        status: if any_cancelled {
+            "Cancelled".into()
+        } else if fail_count == 0 {
+            "Success".into()
+        } else {
+            "Partial".into()
+        },
+        output_path: succeeded_out
+            .first()
+            .map(|p| p.to_string_lossy().to_string()),
+    });
+
+    if any_cancelled {
+        notifier.cancel_progress(
+            &mut progress_handle,
+            t("notify_cancelled"),
+            &format!("{} {}", success_count, t("label_files_converted")),
+        );
+        bail!("{}", t("err_job_cancelled"));
+    } else if fail_count == 0 && success_count == 0 && skipped_count > 0 {
+        notifier.finish_progress(
+            &mut progress_handle,
+            t("notify_all_skipped"),
+            &format!("{} {}", skipped_count, t("label_skipped")),
+        );
+    } else if fail_count == 0 {
+        let summary = format!(
+            "{} {}, {} {} • {}",
+            success_count,
+            t("label_files_converted"),
+            skipped_count,
+            t("label_skipped"),
+            savings_str
+        );
+        notifier.finish_progress(&mut progress_handle, t("notify_done_batch"), &summary);
+    } else if success_count > 0 || skipped_count > 0 {
+        notifier.finish_progress(
+            &mut progress_handle,
+            t("notify_partial_batch"),
+            &format!(
+                "{} {}, {} {} • {}",
+                success_count,
+                t("label_succeeded"),
+                fail_count,
+                t("label_failed"),
+                savings_str
+            ),
+        );
+    } else {
+        notifier.error_progress(
+            &mut progress_handle,
+            t("notify_failed"),
+            &format!("{} {}", fail_count, t("label_failed")),
+        );
+        bail!("{}", t("err_batch_all_failed"));
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -754,5 +1207,79 @@ mod tests {
 
         let resize = format_action_headline("resize_1080p", "Resize (1080p)");
         assert!(resize.ends_with(": 1080p"));
+    }
+
+    #[test]
+    fn test_mixed_targets_resolution_and_ignore_unsupported() {
+        let mixed = MixedTargets {
+            image: Some("webp".to_string()),
+            video: Some("3gp".to_string()),
+            audio: Some("mp3".to_string()),
+            doc: Some("txt".to_string()),
+            subtitle: Some("vtt".to_string()),
+            ignore_unsupported: true,
+        };
+        assert_eq!(
+            mixed.resolve_target_for_file(Path::new("a.PNG")).as_deref(),
+            Some("webp")
+        );
+        assert_eq!(
+            mixed.resolve_target_for_file(Path::new("b.3g2")).as_deref(),
+            Some("3gp")
+        );
+        assert_eq!(
+            mixed.resolve_target_for_file(Path::new("c.wav")).as_deref(),
+            Some("mp3")
+        );
+        assert_eq!(
+            mixed
+                .resolve_target_for_file(Path::new("d.docx"))
+                .as_deref(),
+            Some("txt")
+        );
+        assert_eq!(
+            mixed.resolve_target_for_file(Path::new("e.srt")).as_deref(),
+            Some("vtt")
+        );
+        assert_eq!(mixed.resolve_target_for_file(Path::new("f.bin")), None);
+
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_mixed_e2e_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let srt = dir.join("sub.srt");
+        let unknown = dir.join("unknown.xyz");
+        std::fs::write(&srt, "1\n00:00:00,000 --> 00:00:01,000\nHi\n").unwrap();
+        std::fs::write(&unknown, b"unknown").unwrap();
+
+        let opts = ConvertOptions {
+            target: "mixed".to_string(),
+            quality: None,
+            image_lossless: false,
+            video_lossless: false,
+            jobs: 1,
+            gif_duration: 15.0,
+            gif_fps: 15,
+            max_pages: 200,
+            crf: None,
+            preset: None,
+            bitrate: None,
+            dpi: None,
+            custom_output_dir: Some(dir.clone()),
+            hwaccel: None,
+            force: false,
+            backup: false,
+            naming: converter::NamingMode::Replace,
+            delete_original: false,
+            skip_same_ext: false,
+            skip_if_larger: false,
+        };
+        let notifier = Notifier::new(false);
+        run_mixed_or_filtered_conversion(&[srt, unknown], &opts, &mixed, false, &notifier).unwrap();
+        assert!(dir.join("sub.vtt").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

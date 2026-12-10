@@ -37,6 +37,38 @@ pub fn plan_output_path(
             let resize_ext = if ext == "svg" { "png" } else { &ext };
             determine_suffixed_output_path(input_path, "resized", resize_ext, out_dir)
         }
+        TargetAction::Rotate(angle) => {
+            let rot_ext = if ext == "svg" { "png" } else { &ext };
+            determine_suffixed_output_path(
+                input_path,
+                &format!("rotated_{}", angle.degrees()),
+                rot_ext,
+                out_dir,
+            )
+        }
+        TargetAction::Flip(axis) => {
+            let flip_ext = if ext == "svg" { "png" } else { &ext };
+            determine_suffixed_output_path(input_path, axis.suffix(), flip_ext, out_dir)
+        }
+        TargetAction::SplitPdf => {
+            let stem = input_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("pdf_pages");
+            get_output_dir(input_path, out_dir).join(format!("{}_pages", stem))
+        }
+        TargetAction::PdfPages(_) => {
+            determine_suffixed_output_path(input_path, "reordered", "pdf", out_dir)
+        }
+        TargetAction::DecodeQr => {
+            return Ok((input_path.to_path_buf(), false));
+        }
+        TargetAction::NormalizeAudio => {
+            determine_suffixed_output_path(input_path, "normalized", &ext, out_dir)
+        }
+        TargetAction::RemoveAudio => {
+            determine_suffixed_output_path(input_path, "muted", &ext, out_dir)
+        }
         TargetAction::Compress => {
             if is_image_ext(&ext) {
                 determine_suffixed_output_path(input_path, "compressed", "webp", out_dir)
@@ -200,11 +232,14 @@ fn collect_dir_recursive(
                         is_video_ext(&ext) || ext == "gif"
                     } else if audio::is_supported_audio_target(target_fmt) {
                         is_audio_ext(&ext) || is_video_ext(&ext)
+                    } else if is_subtitle_ext(&ext) {
+                        is_supported_subtitle_target(target_fmt)
                     } else {
                         is_image_ext(&ext)
                             || is_video_ext(&ext)
                             || is_audio_ext(&ext)
                             || matches!(ext.as_str(), "pdf" | "docx" | "udf")
+                            || is_subtitle_ext(&ext)
                     }
                 }
                 Some(TargetAction::Compress) => {
@@ -217,7 +252,13 @@ fn collect_dir_recursive(
                     is_image_ext(&ext) || is_video_ext(&ext) || ext == "pdf"
                 }
                 Some(TargetAction::WebOpt) => is_image_ext(&ext) || is_video_ext(&ext),
-                Some(TargetAction::Resize(_)) => is_image_ext(&ext),
+                Some(TargetAction::Resize(_))
+                | Some(TargetAction::Rotate(_))
+                | Some(TargetAction::Flip(_))
+                | Some(TargetAction::DecodeQr) => is_image_ext(&ext),
+                Some(TargetAction::SplitPdf) | Some(TargetAction::PdfPages(_)) => ext == "pdf",
+                Some(TargetAction::NormalizeAudio) => is_audio_ext(&ext),
+                Some(TargetAction::RemoveAudio) => is_video_ext(&ext),
                 Some(TargetAction::ExtractAudio)
                 | Some(TargetAction::Frames)
                 | Some(TargetAction::Gif) => is_video_ext(&ext),
@@ -227,6 +268,7 @@ fn collect_dir_recursive(
                         || is_video_ext(&ext)
                         || is_audio_ext(&ext)
                         || matches!(ext.as_str(), "pdf" | "docx" | "udf")
+                        || is_subtitle_ext(&ext)
                 }
             };
             if is_match {
@@ -290,6 +332,19 @@ pub struct BatchResult {
     pub cancelled: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SkipReason {
+    SameExtension,
+    LargerThanInput { orig_bytes: u64, out_bytes: u64 },
+    UnsupportedInMixedBatch,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConvertOutcome {
+    Converted(PathBuf),
+    Skipped(PathBuf, SkipReason),
+}
+
 #[derive(Clone)]
 pub struct ConvertOptions {
     pub target: String,
@@ -319,6 +374,8 @@ pub struct ConvertOptions {
     pub delete_original: bool,
     /// Skip input files whose extension already matches the target format.
     pub skip_same_ext: bool,
+    /// Skip and discard outputs that are larger than or equal to the input file.
+    pub skip_if_larger: bool,
 }
 
 impl ConvertOptions {
@@ -331,6 +388,45 @@ impl ConvertOptions {
     }
 }
 
+pub fn is_input_supported_for_action(input_path: &Path, action: &TargetAction) -> bool {
+    let ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    match action {
+        TargetAction::StripMetadata => {
+            is_image_ext(&ext) || is_video_ext(&ext) || is_audio_ext(&ext)
+        }
+        TargetAction::Resize(_)
+        | TargetAction::Rotate(_)
+        | TargetAction::Flip(_)
+        | TargetAction::DecodeQr => is_image_ext(&ext),
+        TargetAction::Compress | TargetAction::TargetSize(_) => {
+            is_image_ext(&ext) || is_video_ext(&ext) || ext == "pdf"
+        }
+        TargetAction::WebOpt => is_image_ext(&ext) || is_video_ext(&ext),
+        TargetAction::ExtractAudio
+        | TargetAction::Frames
+        | TargetAction::Gif
+        | TargetAction::RemoveAudio => is_video_ext(&ext),
+        TargetAction::AudioToVideo | TargetAction::NormalizeAudio => is_audio_ext(&ext),
+        TargetAction::SplitPdf | TargetAction::PdfPages(_) => ext == "pdf",
+        TargetAction::Convert(target_fmt) => {
+            (ext == "pdf" && matches!(target_fmt.as_str(), "png" | "jpg" | "jpeg"))
+                || (ext == "udf" && matches!(target_fmt.as_str(), "html" | "txt" | "text" | "pdf"))
+                || (ext == "docx" && matches!(target_fmt.as_str(), "html" | "txt" | "text" | "pdf"))
+                || (is_image_ext(&ext)
+                    && (target_fmt == "pdf" || image::is_supported_image_target(target_fmt)))
+                || ((is_video_ext(&ext) || ext == "gif")
+                    && video::is_supported_video_target(target_fmt))
+                || ((is_video_ext(&ext) || is_audio_ext(&ext))
+                    && audio::is_supported_audio_target(target_fmt))
+                || (is_subtitle_ext(&ext) && is_supported_subtitle_target(target_fmt))
+        }
+    }
+}
+
 pub fn convert_single(input_path: &Path, opts: &ConvertOptions) -> Result<PathBuf> {
     convert_single_with_progress(input_path, opts, |_, _| {})
 }
@@ -338,8 +434,70 @@ pub fn convert_single(input_path: &Path, opts: &ConvertOptions) -> Result<PathBu
 pub fn convert_single_with_progress<F>(
     input_path: &Path,
     opts: &ConvertOptions,
-    mut on_progress: F,
+    on_progress: F,
 ) -> Result<PathBuf>
+where
+    F: FnMut(i32, &str),
+{
+    match convert_single_outcome_with_progress(input_path, opts, on_progress)? {
+        ConvertOutcome::Converted(path) => Ok(path),
+        ConvertOutcome::Skipped(path, _) => Ok(path),
+    }
+}
+
+fn is_comparable_single_output(action: &TargetAction, output_path: &Path) -> bool {
+    !matches!(
+        action,
+        TargetAction::Frames
+            | TargetAction::SplitPdf
+            | TargetAction::DecodeQr
+            | TargetAction::AudioToVideo
+    ) && !output_path.is_dir()
+}
+
+fn is_restorable_in_place_action(
+    action: &TargetAction,
+    input_path: &Path,
+    output_path: &Path,
+) -> bool {
+    if matches!(
+        action,
+        TargetAction::Compress
+            | TargetAction::WebOpt
+            | TargetAction::TargetSize(_)
+            | TargetAction::StripMetadata
+            | TargetAction::Resize(_)
+            | TargetAction::Rotate(_)
+            | TargetAction::Flip(_)
+            | TargetAction::NormalizeAudio
+            | TargetAction::RemoveAudio
+    ) {
+        return true;
+    }
+    if matches!(action, TargetAction::Convert(_)) {
+        let same_ext = input_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|in_e| {
+                output_path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|out_e| in_e.eq_ignore_ascii_case(out_e))
+            });
+        let has_konvert_suffix = output_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|stem| stem.ends_with("_konvert"));
+        return same_ext && has_konvert_suffix;
+    }
+    false
+}
+
+pub fn convert_single_outcome_with_progress<F>(
+    input_path: &Path,
+    opts: &ConvertOptions,
+    mut on_progress: F,
+) -> Result<ConvertOutcome>
 where
     F: FnMut(i32, &str),
 {
@@ -357,6 +515,13 @@ where
         );
     }
 
+    if opts.skip_same_ext && should_skip_same_ext(input_path, &opts.target) {
+        return Ok(ConvertOutcome::Skipped(
+            input_path.to_path_buf(),
+            SkipReason::SameExtension,
+        ));
+    }
+
     let action = TargetAction::parse(&opts.target)?;
     let ext = input_path
         .extension()
@@ -364,6 +529,30 @@ where
         .unwrap_or("")
         .to_lowercase();
     let out_dir = opts.custom_output_dir.as_deref();
+    let orig_bytes = std::fs::metadata(input_path).map(|m| m.len()).unwrap_or(0);
+
+    // Protect pre-existing targets from being overwritten if `--force` and `--skip-if-larger` are both active.
+    let pre_existing_snapshot: Option<(PathBuf, PathBuf)> = if opts.skip_if_larger && opts.force {
+        if let Ok((planned, true)) = plan_output_path(input_path, opts, true)
+            && planned.is_file()
+            && !paths_refer_to_same_target(input_path, &planned)
+        {
+            let snap = std::env::temp_dir().join(format!(
+                ".konvert_preskip_{}_{}.bak",
+                std::process::id(),
+                chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+            ));
+            if std::fs::copy(&planned, &snap).is_ok() {
+                Some((planned, snap))
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
 
     let result = match action {
         TargetAction::StripMetadata => {
@@ -377,11 +566,63 @@ where
                 bail!("{}: .{}", crate::i18n::t("err_unsupported_strip_meta"), ext)
             }
         }
-        TargetAction::Resize(spec) => {
+        TargetAction::Resize(ref spec) => {
             if is_image_ext(&ext) {
-                image::resize_image(input_path, &spec, out_dir)
+                image::resize_image(input_path, spec, out_dir)
             } else {
                 bail!("{}: .{}", crate::i18n::t("err_unsupported_resize"), ext)
+            }
+        }
+        TargetAction::Rotate(angle) => {
+            if is_image_ext(&ext) {
+                image::rotate_image(input_path, angle, out_dir)
+            } else {
+                bail!("Rotation is only supported for image files: .{}", ext)
+            }
+        }
+        TargetAction::Flip(axis) => {
+            if is_image_ext(&ext) {
+                image::flip_image(input_path, axis, out_dir)
+            } else {
+                bail!("Flipping is only supported for image files: .{}", ext)
+            }
+        }
+        TargetAction::SplitPdf => {
+            if ext == "pdf" {
+                document::split_pdf_pages(input_path, out_dir)
+            } else {
+                bail!("PDF split requires a .pdf file: .{}", ext)
+            }
+        }
+        TargetAction::PdfPages(ref spec) => {
+            if ext == "pdf" {
+                document::reorder_pdf_pages(input_path, spec, out_dir)
+            } else {
+                bail!("PDF page selection requires a .pdf file: .{}", ext)
+            }
+        }
+        TargetAction::DecodeQr => {
+            if is_image_ext(&ext) {
+                image::decode_qr_image(input_path).map(|_| input_path.to_path_buf())
+            } else {
+                bail!("QR decoding requires an image file: .{}", ext)
+            }
+        }
+        TargetAction::NormalizeAudio => {
+            if is_audio_ext(&ext) {
+                audio::normalize_audio(input_path, out_dir)
+            } else {
+                bail!(
+                    "Audio loudness normalization requires an audio file: .{}",
+                    ext
+                )
+            }
+        }
+        TargetAction::RemoveAudio => {
+            if is_video_ext(&ext) {
+                video::remove_audio(input_path, out_dir)
+            } else {
+                bail!("Removing audio requires a video file: .{}", ext)
             }
         }
         TargetAction::Compress => {
@@ -395,7 +636,7 @@ where
             } else if is_image_ext(&ext) {
                 image::compress_image(input_path, opts.quality, out_dir)
             } else if ext == "pdf" {
-                document::compress_pdf(input_path, out_dir)
+                document::compress_pdf_with_options(input_path, out_dir, opts.skip_if_larger)
             } else {
                 bail!(
                     "{}: .{}",
@@ -484,36 +725,38 @@ where
                 )
             }
         }
-        TargetAction::Convert(target_fmt) => {
+        TargetAction::Convert(ref target_fmt) => {
             if ext == "pdf" && (target_fmt == "png" || target_fmt == "jpg" || target_fmt == "jpeg")
             {
                 document::convert_pdf_to_images(
                     input_path,
-                    &target_fmt,
+                    target_fmt,
                     opts.dpi.unwrap_or(300),
                     opts.max_pages,
                     out_dir,
                 )
             } else if ext == "udf" {
-                document::convert_udf(input_path, &target_fmt, out_dir)
+                document::convert_udf(input_path, target_fmt, out_dir)
             } else if ext == "docx" {
-                document::convert_docx(input_path, &target_fmt, out_dir)
+                document::convert_docx(input_path, target_fmt, out_dir)
+            } else if is_subtitle_ext(&ext) && is_supported_subtitle_target(target_fmt) {
+                document::convert_subtitle(input_path, target_fmt, out_dir)
             } else if is_image_ext(&ext) && target_fmt == "pdf" {
                 image::image_to_pdf(input_path, out_dir)
-            } else if is_image_ext(&ext) && image::is_supported_image_target(&target_fmt) {
+            } else if is_image_ext(&ext) && image::is_supported_image_target(target_fmt) {
                 image::convert_image(
                     input_path,
-                    &target_fmt,
+                    target_fmt,
                     opts.quality,
                     opts.image_lossless,
                     out_dir,
                 )
             } else if (is_video_ext(&ext) || ext == "gif")
-                && video::is_supported_video_target(&target_fmt)
+                && video::is_supported_video_target(target_fmt)
             {
                 video::convert_video_with_progress(
                     input_path,
-                    &target_fmt,
+                    target_fmt,
                     opts.crf,
                     opts.preset.as_deref(),
                     opts.video_lossless,
@@ -521,11 +764,11 @@ where
                     out_dir,
                     Some(&mut on_progress),
                 )
-            } else if is_video_ext(&ext) && audio::is_supported_audio_target(&target_fmt) {
+            } else if is_video_ext(&ext) && audio::is_supported_audio_target(target_fmt) {
                 // Videodan doğrudan ses çıkarma (ör. `-t mp3 video.mp4`).
-                audio::convert_audio(input_path, &target_fmt, opts.bitrate.as_deref(), out_dir)
-            } else if is_audio_ext(&ext) && audio::is_supported_audio_target(&target_fmt) {
-                audio::convert_audio(input_path, &target_fmt, opts.bitrate.as_deref(), out_dir)
+                audio::convert_audio(input_path, target_fmt, opts.bitrate.as_deref(), out_dir)
+            } else if is_audio_ext(&ext) && audio::is_supported_audio_target(target_fmt) {
+                audio::convert_audio(input_path, target_fmt, opts.bitrate.as_deref(), out_dir)
             } else {
                 bail!(
                     "{}: .{} -> .{}",
@@ -537,18 +780,88 @@ where
         }
     };
 
-    if let Ok(ref output_path) = result
-        && opts.delete_original
-        && let Err(err) = trash_original_after_success(input_path, output_path)
+    let mut output_path = match result {
+        Ok(p) => p,
+        Err(err) => {
+            if let Some((ref planned, ref snap)) = pre_existing_snapshot {
+                let _ = std::fs::rename(snap, planned).or_else(|_| {
+                    let r = std::fs::copy(snap, planned);
+                    let _ = std::fs::remove_file(snap);
+                    r.map(|_| ())
+                });
+            }
+            if let Some(larger) = err.downcast_ref::<document::LargerThanInputError>() {
+                return Ok(ConvertOutcome::Skipped(
+                    input_path.to_path_buf(),
+                    SkipReason::LargerThanInput {
+                        orig_bytes: larger.orig_bytes,
+                        out_bytes: larger.out_bytes,
+                    },
+                ));
+            }
+            return Err(err);
+        }
+    };
+
+    if opts.skip_if_larger
+        && orig_bytes > 0
+        && is_comparable_single_output(&action, &output_path)
+        && !paths_refer_to_same_target(input_path, &output_path)
     {
-        crate::logger::warn(&format!(
-            "Could not move original '{}' to Trash (kept intact): {:#}",
-            input_path.display(),
-            err
-        ));
+        let out_bytes = std::fs::metadata(&output_path)
+            .map(|m| m.len())
+            .unwrap_or(0);
+        if out_bytes >= orig_bytes {
+            if let Some((ref planned, ref snap)) = pre_existing_snapshot
+                && planned == &output_path
+            {
+                let _ = std::fs::rename(snap, planned).or_else(|_| {
+                    let r = std::fs::copy(snap, planned);
+                    let _ = std::fs::remove_file(snap);
+                    r.map(|_| ())
+                });
+            } else {
+                let _ = std::fs::remove_file(&output_path);
+            }
+            return Ok(ConvertOutcome::Skipped(
+                input_path.to_path_buf(),
+                SkipReason::LargerThanInput {
+                    orig_bytes,
+                    out_bytes,
+                },
+            ));
+        }
     }
 
-    result
+    if let Some((_, ref snap)) = pre_existing_snapshot {
+        let _ = std::fs::remove_file(snap);
+    }
+
+    if opts.delete_original && !matches!(action, TargetAction::DecodeQr) {
+        match trash_original_after_success(input_path, &output_path) {
+            Ok(()) => {
+                if !input_path.exists()
+                    && is_restorable_in_place_action(&action, input_path, &output_path)
+                {
+                    output_path = restore_clean_name_after_trash(
+                        input_path,
+                        &output_path,
+                        out_dir,
+                        opts.naming,
+                    );
+                }
+            }
+            Err(err) => {
+                crate::logger::warn(&format!(
+                    "Could not move original '{}' to Trash (kept intact): {:#}",
+                    input_path.display(),
+                    err
+                ));
+            }
+        }
+    }
+
+    Ok(ConvertOutcome::Converted(output_path))
 }
 
 pub fn merge_images_to_pdf(
@@ -615,10 +928,10 @@ where
                     return BatchItem::Skipped(file.clone());
                 }
 
-                let res = convert_single(file, opts);
+                let res = convert_single_outcome_with_progress(file, opts, |_, _| {});
 
                 match res {
-                    Ok(p) => {
+                    Ok(ConvertOutcome::Converted(p)) => {
                         if let Ok(mut lock) = progress_state.lock() {
                             lock.0 += 1;
                             let curr = lock.0;
@@ -626,6 +939,15 @@ where
                             (lock.1)(curr, total, file, percent);
                         }
                         BatchItem::Succeeded(p)
+                    }
+                    Ok(ConvertOutcome::Skipped(_, _)) => {
+                        if let Ok(mut lock) = progress_state.lock() {
+                            lock.0 += 1;
+                            let curr = lock.0;
+                            let percent = ((curr as f32 / total as f32) * 100.0) as i32;
+                            (lock.1)(curr, total, file, percent);
+                        }
+                        BatchItem::Skipped(file.clone())
                     }
                     Err(e) if crate::process::is_cancelled_error(&e) => BatchItem::Cancelled,
                     Err(e) => {
@@ -1012,6 +1334,7 @@ mod tests {
             naming: NamingMode::Replace,
             delete_original: false,
             skip_same_ext: false,
+            skip_if_larger: false,
         };
         let result = convert_batch_with_progress(&[], &opts, |_, _, _, _| {});
         assert!(result.succeeded.is_empty());
@@ -1046,6 +1369,7 @@ mod tests {
                 naming: NamingMode::Replace,
                 delete_original: false,
                 skip_same_ext: false,
+                skip_if_larger: false,
             };
             let res = convert_single(&test_img, &opts);
             if let Ok(pdf_path) = res {
@@ -1084,6 +1408,7 @@ mod tests {
             naming: NamingMode::Replace,
             delete_original: false,
             skip_same_ext: false,
+            skip_if_larger: false,
         };
 
         // force = false -> collision detected, new name predicted
@@ -1147,6 +1472,7 @@ mod tests {
             naming: NamingMode::Replace,
             delete_original: false,
             skip_same_ext: false,
+            skip_if_larger: false,
         };
 
         let (p_vid_comp, _) = plan_output_path(Path::new("clip.mkv"), &base_opts, true).unwrap();
@@ -1381,6 +1707,7 @@ mod tests {
             naming: NamingMode::Replace,
             delete_original: false,
             skip_same_ext: true,
+            skip_if_larger: false,
         };
         let res =
             convert_batch_with_progress(std::slice::from_ref(&already), &opts, |_, _, _, _| {});
@@ -1389,5 +1716,171 @@ mod tests {
         assert!(res.failed.is_empty());
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_skip_if_larger_discards_bloated_output_and_keeps_existing_target() {
+        let dir = unique_test_dir("skip_if_larger");
+        let input = dir.join("tiny.png");
+        let img = ::image::DynamicImage::new_rgb8(64, 64);
+        img.save(&input).unwrap();
+
+        // Pre-existing BMP target with --force + --skip-if-larger must NOT be overwritten
+        let existing_bmp = dir.join("tiny.bmp");
+        fs::write(&existing_bmp, b"preserve-me").unwrap();
+
+        let opts = ConvertOptions {
+            target: "bmp".to_string(),
+            quality: None,
+            image_lossless: false,
+            video_lossless: false,
+            jobs: 1,
+            gif_duration: 15.0,
+            gif_fps: 15,
+            max_pages: 200,
+            crf: None,
+            preset: None,
+            bitrate: None,
+            dpi: None,
+            custom_output_dir: None,
+            hwaccel: None,
+            force: true,
+            backup: false,
+            naming: NamingMode::Replace,
+            delete_original: true,
+            skip_same_ext: false,
+            skip_if_larger: true,
+        };
+
+        let outcome = convert_single_outcome_with_progress(&input, &opts, |_, _| {}).unwrap();
+        match outcome {
+            ConvertOutcome::Skipped(
+                p,
+                SkipReason::LargerThanInput {
+                    orig_bytes,
+                    out_bytes,
+                },
+            ) => {
+                assert_eq!(p, input);
+                assert!(out_bytes >= orig_bytes);
+            }
+            other => panic!("Expected Skipped(LargerThanInput), got {:?}", other),
+        }
+        assert!(
+            input.exists(),
+            "original input must not be trashed when skipped"
+        );
+        assert_eq!(
+            fs::read(&existing_bmp).unwrap(),
+            b"preserve-me",
+            "existing target must never be overwritten"
+        );
+
+        // Without --force and without pre-existing target, bloated output is deleted cleanly
+        let _ = fs::remove_file(&existing_bmp);
+        let mut no_force_opts = opts.clone();
+        no_force_opts.force = false;
+        let outcome2 =
+            convert_single_outcome_with_progress(&input, &no_force_opts, |_, _| {}).unwrap();
+        assert!(matches!(
+            outcome2,
+            ConvertOutcome::Skipped(_, SkipReason::LargerThanInput { .. })
+        ));
+        assert!(!existing_bmp.exists(), "bloated output must be deleted");
+        assert!(input.exists(), "original input must remain intact");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_restore_clean_name_after_trash_handles_modes_and_guards() {
+        let dir = unique_test_dir("restore_name");
+
+        // 1. Replace mode: original trashed -> photo_clean.jpg becomes photo.jpg
+        let in1 = dir.join("photo.jpg");
+        let out1 = dir.join("photo_clean.jpg");
+        fs::write(&out1, b"cleaned").unwrap();
+        let restored1 = restore_clean_name_after_trash(&in1, &out1, None, NamingMode::Replace);
+        assert_eq!(restored1, dir.join("photo.jpg"));
+        assert!(restored1.exists());
+        assert!(!out1.exists());
+
+        // 2. Append mode with changed extension: pic.png -> pic_compressed.webp -> pic.png.webp
+        let in2 = dir.join("pic.png");
+        let out2 = dir.join("pic_compressed.webp");
+        fs::write(&out2, b"webp").unwrap();
+        let restored2 = restore_clean_name_after_trash(&in2, &out2, None, NamingMode::Append);
+        assert_eq!(restored2, dir.join("pic.png.webp"));
+        assert!(restored2.exists());
+
+        // 3. Collision guard: if clean target already exists, keep suffixed output
+        let in4 = dir.join("pic2.png");
+        let clean4 = dir.join("pic2.webp");
+        let out4 = dir.join("pic2_compressed.webp");
+        fs::write(&clean4, b"existing-target").unwrap();
+        fs::write(&out4, b"new-compressed").unwrap();
+        let restored4 = restore_clean_name_after_trash(&in4, &out4, None, NamingMode::Replace);
+        assert_eq!(restored4, out4);
+        assert_eq!(fs::read(&clean4).unwrap(), b"existing-target");
+
+        // 4. custom_output_dir guard: never renames when custom_output_dir is Some
+        let custom_dir = dir.join("out");
+        fs::create_dir_all(&custom_dir).unwrap();
+        let in5 = dir.join("clip.mp4");
+        let out5 = custom_dir.join("clip_muted.mp4");
+        fs::write(&out5, b"muted").unwrap();
+        let restored5 =
+            restore_clean_name_after_trash(&in5, &out5, Some(&custom_dir), NamingMode::Replace);
+        assert_eq!(restored5, out5);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_target_action_parse_v060_variants() {
+        assert_eq!(
+            TargetAction::parse("rotate-90").unwrap(),
+            TargetAction::Rotate(RotateAngle::Deg90)
+        );
+        assert_eq!(
+            TargetAction::parse("rotate_180").unwrap(),
+            TargetAction::Rotate(RotateAngle::Deg180)
+        );
+        assert_eq!(
+            TargetAction::parse("rotate-270").unwrap(),
+            TargetAction::Rotate(RotateAngle::Deg270)
+        );
+        assert_eq!(
+            TargetAction::parse("flip-h").unwrap(),
+            TargetAction::Flip(FlipAxis::Horizontal)
+        );
+        assert_eq!(
+            TargetAction::parse("flip-vertical").unwrap(),
+            TargetAction::Flip(FlipAxis::Vertical)
+        );
+        assert_eq!(
+            TargetAction::parse("split-pdf").unwrap(),
+            TargetAction::SplitPdf
+        );
+        assert_eq!(
+            TargetAction::parse("pdf-pages:1-3,5,r1").unwrap(),
+            TargetAction::PdfPages("1-3,5,r1".to_string())
+        );
+        assert_eq!(
+            TargetAction::parse("decode-qr").unwrap(),
+            TargetAction::DecodeQr
+        );
+        assert_eq!(
+            TargetAction::parse("normalize").unwrap(),
+            TargetAction::NormalizeAudio
+        );
+        assert_eq!(
+            TargetAction::parse("remove-audio").unwrap(),
+            TargetAction::RemoveAudio
+        );
+        assert_eq!(
+            TargetAction::parse("mute").unwrap(),
+            TargetAction::RemoveAudio
+        );
     }
 }

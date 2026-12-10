@@ -214,6 +214,80 @@ pub fn strip_audio_metadata(
     pending.commit()
 }
 
+/// Normalizes audio loudness using FFmpeg EBU R128 (`loudnorm=I=-16:TP=-1.5:LRA=11`)
+/// into `<stem>_normalized.<ext>`.
+pub fn normalize_audio(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    let ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("mp3")
+        .to_lowercase();
+    let output_path =
+        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+            input_path,
+            "normalized",
+            &ext,
+            custom_output_dir,
+        ));
+    crate::converter::ensure_parent_dir(&output_path)?;
+    let pending = crate::converter::PendingOutput::new(&output_path);
+
+    let mut cmd = Command::new("ffmpeg");
+    cmd.arg("-y")
+        .arg("-i")
+        .arg(input_path)
+        .arg("-threads")
+        .arg(crate::converter::ffmpeg_threads().to_string())
+        .arg("-vn")
+        .arg("-af")
+        .arg("loudnorm=I=-16:TP=-1.5:LRA=11");
+
+    match ext.as_str() {
+        "mp3" => {
+            cmd.args(["-c:a", "libmp3lame", "-b:a", "256k"]);
+        }
+        "ogg" => {
+            cmd.args(["-c:a", "libvorbis", "-b:a", "192k"]);
+        }
+        "opus" => {
+            cmd.args(["-c:a", "libopus", "-b:a", "160k"]);
+        }
+        "flac" => {
+            cmd.args(["-c:a", "flac", "-compression_level", "8"]);
+        }
+        "wav" => {
+            cmd.args(["-c:a", "pcm_s16le"]);
+        }
+        "m4a" => {
+            cmd.args(["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart"]);
+        }
+        "aac" => {
+            cmd.args(["-c:a", "aac", "-b:a", "256k"]);
+        }
+        "aiff" => {
+            cmd.args(["-c:a", "pcm_s16be"]);
+        }
+        "wma" => {
+            cmd.args(["-c:a", "wmav2", "-b:a", "192k"]);
+        }
+        _ => {}
+    }
+
+    cmd.arg(pending.path());
+
+    crate::converter::video::run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None).with_context(
+        || {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_ffmpeg_failed"),
+                output_path.display()
+            )
+        },
+    )?;
+
+    pending.commit()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,6 +361,14 @@ mod tests {
         let clean = strip_audio_metadata(&mp3_file, Some(&dir)).unwrap();
         assert!(clean.exists());
         assert!(std::fs::metadata(&clean).unwrap().len() > 0);
+
+        let normalized = normalize_audio(&src_wav, Some(&dir)).unwrap();
+        assert_eq!(
+            normalized.file_name().and_then(|n| n.to_str()),
+            Some("tone_normalized.wav")
+        );
+        assert!(normalized.exists());
+        assert!(std::fs::metadata(&normalized).unwrap().len() > 0);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

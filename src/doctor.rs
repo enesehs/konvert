@@ -65,6 +65,15 @@ pub const DIAGNOSTIC_TOOLS: &[(&str, &str, bool, &str, &str, &str, &str)] = &[
         "ghostscript",
     ),
     (
+        "QPDF",
+        "qpdf",
+        false,
+        "doctor_purpose_qpdf",
+        "qpdf",
+        "qpdf",
+        "qpdf",
+    ),
+    (
         "Poppler Utils",
         "pdftoppm",
         false,
@@ -213,7 +222,14 @@ pub fn diagnose() -> DoctorReport {
             required: req,
             installed: is_installed,
             version,
-            purpose: crate::i18n::t(purpose),
+            purpose: {
+                let translated = crate::i18n::t(purpose);
+                if translated.is_empty() && cmd == "qpdf" {
+                    "Split and reorder PDF pages"
+                } else {
+                    translated
+                }
+            },
             arch_pkg: arch,
             deb_pkg: deb,
             fedora_pkg: fedora,
@@ -358,6 +374,38 @@ pub fn print_doctor_report(report: &DoctorReport) {
             );
         }
     }
+
+    if let Some(kf_ver) = detect_kf6_version()
+        && is_kio_629_bug_affected(&kf_ver)
+    {
+        println!();
+        println!(
+            "[WARNING] KDE Frameworks {} detected (KIO 6.29.* may be affected by KDE Bug 524239 affecting Trash/file operations; upgrade to KF >= 6.30 if Trash fails).",
+            kf_ver
+        );
+    }
+}
+
+fn detect_kf6_version() -> Option<String> {
+    let out = Command::new("kf6-config").arg("--version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    for line in stdout.lines() {
+        if let Some(val) = line.strip_prefix("KDE Frameworks:") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn is_kio_629_bug_affected(kf_version: &str) -> bool {
+    let trimmed = kf_version.trim();
+    trimmed == "6.29" || trimmed.starts_with("6.29.")
 }
 
 #[cfg(test)]
@@ -381,5 +429,19 @@ mod tests {
     fn test_collect_unique_packages_dedups_and_skips_empty() {
         let res = collect_unique_packages(["ffmpeg", "ffmpeg", "", "libjxl", "libjxl", ""]);
         assert_eq!(res, vec!["ffmpeg", "libjxl"]);
+    }
+
+    #[test]
+    fn test_doctor_includes_qpdf_and_kio_629_detection() {
+        let report = diagnose();
+        let qpdf = report.tools.iter().find(|t| t.command == "qpdf");
+        assert!(qpdf.is_some(), "DIAGNOSTIC_TOOLS must include qpdf");
+        assert!(!qpdf.unwrap().required);
+        assert!(!qpdf.unwrap().purpose.is_empty());
+
+        assert!(is_kio_629_bug_affected("6.29.0"));
+        assert!(is_kio_629_bug_affected("6.29.1"));
+        assert!(!is_kio_629_bug_affected("6.30.0"));
+        assert!(!is_kio_629_bug_affected("6.28.0"));
     }
 }

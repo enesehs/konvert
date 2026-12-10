@@ -13,7 +13,11 @@ pub struct Cli {
     #[arg(
         short = 't',
         long = "target",
-        conflicts_with_all = ["resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf"]
+        conflicts_with_all = [
+            "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
+            "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
     )]
     pub target: Option<String>,
 
@@ -52,14 +56,22 @@ pub struct Cli {
     /// Merge multiple images into a single PDF document
     #[arg(
         long = "merge-pdf",
-        conflicts_with_all = ["target", "resize", "target_size", "strip_metadata", "extract_frames"]
+        conflicts_with_all = [
+            "target", "resize", "target_size", "strip_metadata", "extract_frames",
+            "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
     )]
     pub merge_pdf: bool,
 
     /// Smart compression to target file size (e.g. 8MB, 25MB)
     #[arg(
         long = "target-size",
-        conflicts_with_all = ["target", "resize", "strip_metadata", "extract_frames", "merge_pdf"]
+        conflicts_with_all = [
+            "target", "resize", "strip_metadata", "extract_frames", "merge_pdf",
+            "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
     )]
     pub target_size: Option<String>,
 
@@ -82,16 +94,108 @@ pub struct Cli {
     /// Strip EXIF, GPS, and privacy metadata
     #[arg(
         long = "strip-metadata",
-        conflicts_with_all = ["target", "resize", "target_size", "extract_frames", "merge_pdf"]
+        conflicts_with_all = [
+            "target", "resize", "target_size", "extract_frames", "merge_pdf",
+            "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
     )]
     pub strip_metadata: bool,
 
     /// Resize images (e.g. 50%, 1080p, 720p)
     #[arg(
         long = "resize",
-        conflicts_with_all = ["target", "target_size", "strip_metadata", "extract_frames", "merge_pdf"]
+        conflicts_with_all = [
+            "target", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
+            "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
     )]
     pub resize: Option<String>,
+
+    /// Rotate images clockwise by 90, 180, or 270 degrees
+    #[arg(
+        long = "rotate",
+        value_name = "DEGREES",
+        value_parser = ["90", "180", "270"],
+        conflicts_with_all = [
+            "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
+            "flip", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
+    )]
+    pub rotate: Option<String>,
+
+    /// Flip images horizontally or vertically
+    #[arg(
+        long = "flip",
+        value_name = "AXIS",
+        value_parser = ["horizontal", "vertical", "h", "v"],
+        conflicts_with_all = [
+            "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
+            "rotate", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
+    )]
+    pub flip: Option<String>,
+
+    /// Split each page of a PDF into separate PDF files
+    #[arg(
+        long = "split-pdf",
+        conflicts_with_all = [
+            "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
+            "rotate", "flip", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
+    )]
+    pub split_pdf: bool,
+
+    /// Extract or reorder PDF pages (e.g. 1-3,5,r1)
+    #[arg(
+        long = "pdf-pages",
+        value_name = "SPEC",
+        conflicts_with_all = [
+            "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
+            "rotate", "flip", "split_pdf", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
+    )]
+    pub pdf_pages: Option<String>,
+
+    /// Decode QR code from an image offline and copy payload to clipboard
+    #[arg(
+        long = "decode-qr",
+        conflicts_with_all = [
+            "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
+            "rotate", "flip", "split_pdf", "pdf_pages",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
+    )]
+    pub decode_qr: bool,
+
+    /// Target format for image files in mixed multi-media batch
+    #[arg(long = "target-image", value_name = "FMT")]
+    pub target_image: Option<String>,
+
+    /// Target format for video files in mixed multi-media batch
+    #[arg(long = "target-video", value_name = "FMT")]
+    pub target_video: Option<String>,
+
+    /// Target format for audio files in mixed multi-media batch
+    #[arg(long = "target-audio", value_name = "FMT")]
+    pub target_audio: Option<String>,
+
+    /// Target format for document files in mixed multi-media batch
+    #[arg(long = "target-doc", value_name = "FMT")]
+    pub target_doc: Option<String>,
+
+    /// Target format for subtitle files in mixed multi-media batch
+    #[arg(long = "target-subtitle", value_name = "FMT")]
+    pub target_subtitle: Option<String>,
+
+    /// Skip unsupported or untargeted files cleanly during batch conversion
+    #[arg(long = "ignore-unsupported")]
+    pub ignore_unsupported: bool,
 
     /// Video CRF value (0: Lossless, 18-28: Balanced, 35+: High compression)
     #[arg(long = "crf", value_parser = clap::value_parser!(u8).range(0..=51))]
@@ -122,7 +226,11 @@ pub struct Cli {
     /// Extract video frames to folder as PNG images
     #[arg(
         long = "extract-frames",
-        conflicts_with_all = ["target", "resize", "target_size", "strip_metadata", "merge_pdf"]
+        conflicts_with_all = [
+            "target", "resize", "target_size", "strip_metadata", "merge_pdf",
+            "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
+            "target_image", "target_video", "target_audio", "target_doc", "target_subtitle"
+        ]
     )]
     pub extract_frames: bool,
 
@@ -153,6 +261,10 @@ pub struct Cli {
     /// Skip input files whose extension already matches the target format
     #[arg(long = "skip-same-ext")]
     pub skip_same_ext: bool,
+
+    /// Skip and discard outputs that are larger than or equal to the input file
+    #[arg(long = "skip-if-larger")]
+    pub skip_if_larger: bool,
 
     /// Disable desktop system notifications
     #[arg(long = "no-notify")]
@@ -245,6 +357,42 @@ pub struct Cli {
     /// Uninstall integrations from all file managers
     #[arg(long = "uninstall-all")]
     pub uninstall_all: bool,
+
+    /// Print desktop file manager integration status as JSON
+    #[arg(long = "integration-status-json")]
+    pub integration_status_json: bool,
+
+    /// Add files to the persistent cross-directory batch queue
+    #[arg(long = "batch-add")]
+    pub batch_add: bool,
+
+    /// List files currently in the cross-directory batch queue
+    #[arg(long = "batch-list")]
+    pub batch_list: bool,
+
+    /// List files in the cross-directory batch queue as JSON
+    #[arg(long = "batch-list-json")]
+    pub batch_list_json: bool,
+
+    /// Clear all files from the cross-directory batch queue
+    #[arg(long = "batch-clear")]
+    pub batch_clear: bool,
+
+    /// Open the GUI batch queue window with queued files
+    #[arg(long = "batch-open")]
+    pub batch_open: bool,
+
+    /// Open the Quick Convert GUI dialog with the specified files
+    #[arg(long = "quick-convert")]
+    pub quick_convert: bool,
+
+    /// Watch a directory in the foreground and convert newly added files
+    #[arg(long = "watch", value_name = "DIR")]
+    pub watch: Option<PathBuf>,
+
+    /// Poll interval in milliseconds for --watch mode (default: 1500)
+    #[arg(long = "watch-interval", value_name = "MS")]
+    pub watch_interval: Option<u64>,
 }
 
 /// `128k`, `192k`, `1.5m` gibi ses bit hızlarını doğrular (`k` veya `m` soneki zorunludur).
@@ -339,5 +487,76 @@ mod tests {
         assert!(parse_gif_duration("NaN").is_err());
         assert!(parse_gif_duration("inf").is_err());
         assert!(parse_gif_duration("40000").is_err());
+    }
+
+    #[test]
+    fn test_cli_v060_flags_and_conflicts() {
+        // Rotate & Flip
+        assert!(Cli::try_parse_from(["konvert", "--rotate", "90", "a.png"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--rotate", "45", "a.png"]).is_err());
+        assert!(Cli::try_parse_from(["konvert", "--flip", "horizontal", "a.png"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--flip", "v", "a.png"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--flip", "diag", "a.png"]).is_err());
+
+        // PDF split/reorder & QR decode
+        assert!(Cli::try_parse_from(["konvert", "--split-pdf", "doc.pdf"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--pdf-pages", "1-3,5", "doc.pdf"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--decode-qr", "qr.png"]).is_ok());
+
+        // Conflicts between primary actions
+        assert!(Cli::try_parse_from(["konvert", "--rotate", "90", "-t", "webp", "a.png"]).is_err());
+        assert!(
+            Cli::try_parse_from(["konvert", "--flip", "h", "--rotate", "180", "a.png"]).is_err()
+        );
+        assert!(
+            Cli::try_parse_from(["konvert", "--split-pdf", "--pdf-pages", "1", "a.pdf"]).is_err()
+        );
+        assert!(Cli::try_parse_from(["konvert", "--decode-qr", "-t", "png", "qr.png"]).is_err());
+
+        // Mixed targets can combine with each other, but conflict with -t
+        let mixed = Cli::try_parse_from([
+            "konvert",
+            "--target-image",
+            "webp",
+            "--target-video",
+            "mp4",
+            "--target-subtitle",
+            "txt",
+            "--ignore-unsupported",
+            "--skip-if-larger",
+            "a.png",
+            "b.mkv",
+        ])
+        .unwrap();
+        assert_eq!(mixed.target_image.as_deref(), Some("webp"));
+        assert_eq!(mixed.target_video.as_deref(), Some("mp4"));
+        assert_eq!(mixed.target_subtitle.as_deref(), Some("txt"));
+        assert!(mixed.ignore_unsupported);
+        assert!(mixed.skip_if_larger);
+        assert!(
+            Cli::try_parse_from(["konvert", "--target-image", "webp", "-t", "png", "a.png"])
+                .is_err()
+        );
+
+        // Batch, watch, and integration status flags
+        assert!(Cli::try_parse_from(["konvert", "--batch-add", "a.png"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--batch-list"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--batch-list-json"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--batch-clear"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--batch-open"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--quick-convert", "a.png"]).is_ok());
+        assert!(
+            Cli::try_parse_from([
+                "konvert",
+                "--watch",
+                "/tmp",
+                "--watch-interval",
+                "500",
+                "-t",
+                "webp"
+            ])
+            .is_ok()
+        );
+        assert!(Cli::try_parse_from(["konvert", "--integration-status-json"]).is_ok());
     }
 }

@@ -21,6 +21,7 @@ libc = "0.2"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap_complete = "4.6"
 zbus = { version = "6", default-features = false, features = ["default-rt"] }
+rqrr = "0.8"
 
 [[bin]]
 name = "konvert"
