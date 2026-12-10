@@ -13,10 +13,16 @@ pub fn handle_desktop_integrations(
 ) -> Result<bool> {
     if cli.sync_menu {
         let menu_exec = cli.menu_exec.as_deref();
-        let synced = desktop::detector::sync_installed_menus(
+        let dolphin_opts = desktop::dolphin::DolphinMenuOptions {
+            top_level: config.context_menu.dolphin_top_level,
+            flat_menu: config.context_menu.dolphin_flat_menu,
+            pinned_actions: config.context_menu.pinned_actions.clone(),
+        };
+        let synced = desktop::detector::sync_installed_menus_with_dolphin_opts(
             &config.context_menu.enabled_actions,
             menu_exec,
             cli.menu_dir.clone(),
+            &dolphin_opts,
         )
         .map_err(|e| anyhow::anyhow!("Failed to sync context menu: {:#}", e))?;
         for path in &synced {
@@ -26,8 +32,15 @@ pub fn handle_desktop_integrations(
     }
 
     if cli.install_all {
-        let report =
-            desktop::detector::install_all_with_config(&config.context_menu.enabled_actions);
+        let dolphin_opts = desktop::dolphin::DolphinMenuOptions {
+            top_level: config.context_menu.dolphin_top_level,
+            flat_menu: config.context_menu.dolphin_flat_menu,
+            pinned_actions: config.context_menu.pinned_actions.clone(),
+        };
+        let report = desktop::detector::install_all_with_dolphin_opts(
+            &config.context_menu.enabled_actions,
+            &dolphin_opts,
+        );
         for item in &report.affected {
             println!("Installed: {}", item);
         }
@@ -64,8 +77,18 @@ pub fn handle_desktop_integrations(
     }
 
     if cli.install_dolphin {
-        let path = desktop::dolphin::install_dolphin_service(None)
-            .map_err(|e| anyhow::anyhow!("Dolphin installation error: {:#}", e))?;
+        let dolphin_opts = desktop::dolphin::DolphinMenuOptions {
+            top_level: config.context_menu.dolphin_top_level,
+            flat_menu: config.context_menu.dolphin_flat_menu,
+            pinned_actions: config.context_menu.pinned_actions.clone(),
+        };
+        let path = desktop::dolphin::install_dolphin_service_with_menu_options(
+            &config.context_menu.enabled_actions,
+            &dolphin_opts,
+            cli.menu_exec.as_deref(),
+            cli.menu_dir.clone(),
+        )
+        .map_err(|e| anyhow::anyhow!("Dolphin installation error: {:#}", e))?;
         println!("Dolphin service menu installed: {}", path.display());
         notifier.success(t("notify_integ_title"), "Dolphin context menu installed.");
         return Ok(true);

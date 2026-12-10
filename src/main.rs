@@ -209,12 +209,18 @@ fn main() -> Result<()> {
         cfg.set_key_value(key, val)?;
         cfg.save()?;
         println!("Configuration updated: {} = {}", key, val);
-        if key == "context_menu.enabled_actions" {
+        if key.starts_with("context_menu.") {
             let menu_exec = cli.menu_exec.as_deref();
-            let _ = desktop::detector::sync_installed_menus(
+            let dolphin_opts = desktop::dolphin::DolphinMenuOptions {
+                top_level: cfg.context_menu.dolphin_top_level,
+                flat_menu: cfg.context_menu.dolphin_flat_menu,
+                pinned_actions: cfg.context_menu.pinned_actions.clone(),
+            };
+            let _ = desktop::detector::sync_installed_menus_with_dolphin_opts(
                 &cfg.context_menu.enabled_actions,
                 menu_exec,
                 cli.menu_dir,
+                &dolphin_opts,
             );
         }
         return Ok(());
@@ -235,10 +241,16 @@ fn main() -> Result<()> {
         cfg.save()?;
 
         let menu_exec = cli.menu_exec.as_deref();
-        let _ = desktop::detector::sync_installed_menus(
+        let dolphin_opts = desktop::dolphin::DolphinMenuOptions {
+            top_level: cfg.context_menu.dolphin_top_level,
+            flat_menu: cfg.context_menu.dolphin_flat_menu,
+            pinned_actions: cfg.context_menu.pinned_actions.clone(),
+        };
+        let _ = desktop::detector::sync_installed_menus_with_dolphin_opts(
             &cfg.context_menu.enabled_actions,
             menu_exec,
             cli.menu_dir,
+            &dolphin_opts,
         );
         println!("Configuration saved and context menu synchronized.");
         return Ok(());
@@ -249,8 +261,8 @@ fn main() -> Result<()> {
     }
 
     if cli.integration_status_json {
-        // TODO: wire desktop::detector::check_integration_status() on merge
-        println!(r#"{{"managers":[],"any_missing":false}}"#);
+        let status = desktop::detector::check_integration_status();
+        println!("{}", serde_json::to_string(&status)?);
         return Ok(());
     }
 
