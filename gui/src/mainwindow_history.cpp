@@ -242,7 +242,17 @@ void MainWindow::loadHistoryData() {
         }
         m_historyTable->setItem(i, 5, savingsItem);
 
-        auto *statusItem = new QTableWidgetItem(status);
+        QString statusText = status;
+        if (normalizedStatus == "success" || normalizedStatus == "completed") {
+            statusText = trKey("status_success", lang);
+        } else if (isFailed) {
+            statusText = trKey("status_failed", lang);
+        } else if (isCancelled) {
+            statusText = trKey("status_cancelled", lang);
+        } else if (normalizedStatus == "partial") {
+            statusText = trKey("status_partial", lang);
+        }
+        auto *statusItem = new QTableWidgetItem(statusText);
         if (normalizedStatus == "success" || normalizedStatus == "completed"
             || normalizedStatus == "tamamlandı" || normalizedStatus == "başarılı") {
             statusItem->setForeground(QColor(46, 170, 70));

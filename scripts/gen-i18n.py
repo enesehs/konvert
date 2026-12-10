@@ -31,7 +31,7 @@ RUST_LANGS = [
     ("ja", "Language::Ja"),
 ]
 
-GUI_LANGS = ["en", "tr", "de", "fr", "es"]
+GUI_LANGS = ["en", "tr", "de", "fr", "es", "ru"]
 
 
 def rust_escape(s: str) -> str:
@@ -113,6 +113,7 @@ def render_gui(data: dict) -> str:
         "            const char *de;",
         "            const char *fr;",
         "            const char *es;",
+        "            const char *ru;",
         "        };",
         "        static const Entry entries[] = {",
     ]
@@ -120,14 +121,14 @@ def render_gui(data: dict) -> str:
         en = langs["en"]
         vals = [cpp_escape(langs.get(c, en)) for c in GUI_LANGS]
         lines.append(
-            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}"}},'
+            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}"}},'
         )
     lines.extend(
         [
             "        };",
             "        for (const auto &entry : entries) {",
             "            if (key == entry.key) {",
-            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es);",
+            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.ru);",
             "            }",
             "        }",
             "        return key;",
@@ -141,6 +142,7 @@ def render_gui(data: dict) -> str:
             "            const char *de;",
             "            const char *fr;",
             "            const char *es;",
+            "            const char *ru;",
             "        };",
             "        static const Entry entries[] = {",
         ]
@@ -149,14 +151,14 @@ def render_gui(data: dict) -> str:
         en = langs["en"]
         vals = [cpp_escape(langs.get(c, en)) for c in GUI_LANGS]
         lines.append(
-            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}"}},'
+            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}"}},'
         )
     lines.extend(
         [
             "        };",
             "        for (const auto &entry : entries) {",
             "            if (id == entry.id) {",
-            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es);",
+            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.ru);",
             "            }",
             "        }",
             "        return id;",
@@ -170,6 +172,7 @@ def render_gui(data: dict) -> str:
             "            const char *de;",
             "            const char *fr;",
             "            const char *es;",
+            "            const char *ru;",
             "        };",
             "        static const Entry entries[] = {",
         ]
@@ -178,14 +181,14 @@ def render_gui(data: dict) -> str:
         en = langs["en"]
         vals = [cpp_escape(langs.get(c, en)) for c in GUI_LANGS]
         lines.append(
-            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}"}},'
+            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}"}},'
         )
     lines.extend(
         [
             "        };",
             "        for (const auto &entry : entries) {",
             "            if (id == entry.id) {",
-            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es);",
+            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.ru);",
             "            }",
             "        }",
             '        return "";',
@@ -198,12 +201,14 @@ def render_gui(data: dict) -> str:
             "        const char *tr,",
             "        const char *de,",
             "        const char *fr,",
-            "        const char *es",
+            "        const char *es,",
+            "        const char *ru",
             "    ) {",
             '        if (lang == "tr") return QString::fromUtf8(tr);',
             '        if (lang == "de") return QString::fromUtf8(de);',
             '        if (lang == "fr") return QString::fromUtf8(fr);',
             '        if (lang == "es") return QString::fromUtf8(es);',
+            '        if (lang == "ru") return QString::fromUtf8(ru);',
             "        return QString::fromUtf8(en);",
             "    }",
             "};",
