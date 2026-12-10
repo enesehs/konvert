@@ -942,7 +942,33 @@ pub fn compress_pdf_to_size(
     bail!("{}", crate::i18n::t("err_gs_compress_failed"))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LargerThanInputError {
+    pub orig_bytes: u64,
+    pub out_bytes: u64,
+}
+
+impl std::fmt::Display for LargerThanInputError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Output ({} bytes) is not smaller than input ({} bytes)",
+            self.out_bytes, self.orig_bytes
+        )
+    }
+}
+
+impl std::error::Error for LargerThanInputError {}
+
 pub fn compress_pdf(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    compress_pdf_with_options(input_path, custom_output_dir, false)
+}
+
+pub fn compress_pdf_with_options(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    skip_if_larger: bool,
+) -> Result<PathBuf> {
     let orig_bytes = fs::metadata(input_path).map(|m| m.len()).unwrap_or(0);
     let output_path =
         crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
@@ -961,17 +987,536 @@ pub fn compress_pdf(input_path: &Path, custom_output_dir: Option<&Path>) -> Resu
 
     let out_bytes = fs::metadata(pending.path()).map(|m| m.len()).unwrap_or(0);
     if orig_bytes > 0 && out_bytes >= orig_bytes {
-        // /ebook PDF'i büyüttüyse /screen profilini dene; yine büyüme olursa orijinali koru.
+        // /ebook PDF'i büyüttüyse /screen profilini dene; yine büyüme olursa skip_if_larger'a göre davran.
         let _ = run_ghostscript_pdf(input_path, pending.path(), "-dPDFSETTINGS=/screen", None);
         let retry_bytes = fs::metadata(pending.path())
             .map(|m| m.len())
             .unwrap_or(out_bytes);
         if retry_bytes >= orig_bytes {
+            if skip_if_larger {
+                drop(pending);
+                return Err(anyhow::Error::new(LargerThanInputError {
+                    orig_bytes,
+                    out_bytes: retry_bytes,
+                }));
+            }
             fs::copy(input_path, pending.path())
                 .with_context(|| format!("PDF kopyalanamadı: {}", pending.path().display()))?;
         }
     }
 
+    pending.commit()
+}
+
+fn dir_has_pdf_files(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .ok()
+        .map(|entries| {
+            entries.flatten().any(|e| {
+                e.path()
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+            })
+        })
+        .unwrap_or(false)
+}
+
+fn clear_dir_contents(dir: &Path) {
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                let _ = fs::remove_dir_all(p);
+            } else {
+                let _ = fs::remove_file(p);
+            }
+        }
+    }
+}
+
+/// Splits a PDF into individual single-page PDF files inside `<stem>_pages/`.
+/// Tries `qpdf --split-pages=1`, then `pdfseparate`, then Ghostscript.
+pub fn split_pdf_pages(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    if !input_path.exists() {
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_input_not_found"),
+            input_path.display()
+        );
+    }
+    let file_stem = input_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("pdf_pages");
+
+    let base_dir = crate::converter::get_output_dir(input_path, custom_output_dir);
+    fs::create_dir_all(&base_dir)?;
+    let pages_dir =
+        crate::converter::claim_output_path(base_dir.join(format!("{}_pages", file_stem)));
+
+    let count = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let staging_dir = base_dir.join(format!(
+        ".konvert_tmp_split_{}_{}",
+        std::process::id(),
+        count
+    ));
+    fs::create_dir_all(&staging_dir)?;
+    let staging_guard = TempDirGuard(staging_dir.clone());
+    let safe_input = crate::converter::sanitize_cli_path(input_path);
+
+    let mut succeeded = false;
+
+    if crate::deps::command_exists("qpdf") {
+        let pattern = staging_dir.join("page_%d.pdf");
+        let mut cmd = Command::new("qpdf");
+        cmd.arg("--split-pages=1").arg(&safe_input).arg(&pattern);
+        match crate::process::run_tracked_status(&mut cmd) {
+            Ok(st) if (st.success() || st.code() == Some(3)) && dir_has_pdf_files(&staging_dir) => {
+                succeeded = true;
+            }
+            Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
+            _ => clear_dir_contents(&staging_dir),
+        }
+    }
+
+    if !succeeded && crate::deps::command_exists("pdfseparate") {
+        let pattern = staging_dir.join("page_%04d.pdf");
+        let mut cmd = Command::new("pdfseparate");
+        cmd.arg(&safe_input).arg(&pattern);
+        match crate::process::run_tracked_status(&mut cmd) {
+            Ok(st) if st.success() && dir_has_pdf_files(&staging_dir) => {
+                succeeded = true;
+            }
+            Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
+            _ => clear_dir_contents(&staging_dir),
+        }
+    }
+
+    if !succeeded && crate::deps::command_exists("gs") {
+        let use_sys_tmp = staging_dir.to_string_lossy().contains('%');
+        let gs_stage = if use_sys_tmp {
+            let dir = std::env::temp_dir().join(format!(
+                "konvert_gs_split_{}_{}",
+                std::process::id(),
+                count
+            ));
+            fs::create_dir_all(&dir)?;
+            dir
+        } else {
+            staging_dir.clone()
+        };
+        let pattern = gs_stage.join("page_%04d.pdf");
+        let mut cmd = Command::new("gs");
+        cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"])
+            .arg(format!("-sOutputFile={}", pattern.display()))
+            .arg("-f")
+            .arg(&safe_input);
+        match crate::process::run_tracked_status(&mut cmd) {
+            Ok(st) if st.success() && dir_has_pdf_files(&gs_stage) => {
+                if use_sys_tmp {
+                    for entry in fs::read_dir(&gs_stage)?.flatten() {
+                        let p = entry.path();
+                        if let Some(name) = p.file_name() {
+                            let dest = staging_dir.join(name);
+                            if fs::rename(&p, &dest).is_err() {
+                                fs::copy(&p, &dest)?;
+                                let _ = fs::remove_file(&p);
+                            }
+                        }
+                    }
+                    let _ = fs::remove_dir_all(&gs_stage);
+                }
+                succeeded = true;
+            }
+            Err(err) if crate::process::is_cancelled_error(&err) => {
+                if use_sys_tmp {
+                    let _ = fs::remove_dir_all(&gs_stage);
+                }
+                return Err(err);
+            }
+            _ => {
+                if use_sys_tmp {
+                    let _ = fs::remove_dir_all(&gs_stage);
+                }
+                clear_dir_contents(&staging_dir);
+            }
+        }
+    }
+
+    if !succeeded {
+        bail!(
+            "Failed to split PDF '{}': install qpdf, poppler (pdfseparate), or ghostscript",
+            input_path.display()
+        );
+    }
+
+    if pages_dir.exists() {
+        let _ = fs::remove_dir_all(&pages_dir);
+    }
+    fs::rename(&staging_dir, &pages_dir)
+        .with_context(|| format!("Sayfa klasörü taşınamadı: {}", pages_dir.display()))?;
+    std::mem::forget(staging_guard);
+
+    Ok(pages_dir)
+}
+
+fn is_valid_page_endpoint(token: &str) -> bool {
+    if token.is_empty() {
+        return false;
+    }
+    if token == "z" {
+        return true;
+    }
+    if let Some(rest) = token.strip_prefix('r') {
+        return !rest.is_empty()
+            && rest.chars().all(|c| c.is_ascii_digit())
+            && rest.parse::<u32>().is_ok_and(|n| n >= 1);
+    }
+    token.chars().all(|c| c.is_ascii_digit()) && token.parse::<u32>().is_ok_and(|n| n >= 1)
+}
+
+/// Strictly validates a PDF page selection spec (only ASCII digits, `,`, `-`, `r`, `z`;
+/// rejects leading `-` flag injection and malformed tokens).
+pub fn validate_pdf_page_spec(spec: &str) -> Result<String> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        bail!("PDF page specification cannot be empty");
+    }
+    if trimmed.starts_with('-') {
+        bail!("Invalid PDF page specification (cannot start with '-')");
+    }
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, ',' | '-' | 'r' | 'z'))
+    {
+        bail!(
+            "Invalid PDF page specification '{}': only digits, ',', '-', 'r', and 'z' are allowed",
+            trimmed
+        );
+    }
+    for seg in trimmed.split(',') {
+        if seg.is_empty() {
+            bail!(
+                "Invalid PDF page specification '{}': empty segment",
+                trimmed
+            );
+        }
+        if let Some((start, end)) = seg.split_once('-') {
+            if end.contains('-') || !is_valid_page_endpoint(start) || !is_valid_page_endpoint(end) {
+                bail!("Invalid PDF page range '{}' in '{}'", seg, trimmed);
+            }
+        } else if !is_valid_page_endpoint(seg) {
+            bail!("Invalid PDF page token '{}' in '{}'", seg, trimmed);
+        }
+    }
+    Ok(trimmed.to_string())
+}
+
+fn parse_simple_gs_page_range(spec: &str) -> Option<(u32, u32)> {
+    if spec.contains(',') || spec.contains('r') || spec.contains('z') {
+        return None;
+    }
+    if let Some((start, end)) = spec.split_once('-') {
+        let s: u32 = start.parse().ok()?;
+        let e: u32 = end.parse().ok()?;
+        if s >= 1 && e >= s { Some((s, e)) } else { None }
+    } else {
+        let p: u32 = spec.parse().ok()?;
+        if p >= 1 { Some((p, p)) } else { None }
+    }
+}
+
+/// Extracts or reorders pages from a PDF into `<stem>_reordered.pdf`.
+/// Uses `qpdf --empty --pages <in> <spec> -- <out>`, with Ghostscript fallback for contiguous numeric ranges.
+pub fn reorder_pdf_pages(
+    input_path: &Path,
+    page_spec: &str,
+    custom_output_dir: Option<&Path>,
+) -> Result<PathBuf> {
+    if !input_path.exists() {
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_input_not_found"),
+            input_path.display()
+        );
+    }
+    let valid_spec = validate_pdf_page_spec(page_spec)?;
+
+    let output_path =
+        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+            input_path,
+            "reordered",
+            "pdf",
+            custom_output_dir,
+        ));
+    crate::converter::ensure_parent_dir(&output_path)?;
+    let pending = crate::converter::PendingOutput::new(&output_path);
+    let safe_input = crate::converter::sanitize_cli_path(input_path);
+
+    if crate::deps::command_exists("qpdf") {
+        let mut cmd = Command::new("qpdf");
+        cmd.arg("--empty")
+            .arg("--pages")
+            .arg(&safe_input)
+            .arg(&valid_spec)
+            .arg("--")
+            .arg(pending.path());
+        match crate::process::run_tracked_status(&mut cmd) {
+            Ok(st)
+                if (st.success() || st.code() == Some(3))
+                    && fs::metadata(pending.path()).is_ok_and(|m| m.len() > 0) =>
+            {
+                return pending.commit();
+            }
+            Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
+            _ => {
+                let _ = fs::remove_file(pending.path());
+            }
+        }
+    }
+
+    if let Some((first_page, last_page)) = parse_simple_gs_page_range(&valid_spec)
+        && crate::deps::command_exists("gs")
+    {
+        let gs_out = if pending.path().to_string_lossy().contains('%') {
+            let cnt = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
+            Some(std::env::temp_dir().join(format!(
+                "konvert_gs_pages_{}_{}.pdf",
+                std::process::id(),
+                cnt
+            )))
+        } else {
+            None
+        };
+        let effective_out = gs_out.as_deref().unwrap_or(pending.path());
+        let mut cmd = Command::new("gs");
+        cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"])
+            .arg(format!("-dFirstPage={}", first_page))
+            .arg(format!("-dLastPage={}", last_page))
+            .arg(format!("-sOutputFile={}", effective_out.display()))
+            .arg("-f")
+            .arg(&safe_input);
+        let status = crate::process::run_tracked_status(&mut cmd);
+        if let Ok(st) = status
+            && st.success()
+        {
+            if let Some(tmp) = gs_out {
+                fs::rename(&tmp, pending.path()).or_else(|_| {
+                    fs::copy(&tmp, pending.path())?;
+                    let _ = fs::remove_file(&tmp);
+                    Ok::<(), anyhow::Error>(())
+                })?;
+            }
+            if fs::metadata(pending.path()).is_ok_and(|m| m.len() > 0) {
+                return pending.commit();
+            }
+        } else if let Some(tmp) = gs_out {
+            let _ = fs::remove_file(tmp);
+        }
+    }
+
+    bail!(
+        "Failed to extract/reorder PDF pages '{}': install qpdf for full page selection support",
+        valid_spec
+    )
+}
+
+#[derive(Debug, Clone)]
+struct SubtitleCue {
+    start_ms: String, // "HH:MM:SS.mmm" (dot separator)
+    end_ms: String,   // "HH:MM:SS.mmm" + optional trailing cue settings
+    lines: Vec<String>,
+}
+
+fn normalize_timestamp_to_vtt(ts: &str) -> Option<String> {
+    let trimmed = ts.trim();
+    let dot_norm = trimmed.replace(',', ".");
+    let (hms, ms) = dot_norm.split_once('.')?;
+    if ms.len() != 3 || !ms.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let parts: Vec<&str> = hms.split(':').collect();
+    match parts.len() {
+        2 if parts
+            .iter()
+            .all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_digit())) =>
+        {
+            Some(format!("00:{}:{}.{}", parts[0], parts[1], ms))
+        }
+        3 if parts[0].len() >= 2
+            && parts[1].len() == 2
+            && parts[2].len() == 2
+            && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())) =>
+        {
+            Some(format!("{:0>2}:{}:{}.{}", parts[0], parts[1], parts[2], ms))
+        }
+        _ => None,
+    }
+}
+
+fn parse_subtitle_cues(raw: &str) -> Vec<SubtitleCue> {
+    let cleaned = raw
+        .trim_start_matches('\u{FEFF}')
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    let mut cues = Vec::new();
+    let blocks = cleaned.split("\n\n");
+
+    for block in blocks {
+        let lines: Vec<&str> = block
+            .lines()
+            .map(str::trim_end)
+            .filter(|l| !l.trim().is_empty())
+            .collect();
+        if lines.is_empty() {
+            continue;
+        }
+        let first = lines[0].trim();
+        if first.starts_with("WEBVTT")
+            || first.starts_with("NOTE")
+            || first.starts_with("STYLE")
+            || first.starts_with("REGION")
+        {
+            continue;
+        }
+
+        let Some(ts_idx) = lines.iter().position(|l| l.contains("-->")) else {
+            continue;
+        };
+        let ts_line = lines[ts_idx].trim();
+        let Some((lhs, rhs_all)) = ts_line.split_once("-->") else {
+            continue;
+        };
+        let Some(start_vtt) = normalize_timestamp_to_vtt(lhs) else {
+            continue;
+        };
+        let rhs_trim = rhs_all.trim();
+        let mut rhs_parts = rhs_trim.splitn(2, char::is_whitespace);
+        let end_tok = rhs_parts.next().unwrap_or("");
+        let Some(end_vtt) = normalize_timestamp_to_vtt(end_tok) else {
+            continue;
+        };
+        let settings = rhs_parts.next().map(str::trim).filter(|s| !s.is_empty());
+        let end_with_settings = match settings {
+            Some(s) => format!("{} {}", end_vtt, s),
+            None => end_vtt,
+        };
+
+        let text_lines: Vec<String> = lines[ts_idx + 1..].iter().map(|l| l.to_string()).collect();
+        if !text_lines.is_empty() {
+            cues.push(SubtitleCue {
+                start_ms: start_vtt,
+                end_ms: end_with_settings,
+                lines: text_lines,
+            });
+        }
+    }
+
+    cues
+}
+
+fn strip_subtitle_markup(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut in_angle = false;
+    let mut in_brace = false;
+    for ch in line.chars() {
+        match ch {
+            '<' if !in_brace => in_angle = true,
+            '>' if in_angle => in_angle = false,
+            '{' if !in_angle => in_brace = true,
+            '}' if in_brace => in_brace = false,
+            _ if !in_angle && !in_brace => out.push(ch),
+            _ => {}
+        }
+    }
+    out.trim().to_string()
+}
+
+/// Converts `.srt` / `.vtt` subtitles purely in Rust to `.txt`, `.srt`, or `.vtt`.
+pub fn convert_subtitle(
+    input_path: &Path,
+    target_format: &str,
+    custom_output_dir: Option<&Path>,
+) -> Result<PathBuf> {
+    let target = target_format.trim().to_ascii_lowercase();
+    if !crate::converter::is_supported_subtitle_target(&target) {
+        bail!(
+            "{}: subtitle -> .{}",
+            crate::i18n::t("err_unsupported_conversion"),
+            target_format
+        );
+    }
+
+    let raw = fs::read_to_string(input_path)
+        .with_context(|| format!("Altyazı dosyası okunamadı: {}", input_path.display()))?;
+    let cues = parse_subtitle_cues(&raw);
+    if cues.is_empty() {
+        bail!("No valid subtitle cues found in {}", input_path.display());
+    }
+
+    let output_path = crate::converter::claim_output_path(crate::converter::determine_output_path(
+        input_path,
+        &target,
+        custom_output_dir,
+    ));
+    crate::converter::ensure_parent_dir(&output_path)?;
+
+    let out_content = match target.as_str() {
+        "txt" => {
+            let mut paragraphs = Vec::new();
+            for cue in &cues {
+                let cleaned_lines: Vec<String> = cue
+                    .lines
+                    .iter()
+                    .map(|l| strip_subtitle_markup(l))
+                    .filter(|l| !l.is_empty())
+                    .collect();
+                if !cleaned_lines.is_empty() {
+                    paragraphs.push(cleaned_lines.join("\n"));
+                }
+            }
+            let mut joined = paragraphs.join("\n\n");
+            if !joined.is_empty() {
+                joined.push('\n');
+            }
+            joined
+        }
+        "srt" => {
+            let mut blocks = Vec::with_capacity(cues.len());
+            for (idx, cue) in cues.iter().enumerate() {
+                let start_srt = cue.start_ms.replace('.', ",");
+                let end_only = cue.end_ms.split_whitespace().next().unwrap_or(&cue.end_ms);
+                let end_srt = end_only.replace('.', ",");
+                blocks.push(format!(
+                    "{}\n{} --> {}\n{}",
+                    idx + 1,
+                    start_srt,
+                    end_srt,
+                    cue.lines.join("\n")
+                ));
+            }
+            let mut joined = blocks.join("\n\n");
+            joined.push('\n');
+            joined
+        }
+        "vtt" => {
+            let mut blocks = Vec::with_capacity(cues.len());
+            for cue in &cues {
+                blocks.push(format!(
+                    "{} --> {}\n{}",
+                    cue.start_ms,
+                    cue.end_ms,
+                    cue.lines.join("\n")
+                ));
+            }
+            format!("WEBVTT\n\n{}\n", blocks.join("\n\n"))
+        }
+        _ => unreachable!(),
+    };
+
+    let pending = crate::converter::PendingOutput::new(&output_path);
+    fs::write(pending.path(), out_content)?;
     pending.commit()
 }
 
@@ -1159,6 +1704,145 @@ mod tests {
 
         assert!(convert_docx(&bad_docx, "txt", Some(&dir)).is_err());
         assert!(convert_udf(&bad_udf, "txt", Some(&dir)).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_validate_pdf_page_spec_security_and_syntax() {
+        assert_eq!(validate_pdf_page_spec("1").unwrap(), "1");
+        assert_eq!(validate_pdf_page_spec(" 1-3,5,r1 ").unwrap(), "1-3,5,r1");
+        assert_eq!(validate_pdf_page_spec("2-z").unwrap(), "2-z");
+        assert_eq!(validate_pdf_page_spec("r3-r1").unwrap(), "r3-r1");
+
+        for bad in [
+            "", "   ", "-e", "1,-2", "0", "1;ls", "1..3", "1--2", "rz", "1z", "1,",
+        ] {
+            assert!(
+                validate_pdf_page_spec(bad).is_err(),
+                "spec '{}' must be rejected",
+                bad
+            );
+        }
+    }
+
+    #[test]
+    fn test_subtitle_srt_vtt_txt_conversions() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_sub_test_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let srt = dir.join("sample.srt");
+        std::fs::write(
+            &srt,
+            "\u{FEFF}1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>Hello</i> world\r\n\r\n2\r\n00:00:04,000 --> 00:00:05,250\r\n{\\an8}Second line\r\n",
+        )
+        .unwrap();
+
+        let vtt = convert_subtitle(&srt, "vtt", Some(&dir)).unwrap();
+        let vtt_body = std::fs::read_to_string(&vtt).unwrap();
+        assert!(vtt_body.starts_with("WEBVTT\n\n"));
+        assert!(vtt_body.contains("00:00:01.000 --> 00:00:03.500"));
+        assert!(vtt_body.contains("00:00:04.000 --> 00:00:05.250"));
+
+        let txt = convert_subtitle(&srt, "txt", Some(&dir)).unwrap();
+        let txt_body = std::fs::read_to_string(&txt).unwrap();
+        assert_eq!(txt_body, "Hello world\n\nSecond line\n");
+
+        // VTT with NOTE block + short MM:SS.mmm timestamp -> SRT
+        let vtt_in = dir.join("short.vtt");
+        std::fs::write(
+            &vtt_in,
+            "WEBVTT\n\nNOTE ignore this comment\n\n01:02.345 --> 01:05.678 align:start\nShort cue\n",
+        )
+        .unwrap();
+        let srt_out = convert_subtitle(&vtt_in, "srt", Some(&dir)).unwrap();
+        let srt_body = std::fs::read_to_string(&srt_out).unwrap();
+        assert!(srt_body.contains("1\n00:01:02,345 --> 00:01:05,678\nShort cue"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn write_minimal_two_page_pdf(path: &Path) {
+        // Valid minimal 2-page PDF constructed in pure Rust
+        let objects = [
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>\nendobj\n",
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << >> /MediaBox [0 0 200 200] >>\nendobj\n",
+            "4 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << >> /MediaBox [0 0 300 300] >>\nendobj\n",
+        ];
+        let mut pdf = String::from("%PDF-1.4\n");
+        let mut offsets = Vec::new();
+        for obj in &objects {
+            offsets.push(pdf.len());
+            pdf.push_str(obj);
+        }
+        let xref_offset = pdf.len();
+        pdf.push_str(&format!(
+            "xref\n0 {}\n0000000000 65535 f \n",
+            objects.len() + 1
+        ));
+        for off in offsets {
+            pdf.push_str(&format!("{:010} 00000 n \n", off));
+        }
+        pdf.push_str(&format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n",
+            objects.len() + 1,
+            xref_offset
+        ));
+        std::fs::write(path, pdf).unwrap();
+    }
+
+    #[test]
+    fn test_pdf_split_reorder_and_compress_skip_if_larger_e2e() {
+        if !crate::deps::command_exists("qpdf") && !crate::deps::command_exists("gs") {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_pdf_ops_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src_pdf = dir.join("two_pages.pdf");
+        write_minimal_two_page_pdf(&src_pdf);
+
+        let split_dir = split_pdf_pages(&src_pdf, Some(&dir)).unwrap();
+        assert!(split_dir.is_dir());
+        let page_count = std::fs::read_dir(&split_dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("pdf"))
+            .count();
+        assert_eq!(page_count, 2);
+
+        if crate::deps::command_exists("qpdf") {
+            let reordered = reorder_pdf_pages(&src_pdf, "2,1", Some(&dir)).unwrap();
+            assert_eq!(
+                reordered.file_name().and_then(|n| n.to_str()),
+                Some("two_pages_reordered.pdf")
+            );
+            assert!(reordered.exists() && std::fs::metadata(&reordered).unwrap().len() > 0);
+        }
+
+        if crate::deps::command_exists("gs") {
+            // Minimal PDF (~360 bytes) grows when re-distilled by gs -> skip_if_larger must NOT create compressed file
+            let compressed_out = dir.join("two_pages_compressed.pdf");
+            let res = compress_pdf_with_options(&src_pdf, Some(&dir), true);
+            assert!(res.is_err());
+            assert!(
+                res.unwrap_err()
+                    .downcast_ref::<LargerThanInputError>()
+                    .is_some()
+            );
+            assert!(
+                !compressed_out.exists(),
+                "must drop pending instead of copying original"
+            );
+        }
 
         let _ = std::fs::remove_dir_all(&dir);
     }

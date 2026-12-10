@@ -24,7 +24,7 @@ use std::process::{ChildStderr, Command, Stdio};
 pub fn is_supported_video_target(target: &str) -> bool {
     matches!(
         target.to_lowercase().as_str(),
-        "mp4" | "mkv" | "webm" | "avi" | "mov" | "flv" | "av1"
+        "mp4" | "mkv" | "webm" | "avi" | "mov" | "flv" | "av1" | "3gp"
     )
 }
 
@@ -193,7 +193,7 @@ fn build_convert_command(
     let needs_vaapi = match target {
         "webm" => !lossless && hwaccel == HwAccel::Vaapi && probe_vp9_vaapi(),
         "av1" => !lossless && hwaccel == HwAccel::Vaapi && probe_av1_vaapi(),
-        "avi" | "flv" => false,
+        "avi" | "flv" | "3gp" => false,
         _ => hwaccel == HwAccel::Vaapi && probe_vaapi(),
     };
     if needs_vaapi {
@@ -235,6 +235,28 @@ fn build_convert_command(
                     "+faststart",
                     "-c:a",
                     "aac",
+                ]);
+            }
+            "3gp" => {
+                cmd.args([
+                    "-c:v",
+                    "libx264",
+                    "-profile:v",
+                    "baseline",
+                    "-level",
+                    "3.0",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-crf",
+                    "0",
+                    "-c:a",
+                    "aac",
+                    "-ar",
+                    "44100",
+                    "-ac",
+                    "2",
+                    "-movflags",
+                    "+faststart",
                 ]);
             }
             _ => match hwaccel {
@@ -367,6 +389,29 @@ fn build_convert_command(
             }
             "flv" => {
                 cmd.args(["-c:v", "flv1", "-qscale:v", "3", "-c:a", "mp3"]);
+            }
+            "3gp" => {
+                let crf_val = crf.unwrap_or(23).min(51);
+                cmd.args([
+                    "-c:v",
+                    "libx264",
+                    "-profile:v",
+                    "baseline",
+                    "-level",
+                    "3.0",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-crf",
+                    &crf_val.to_string(),
+                    "-c:a",
+                    "aac",
+                    "-ar",
+                    "44100",
+                    "-ac",
+                    "2",
+                    "-movflags",
+                    "+faststart",
+                ]);
             }
             _ => {
                 let crf_val = crf.unwrap_or(23).min(51);
@@ -867,6 +912,47 @@ pub fn web_optimize_video(input_path: &Path, custom_output_dir: Option<&Path>) -
     pending.commit()
 }
 
+/// Strips all audio streams from a video file without re-encoding video (`-c:v copy -an`)
+/// into `<stem>_muted.<ext>`.
+pub fn remove_audio(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    let ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("mp4")
+        .to_lowercase();
+    let output_path =
+        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+            input_path,
+            "muted",
+            &ext,
+            custom_output_dir,
+        ));
+    crate::converter::ensure_parent_dir(&output_path)?;
+    let pending = crate::converter::PendingOutput::new(&output_path);
+
+    let mut cmd = Command::new("ffmpeg");
+    cmd.arg("-y")
+        .arg("-i")
+        .arg(input_path)
+        .arg("-threads")
+        .arg(crate::converter::ffmpeg_threads().to_string())
+        .args(["-c:v", "copy", "-an"]);
+    if matches!(ext.as_str(), "mp4" | "mov" | "m4v") {
+        cmd.args(["-movflags", "+faststart"]);
+    }
+    cmd.arg(pending.path());
+
+    run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None).with_context(|| {
+        format!(
+            "{}: {}",
+            crate::i18n::t("err_ffmpeg_failed"),
+            output_path.display()
+        )
+    })?;
+
+    pending.commit()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1218,6 +1304,69 @@ mod tests {
         let clean = strip_video_metadata(&src_mp4, Some(&dir)).unwrap();
         assert!(clean.exists() && fs::metadata(&clean).unwrap().len() > 0);
 
+        let gp3 = convert_video_with_progress(
+            &src_mp4,
+            "3gp",
+            Some(28),
+            Some("ultrafast"),
+            false,
+            Some("cpu"),
+            Some(&dir),
+            None,
+        )
+        .unwrap();
+        assert_eq!(gp3.extension().and_then(|e| e.to_str()), Some("3gp"));
+        assert!(gp3.exists() && fs::metadata(&gp3).unwrap().len() > 0);
+
+        let muted = remove_audio(&src_mp4, Some(&dir)).unwrap();
+        assert_eq!(
+            muted.file_name().and_then(|n| n.to_str()),
+            Some("clip_muted.mp4")
+        );
+        assert!(muted.exists() && fs::metadata(&muted).unwrap().len() > 0);
+        let probe = Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-select_streams",
+                "a",
+                "-show_entries",
+                "stream=index",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(&muted)
+            .output()
+            .unwrap();
+        assert!(
+            String::from_utf8_lossy(&probe.stdout).trim().is_empty(),
+            "muted video must have 0 audio streams"
+        );
+
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_is_supported_video_target_includes_3gp_and_command_flags() {
+        assert!(is_supported_video_target("3gp"));
+        let cmd = build_convert_command(
+            Path::new("in.mp4"),
+            Path::new("out.3gp"),
+            "3gp",
+            Some(26),
+            None,
+            false,
+            HwAccel::Vaapi,
+        );
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(!args.contains(&"-vaapi_device".to_string()));
+        assert!(args.windows(2).any(|w| w == ["-c:v", "libx264"]));
+        assert!(args.windows(2).any(|w| w == ["-profile:v", "baseline"]));
+        assert!(args.windows(2).any(|w| w == ["-level", "3.0"]));
+        assert!(args.windows(2).any(|w| w == ["-ar", "44100"]));
+        assert!(args.windows(2).any(|w| w == ["-movflags", "+faststart"]));
     }
 }

@@ -23,6 +23,11 @@ fn is_executable_file(path: &Path) -> bool {
 /// Konvert Qt6 Ayarlar uygulamasını (`konvert-settings`) başlatır.
 /// Çalıştırılabilir dosyayı sırasıyla mevcut ikilinin yanında, yerel dizinlerde ve sistem yollarında arar.
 pub fn launch_settings_gui() -> Result<()> {
+    launch_gui_with_args(&[])
+}
+
+/// Konvert Qt6 uygulamasını (`konvert-settings`) verilen CLI argümanlarıyla başlatır.
+pub fn launch_gui_with_args(args: &[String]) -> Result<()> {
     let mut candidates = Vec::new();
 
     // 1. Mevcut ikili dosyanın kardeşi veya lib dizini
@@ -51,6 +56,10 @@ pub fn launch_settings_gui() -> Result<()> {
         Some(path) => Command::new(path),
         None => Command::new("konvert-settings"),
     };
+
+    if !args.is_empty() {
+        cmd.args(args);
+    }
 
     let stderr_cfg = if std::io::stderr().is_terminal() {
         Stdio::inherit()

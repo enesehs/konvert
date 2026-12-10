@@ -1,3 +1,4 @@
+pub mod batch_queue;
 pub mod cli;
 pub mod config;
 pub mod converter;
@@ -13,3 +14,4 @@ pub mod logger;
 pub mod notification;
 pub mod process;
 pub mod update;
+pub mod watch;

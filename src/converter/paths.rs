@@ -122,7 +122,7 @@ fn normalize_logical_path(path: &Path) -> PathBuf {
     }
 }
 
-fn paths_refer_to_same_target(a: &Path, b: &Path) -> bool {
+pub(crate) fn paths_refer_to_same_target(a: &Path, b: &Path) -> bool {
     let na = normalize_logical_path(a);
     let nb = normalize_logical_path(b);
     if na == nb {
@@ -678,4 +678,67 @@ pub fn trash_original_after_success(input_path: &Path, output_path: &Path) -> Re
         bail!("Output file is empty; keeping original intact");
     }
     move_to_trash(input_path)
+}
+
+/// Restores `<orig_stem>.<out_ext>` (or `<file_name>.<out_ext>` in Append mode when extension changed)
+/// after `trash_original_after_success` has moved `input_path` to Trash.
+/// Only renames when `custom_output_dir` is `None`, `input_path` no longer exists, both share
+/// the same parent directory, `output_path` is a file, and the clean target path does not exist.
+pub fn restore_clean_name_after_trash(
+    input_path: &Path,
+    output_path: &Path,
+    custom_output_dir: Option<&Path>,
+    naming: NamingMode,
+) -> PathBuf {
+    if custom_output_dir.is_some()
+        || input_path.exists()
+        || !output_path.exists()
+        || output_path.is_dir()
+    {
+        return output_path.to_path_buf();
+    }
+
+    let in_parent = input_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let out_parent = output_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if !paths_refer_to_same_target(in_parent, out_parent) {
+        return output_path.to_path_buf();
+    }
+
+    let Some(orig_stem) = input_path.file_stem().and_then(|s| s.to_str()) else {
+        return output_path.to_path_buf();
+    };
+    let orig_ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("");
+    let Some(out_ext) = output_path.extension().and_then(|e| e.to_str()) else {
+        return output_path.to_path_buf();
+    };
+
+    let clean_name = match naming {
+        NamingMode::Append if !orig_ext.is_empty() && !orig_ext.eq_ignore_ascii_case(out_ext) => {
+            let file_name = input_path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or(orig_stem);
+            format!("{}.{}", file_name, out_ext)
+        }
+        _ => format!("{}.{}", orig_stem, out_ext),
+    };
+
+    let clean_path = out_parent.join(clean_name);
+    if clean_path != output_path
+        && !clean_path.exists()
+        && fs::rename(output_path, &clean_path).is_ok()
+    {
+        return clean_path;
+    }
+
+    output_path.to_path_buf()
 }

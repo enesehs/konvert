@@ -936,6 +936,223 @@ pub fn resize_image(
     Ok(output_path)
 }
 
+fn write_dynamic_image_to_path(
+    img: &DynamicImage,
+    output_path: &Path,
+    out_ext: &str,
+) -> Result<()> {
+    if out_ext == "jxl" {
+        static IMG_TEMP_COUNTER: std::sync::atomic::AtomicUsize =
+            std::sync::atomic::AtomicUsize::new(0);
+        let counter = IMG_TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let temp_png = std::env::temp_dir().join(format!(
+            "konvert_img_tmp_{}_{}.png",
+            std::process::id(),
+            counter
+        ));
+        let _guard = TempFileGuard(temp_png.clone());
+        img.save_with_format(&temp_png, ImageFormat::Png)?;
+        convert_to_jxl(&temp_png, output_path, None, false)?;
+        return Ok(());
+    }
+
+    let Some(fmt) = parse_image_format(out_ext) else {
+        bail!("Desteklenmeyen hedef formatı: .{}", out_ext);
+    };
+    crate::converter::write_file_atomic(output_path, |writer| {
+        match fmt {
+            ImageFormat::Jpeg => {
+                let rgb = flatten_to_rgb8(img);
+                let mut encoder = JpegEncoder::new_with_quality(writer, 90);
+                encoder.encode_image(&rgb)?;
+            }
+            ImageFormat::Avif => encode_avif_with_quality(img, 85, writer)?,
+            _ => {
+                img.write_to(writer, fmt)?;
+            }
+        }
+        Ok(())
+    })?;
+    if fmt == ImageFormat::Png {
+        optimize_png_with_oxipng(output_path);
+    }
+    Ok(())
+}
+
+fn transform_image_with_im_fallback<F>(
+    input_path: &Path,
+    suffix: &str,
+    custom_output_dir: Option<&Path>,
+    im_op_args: &[&str],
+    in_memory_op: F,
+) -> Result<PathBuf>
+where
+    F: FnOnce(DynamicImage) -> DynamicImage,
+{
+    let ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("png")
+        .to_lowercase();
+    let out_ext = if ext == "svg" { "png" } else { ext.as_str() };
+
+    let output_path = claim_output_path(determine_suffixed_output_path(
+        input_path,
+        suffix,
+        out_ext,
+        custom_output_dir,
+    ));
+    ensure_parent_dir(&output_path)?;
+
+    if matches!(ext.as_str(), "svg" | "heic" | "heif" | "jxl" | "avif") {
+        let pending = crate::converter::PendingOutput::new(&output_path);
+        let safe_input = crate::converter::sanitize_cli_path(input_path);
+        let mut args: Vec<std::ffi::OsString> = Vec::new();
+        if ext == "svg" {
+            args.push(std::ffi::OsStr::new("-background").to_os_string());
+            args.push(std::ffi::OsStr::new("none").to_os_string());
+            args.push(std::ffi::OsStr::new("-density").to_os_string());
+            args.push(std::ffi::OsStr::new("300").to_os_string());
+        }
+        args.push(safe_input.into_os_string());
+        args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
+        for a in im_op_args {
+            args.push(std::ffi::OsStr::new(a).to_os_string());
+        }
+        args.push(pending.path().as_os_str().to_os_string());
+
+        let im_res = crate::converter::run_imagemagick(&args);
+        if let Err(ref err) = im_res
+            && crate::process::is_cancelled_error(err)
+        {
+            return Err(crate::process::cancelled_error());
+        }
+        if im_res.is_ok() && pending.path().exists() {
+            return pending.commit();
+        }
+        if ext != "jxl" && ext != "avif" {
+            return Err(im_res.unwrap_err());
+        }
+    }
+
+    let img = open_dynamic_image(input_path)?;
+    let transformed = in_memory_op(img);
+    write_dynamic_image_to_path(&transformed, &output_path, out_ext)?;
+    Ok(output_path)
+}
+
+/// Rotates an image clockwise by 90, 180, or 270 degrees into `<stem>_rotated_<deg>.<ext>`.
+pub fn rotate_image(
+    input_path: &Path,
+    angle: crate::converter::RotateAngle,
+    custom_output_dir: Option<&Path>,
+) -> Result<PathBuf> {
+    let suffix = format!("rotated_{}", angle.degrees());
+    let deg_str = angle.degrees().to_string();
+    transform_image_with_im_fallback(
+        input_path,
+        &suffix,
+        custom_output_dir,
+        &["-rotate", &deg_str],
+        |img| match angle {
+            crate::converter::RotateAngle::Deg90 => img.rotate90(),
+            crate::converter::RotateAngle::Deg180 => img.rotate180(),
+            crate::converter::RotateAngle::Deg270 => img.rotate270(),
+        },
+    )
+}
+
+/// Flips an image horizontally or vertically into `<stem>_flipped_h.<ext>` / `<stem>_flipped_v.<ext>`.
+pub fn flip_image(
+    input_path: &Path,
+    axis: crate::converter::FlipAxis,
+    custom_output_dir: Option<&Path>,
+) -> Result<PathBuf> {
+    let im_flag = match axis {
+        crate::converter::FlipAxis::Horizontal => "-flop",
+        crate::converter::FlipAxis::Vertical => "-flip",
+    };
+    transform_image_with_im_fallback(
+        input_path,
+        axis.suffix(),
+        custom_output_dir,
+        &[im_flag],
+        |img| match axis {
+            crate::converter::FlipAxis::Horizontal => img.fliph(),
+            crate::converter::FlipAxis::Vertical => img.flipv(),
+        },
+    )
+}
+
+fn copy_to_clipboard_best_effort(text: &str) -> bool {
+    use std::io::Write;
+    let candidates: &[(&str, &[&str])] = &[
+        ("wl-copy", &[]),
+        ("xclip", &["-selection", "clipboard"]),
+        ("xsel", &["--clipboard", "--input"]),
+    ];
+    for &(cmd_name, args) in candidates {
+        if !crate::deps::command_exists(cmd_name) {
+            continue;
+        }
+        let Ok(mut child) = Command::new(cmd_name)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            continue;
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(text.as_bytes());
+        }
+        if let Ok(status) = child.wait()
+            && status.success()
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Decodes QR code(s) from an image offline using `rqrr`, prints the payload to stdout,
+/// and copies it to the system clipboard (via `wl-copy` / `xclip` / `xsel`) if available.
+pub fn decode_qr_image(input_path: &Path) -> Result<String> {
+    if !input_path.exists() {
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_input_not_found"),
+            input_path.display()
+        );
+    }
+
+    let img = open_dynamic_image(input_path)?;
+    let luma = img.to_luma8();
+    let (w, h) = (luma.width() as usize, luma.height() as usize);
+    let mut prepared = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| {
+        luma.get_pixel(x as u32, y as u32)[0]
+    });
+    let grids = prepared.detect_grids();
+    let mut payloads = Vec::new();
+    for grid in grids {
+        if let Ok((_, content)) = grid.decode()
+            && !content.is_empty()
+        {
+            payloads.push(content);
+        }
+    }
+
+    if payloads.is_empty() {
+        bail!("No QR code found in {}", input_path.display());
+    }
+
+    let combined = payloads.join("\n");
+    println!("{}", combined);
+    let _ = copy_to_clipboard_best_effort(&combined);
+    Ok(combined)
+}
+
 fn build_gs_merge_command(inputs: &[PathBuf], output_path: &Path) -> Command {
     let mut cmd = Command::new("gs");
     cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"]);
@@ -1352,10 +1569,45 @@ mod tests {
         assert_eq!(rgb.height(), 10);
     }
 
+    fn jpeg_with_exif_orientation(width: u32, height: u32, orientation: u16) -> Vec<u8> {
+        let img = RgbImage::new(width, height);
+        let mut jpeg_bytes = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpeg_bytes, 90)
+            .encode_image(&img)
+            .unwrap();
+        assert!(jpeg_bytes.starts_with(&[0xFF, 0xD8]));
+
+        // Build APP1 EXIF segment: "Exif\0\0" + TIFF LE header + 1 IFD entry (Orientation tag 0x0112)
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(b"II"); // little-endian
+        tiff.extend_from_slice(&42u16.to_le_bytes()); // TIFF magic 0x002A
+        tiff.extend_from_slice(&8u32.to_le_bytes()); // IFD0 offset = 8
+        tiff.extend_from_slice(&1u16.to_le_bytes()); // 1 IFD entry
+        tiff.extend_from_slice(&0x0112u16.to_le_bytes()); // Tag: Orientation
+        tiff.extend_from_slice(&3u16.to_le_bytes()); // Type: SHORT (3)
+        tiff.extend_from_slice(&1u32.to_le_bytes()); // Count: 1
+        tiff.extend_from_slice(&orientation.to_le_bytes()); // Value (u16 in 4-byte field)
+        tiff.extend_from_slice(&0u16.to_le_bytes());
+        tiff.extend_from_slice(&0u32.to_le_bytes()); // Next IFD offset = 0
+
+        let mut app1 = Vec::new();
+        app1.extend_from_slice(&[0xFF, 0xE1]);
+        let seg_len = (2 + 6 + tiff.len()) as u16;
+        app1.extend_from_slice(&seg_len.to_be_bytes());
+        app1.extend_from_slice(b"Exif\0\0");
+        app1.extend_from_slice(&tiff);
+
+        let mut out = Vec::with_capacity(jpeg_bytes.len() + app1.len());
+        out.extend_from_slice(&jpeg_bytes[..2]);
+        out.extend_from_slice(&app1);
+        out.extend_from_slice(&jpeg_bytes[2..]);
+        out
+    }
+
     #[test]
     fn test_decode_applies_exif_orientation() {
         // 200x100, Orientation=6 (90° CW) -> piksel boyutu 100x200 olmalı.
-        let bytes = include_bytes!("../../tests/fixtures/orientation_6.jpg");
+        let bytes = jpeg_with_exif_orientation(200, 100, 6);
         let img = decode_with_orientation(std::io::Cursor::new(&bytes[..])).unwrap();
         assert_eq!(img.dimensions(), (100, 200));
     }
@@ -1580,5 +1832,118 @@ mod tests {
             compute_resize_dimensions(800, 600, &crate::converter::ResizeSpec::Fit1080p),
             (800, 600)
         );
+    }
+
+    #[test]
+    fn test_rotate_and_flip_image_dimensions_and_pixels() {
+        let dir = unique_test_dir("rotate_flip");
+        let src = dir.join("asym.png");
+        let mut img = image::RgbaImage::new(20, 10);
+        // Mark top-left pixel red, rest blue
+        for p in img.pixels_mut() {
+            *p = image::Rgba([0, 0, 255, 255]);
+        }
+        img.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
+        DynamicImage::ImageRgba8(img).save(&src).unwrap();
+
+        let rot90 = rotate_image(&src, crate::converter::RotateAngle::Deg90, None).unwrap();
+        assert_eq!(
+            rot90.file_name().and_then(|s| s.to_str()),
+            Some("asym_rotated_90.png")
+        );
+        let d90 = image::open(&rot90).unwrap();
+        assert_eq!(d90.dimensions(), (10, 20));
+        // Top-left (0,0) rotated 90 CW moves to top-right (9, 0)
+        assert_eq!(d90.get_pixel(9, 0).0, [255, 0, 0, 255]);
+
+        let rot180 = rotate_image(&src, crate::converter::RotateAngle::Deg180, None).unwrap();
+        let d180 = image::open(&rot180).unwrap();
+        assert_eq!(d180.dimensions(), (20, 10));
+        assert_eq!(d180.get_pixel(19, 9).0, [255, 0, 0, 255]);
+
+        let rot270 = rotate_image(&src, crate::converter::RotateAngle::Deg270, None).unwrap();
+        let d270 = image::open(&rot270).unwrap();
+        assert_eq!(d270.dimensions(), (10, 20));
+        assert_eq!(d270.get_pixel(0, 19).0, [255, 0, 0, 255]);
+
+        let fliph = flip_image(&src, crate::converter::FlipAxis::Horizontal, None).unwrap();
+        assert_eq!(
+            fliph.file_name().and_then(|s| s.to_str()),
+            Some("asym_flipped_h.png")
+        );
+        let dfh = image::open(&fliph).unwrap();
+        assert_eq!(dfh.get_pixel(19, 0).0, [255, 0, 0, 255]);
+
+        let flipv = flip_image(&src, crate::converter::FlipAxis::Vertical, None).unwrap();
+        assert_eq!(
+            flipv.file_name().and_then(|s| s.to_str()),
+            Some("asym_flipped_v.png")
+        );
+        let dfv = image::open(&flipv).unwrap();
+        assert_eq!(dfv.get_pixel(0, 9).0, [255, 0, 0, 255]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_decode_qr_image_valid_and_no_qr() {
+        let dir = unique_test_dir("qr_decode");
+        // 25x25 QR bitmap (with 2-module quiet zone) encoding "KONVERT"
+        const QR_ROWS: &[&str] = &[
+            ".........................",
+            ".........................",
+            "..#######.#####.#######..",
+            "..#.....#.#.#.#.#.....#..",
+            "..#.###.#.#.....#.###.#..",
+            "..#.###.#.####..#.###.#..",
+            "..#.###.#.....#.#.###.#..",
+            "..#.....#.##.#..#.....#..",
+            "..#######.#.#.#.#######..",
+            "...........####..........",
+            "..##..###..#.#...#.####..",
+            "..#.##.#..#..##..#...##..",
+            "..#.##..##...#..####.##..",
+            "....#....#.....##.#..#...",
+            "..#..#.##...#.###..###...",
+            "..........###.###..##....",
+            "..#######.....##...#..#..",
+            "..#.....#.#.###..#.####..",
+            "..#.###.#.##.#..###..##..",
+            "..#.###.#....##....####..",
+            "..#.###.#...##..####.....",
+            "..#.....#.##...##.#...#..",
+            "..#######.##..#########..",
+            ".........................",
+            ".........................",
+        ];
+        let scale = 8u32;
+        let size = QR_ROWS.len() as u32 * scale;
+        let mut qr_img = image::GrayImage::from_pixel(size, size, image::Luma([255u8]));
+        for (y, row) in QR_ROWS.iter().enumerate() {
+            for (x, ch) in row.chars().enumerate() {
+                if ch == '#' {
+                    for dy in 0..scale {
+                        for dx in 0..scale {
+                            qr_img.put_pixel(
+                                x as u32 * scale + dx,
+                                y as u32 * scale + dy,
+                                image::Luma([0u8]),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        let qr_path = dir.join("qr.png");
+        DynamicImage::ImageLuma8(qr_img).save(&qr_path).unwrap();
+
+        let decoded = decode_qr_image(&qr_path).unwrap();
+        assert_eq!(decoded, "KONVERT");
+
+        let blank_path = dir.join("blank.png");
+        DynamicImage::new_rgb8(64, 64).save(&blank_path).unwrap();
+        assert!(decode_qr_image(&blank_path).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

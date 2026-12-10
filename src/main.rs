@@ -4,16 +4,17 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use clap::Parser;
 
+use konvert::batch_queue;
 use konvert::cli::{self, Cli};
 use konvert::config::{self, Config};
 use konvert::converter::{self, ConvertOptions};
 use konvert::desktop;
 use konvert::dispatcher::{
-    handle_desktop_integrations, run_batch_conversion, run_dry_run, run_merge_pdf,
-    run_single_conversion, run_stdin_conversion,
+    MixedTargets, handle_desktop_integrations, run_batch_conversion, run_dry_run, run_merge_pdf,
+    run_mixed_or_filtered_conversion, run_single_conversion, run_stdin_conversion,
 };
 use konvert::doctor;
-use konvert::gui::launch_settings_gui;
+use konvert::gui::{launch_gui_with_args, launch_settings_gui};
 use konvert::i18n::{self, t};
 use konvert::logger;
 use konvert::notification::Notifier;
@@ -22,6 +23,7 @@ use konvert::process::{
     terminate_process, write_pid_lock,
 };
 use konvert::update::check_for_updates;
+use konvert::watch;
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -44,7 +46,10 @@ fn main() -> Result<()> {
         || cli.config_get.is_some()
         || cli.list_profiles
         || cli.check_update
-        || cli.dry_run;
+        || cli.dry_run
+        || cli.integration_status_json
+        || cli.batch_list
+        || cli.batch_list_json;
     let config = if is_readonly_invocation {
         Config::load_readonly()
     } else {
@@ -243,6 +248,75 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    if cli.integration_status_json {
+        // TODO: wire desktop::detector::check_integration_status() on merge
+        println!(r#"{{"managers":[],"any_missing":false}}"#);
+        return Ok(());
+    }
+
+    if cli.batch_add {
+        if cli.files.is_empty() {
+            bail!("{}", i18n::t("err_no_files_specified"));
+        }
+        let added = batch_queue::add_files(&cli.files)?;
+        let total = batch_queue::list_files()?.len();
+        println!("Added {} file(s) to batch queue (total: {}).", added, total);
+        notifier.success(
+            "Konvert Batch Queue",
+            &format!("Added {} file(s) ({} queued)", added, total),
+        );
+        return Ok(());
+    }
+
+    if cli.batch_list {
+        let queued = batch_queue::list_files()?;
+        if queued.is_empty() {
+            println!("Batch queue is empty.");
+        } else {
+            for p in &queued {
+                println!("{}", p.display());
+            }
+        }
+        return Ok(());
+    }
+
+    if cli.batch_list_json {
+        let queued = batch_queue::list_files()?;
+        let strings: Vec<String> = queued
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        println!("{}", serde_json::to_string(&strings)?);
+        return Ok(());
+    }
+
+    if cli.batch_clear {
+        batch_queue::clear()?;
+        println!("Batch queue cleared.");
+        return Ok(());
+    }
+
+    if cli.batch_open {
+        let queued = batch_queue::list_files()?;
+        let mut gui_args = vec!["--batch".to_string()];
+        for p in queued {
+            gui_args.push(p.to_string_lossy().into_owned());
+        }
+        launch_gui_with_args(&gui_args)
+            .map_err(|e| anyhow::anyhow!("Failed to launch settings app: {:#}", e))?;
+        return Ok(());
+    }
+
+    if cli.quick_convert {
+        let mut gui_args = vec!["--quick-convert".to_string()];
+        for p in &cli.files {
+            gui_args.push(p.to_string_lossy().into_owned());
+        }
+        launch_gui_with_args(&gui_args)
+            .map_err(|e| anyhow::anyhow!("Failed to launch settings app: {:#}", e))?;
+        return Ok(());
+    }
+
     if cli.check_update {
         check_for_updates()?;
         return Ok(());
@@ -288,7 +362,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    if cli.files.is_empty() {
+    if cli.files.is_empty() && cli.watch.is_none() {
         // Masaüstü oturumunda argümansız çağrıldıysa Ayarlar arayüzünü aç
         let has_display = std::env::var("WAYLAND_DISPLAY")
             .map(|v| !v.trim().is_empty())
@@ -331,6 +405,15 @@ fn main() -> Result<()> {
         );
     }
 
+    let mixed_targets = MixedTargets {
+        image: cli.target_image.clone(),
+        video: cli.target_video.clone(),
+        audio: cli.target_audio.clone(),
+        doc: cli.target_doc.clone(),
+        subtitle: cli.target_subtitle.clone(),
+        ignore_unsupported: cli.ignore_unsupported,
+    };
+
     // Hedef formatı belirle
     let target = if let Some(r) = &cli.resize {
         format!("resize_{}", r)
@@ -341,6 +424,18 @@ fn main() -> Result<()> {
         "strip-metadata".to_string()
     } else if cli.extract_frames {
         "frames".to_string()
+    } else if let Some(deg) = &cli.rotate {
+        format!("rotate-{}", deg)
+    } else if let Some(axis) = &cli.flip {
+        format!("flip-{}", axis)
+    } else if cli.split_pdf {
+        "split-pdf".to_string()
+    } else if let Some(spec) = &cli.pdf_pages {
+        format!("pdf-pages:{}", spec.trim())
+    } else if cli.decode_qr {
+        "decode-qr".to_string()
+    } else if mixed_targets.any_set() {
+        "mixed".to_string()
     } else {
         match &cli.target {
             Some(t) => t.trim_start_matches('.').to_lowercase(),
@@ -350,9 +445,15 @@ fn main() -> Result<()> {
         }
     };
 
-    let target_action = converter::TargetAction::parse(&target).ok();
+    let target_action = if mixed_targets.any_set() {
+        None
+    } else {
+        converter::TargetAction::parse(&target).ok()
+    };
     let is_stdin = cli.files.len() == 1 && cli.files[0].as_os_str() == "-";
-    let files: Vec<PathBuf> = if is_stdin {
+    let files: Vec<PathBuf> = if cli.watch.is_some() {
+        Vec::new()
+    } else if is_stdin {
         vec![PathBuf::from("-")]
     } else if cli.recursive {
         converter::expand_files_recursive(&cli.files, target_action.as_ref())
@@ -360,7 +461,7 @@ fn main() -> Result<()> {
         cli.files.clone()
     };
 
-    if files.is_empty() {
+    if cli.watch.is_none() && files.is_empty() {
         bail!("{}", i18n::t("err_no_input_files"));
     }
 
@@ -395,6 +496,7 @@ fn main() -> Result<()> {
         naming,
         delete_original: cli.delete_original || config.general.delete_original,
         skip_same_ext: cli.skip_same_ext || config.general.skip_same_ext,
+        skip_if_larger: cli.skip_if_larger || config.general.skip_if_larger,
     };
 
     if let Some(profile_name) = cli.profile.as_deref() {
@@ -439,8 +541,33 @@ fn main() -> Result<()> {
         }
     }
 
+    if let Some(ref watch_dir) = cli.watch {
+        if mixed_targets.any_set() {
+            bail!("--watch cannot be combined with mixed --target-* flags; pass -t <fmt>");
+        }
+        return watch::run_watch_loop(
+            watch_dir,
+            cli.watch_interval.unwrap_or(1500),
+            &opts,
+            &notifier,
+        );
+    }
+
     if is_stdin {
         return run_stdin_conversion(&opts, cli.dry_run, cli.output_dir.as_deref());
+    }
+
+    if mixed_targets.any_set() || cli.ignore_unsupported {
+        if !cli.dry_run {
+            write_pid_lock();
+        }
+        return run_mixed_or_filtered_conversion(
+            &files,
+            &opts,
+            &mixed_targets,
+            cli.dry_run,
+            &notifier,
+        );
     }
 
     if cli.dry_run {
@@ -474,6 +601,20 @@ fn main() -> Result<()> {
         format!("{} ({})", t("action_target_size"), raw_size.to_uppercase())
     } else if target == "strip-metadata" {
         t("action_strip_metadata").to_string()
+    } else if target == "split-pdf" {
+        "Split PDF".to_string()
+    } else if let Some(spec) = target.strip_prefix("pdf-pages:") {
+        format!("PDF Pages ({})", spec)
+    } else if target == "decode-qr" {
+        "Decode QR".to_string()
+    } else if let Some(deg) = target.strip_prefix("rotate-") {
+        format!("Rotate {}°", deg)
+    } else if let Some(axis) = target.strip_prefix("flip-") {
+        format!("Flip ({})", axis)
+    } else if target == "normalize" || target == "normalize-audio" {
+        "Normalize Audio (EBU R128)".to_string()
+    } else if target == "remove-audio" || target == "mute" {
+        "Mute Video".to_string()
     } else {
         target.to_uppercase()
     };

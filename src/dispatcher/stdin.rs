@@ -125,6 +125,7 @@ pub fn run_stdin_conversion(
     let mut effective_opts = opts.clone();
     effective_opts.delete_original = false;
     effective_opts.skip_same_ext = false;
+    effective_opts.skip_if_larger = false;
     effective_opts.custom_output_dir = if piped_stdout {
         None
     } else {
