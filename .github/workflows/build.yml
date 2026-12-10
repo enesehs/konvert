@@ -78,6 +78,7 @@ jobs:
           desktop-file-validate io.github.enesehs.konvert.desktop
           appstreamcli validate --no-net packaging/io.github.enesehs.konvert.metainfo.xml
           python3 scripts/gen-i18n.py --check
+          python3 scripts/gen-dolphin-actions.py --check
           bash scripts/sync-public-scripts.sh --check
           shellcheck -S warning scripts/install.sh scripts/uninstall.sh scripts/sync-public-scripts.sh docs/public/install.sh docs/public/uninstall.sh packaging/build-deb.sh packaging/build-rpm.sh packaging/build-appimage.sh
 

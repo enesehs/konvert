@@ -30,6 +30,10 @@ build() {
     cargo build --release --locked
     cmake -B gui/build -S gui -GNinja -DCMAKE_BUILD_TYPE=Release
     ninja -C gui/build
+    if [ -d dolphin-plugin ] && [ -d /usr/lib/cmake/KF6KIO ] && [ -d /usr/lib/cmake/KF6CoreAddons ]; then
+        cmake -B dolphin-plugin/build -S dolphin-plugin -GNinja -DCMAKE_BUILD_TYPE=Release && \
+            ninja -C dolphin-plugin/build || true
+    fi
 }
 
 package() {
@@ -51,8 +55,12 @@ package() {
     "target/release/konvert" --completions zsh | install -Dm644 /dev/stdin "$pkgdir/usr/share/zsh/site-functions/_konvert"
     "target/release/konvert" --completions fish | install -Dm644 /dev/stdin "$pkgdir/usr/share/fish/vendor_completions.d/konvert.fish"
 
-    # Install system-wide Dolphin servicemenus
-    mkdir -p "$pkgdir/usr/share/kio/servicemenus"
-    "target/release/konvert" --sync-menu --menu-dir "$pkgdir/usr/share/kio/servicemenus" --menu-exec "konvert"
-    chmod 644 "$pkgdir/usr/share/kio/servicemenus"/*.desktop
+    # Install native KDE Plasma 6 Dolphin plugin (or fall back to .desktop ServiceMenus)
+    if [ -f "dolphin-plugin/build/konvertfileitemaction.so" ]; then
+        install -Dm755 "dolphin-plugin/build/konvertfileitemaction.so" "$pkgdir/usr/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so"
+    else
+        mkdir -p "$pkgdir/usr/share/kio/servicemenus"
+        "target/release/konvert" --sync-menu --menu-dir "$pkgdir/usr/share/kio/servicemenus" --menu-exec "konvert"
+        chmod 644 "$pkgdir/usr/share/kio/servicemenus"/*.desktop
+    fi
 }
