@@ -1,20 +1,25 @@
 use anyhow::{Context, Result};
 use directories::BaseDirs;
+use serde_json::{Value, json};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::dolphin::ALL_ACTIONS;
+use super::dolphin::{ALL_ACTIONS, MenuGroup};
+
+static NEMO_TMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 fn nemo_extensions(category: &str) -> &'static str {
     match category {
         "photos" => "png;jpg;jpeg;webp;avif;jxl;bmp;ico;tiff;tif;qoi;svg;heic;heif;gif;",
-        "videos" => "mp4;mkv;webm;avi;mov;flv;wmv;m4v;ts;",
+        "videos" => "mp4;mkv;webm;avi;mov;flv;wmv;m4v;ts;3gp;3g2;",
         "music" => "mp3;wav;flac;ogg;m4a;aac;opus;wma;aiff;",
         "pdf" => "pdf;",
         "udf" => "udf;",
         "word" => "docx;",
         "documents" => "pdf;udf;docx;",
+        "subtitles" => "srt;vtt;",
         _ => "any;",
     }
 }
@@ -30,6 +35,15 @@ fn quote_exec(exec: &str) -> String {
 pub fn get_nemo_actions_dir() -> Result<PathBuf> {
     let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
     Ok(base_dirs.data_local_dir().join("nemo").join("actions"))
+}
+
+pub fn get_nemo_actions_tree_path() -> Result<PathBuf> {
+    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    Ok(base_dirs
+        .config_dir()
+        .join("nemo")
+        .join("actions")
+        .join("actions-tree.json"))
 }
 
 pub fn is_nemo_installed() -> bool {
@@ -50,6 +64,198 @@ fn action_file_name(id: &str) -> String {
     format!("konvert_{}.nemo_action", id)
 }
 
+fn write_nemo_action_file(path: &Path, content: &str) -> Result<()> {
+    fs::write(path, content)?;
+    if let Ok(mut perms) = fs::metadata(path).map(|m| m.permissions()) {
+        perms.set_mode(0o644);
+        let _ = fs::set_permissions(path, perms);
+    }
+    Ok(())
+}
+
+fn atomic_write_json(path: &Path, value: &Value) -> Result<()> {
+    if path.exists() {
+        let bak = path.with_extension("json.bak");
+        fs::copy(path, &bak)
+            .with_context(|| format!("Yedek dosyası oluşturulamadı: {}", bak.display()))?;
+    }
+    let seq = NEMO_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_extension(format!("json.{}.{}.tmp", std::process::id(), seq));
+    let formatted = serde_json::to_string_pretty(value)?;
+    fs::write(&tmp, format!("{formatted}\n"))
+        .with_context(|| format!("Geçici dosya yazılamadı: {}", tmp.display()))?;
+    fs::rename(&tmp, path).with_context(|| format!("Dosya güncellenemedi: {}", path.display()))?;
+    Ok(())
+}
+
+fn is_konvert_tree_uuid(uuid: &str) -> bool {
+    uuid == "konvert-root-submenu"
+        || uuid.starts_with("konvert-group-")
+        || (uuid.starts_with("konvert_") && uuid.ends_with(".nemo_action"))
+}
+
+fn strip_konvert_tree_nodes(children: &mut Vec<Value>) -> bool {
+    let before = children.len();
+    children.retain(|node| {
+        let uuid = node
+            .get("uuid")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        !is_konvert_tree_uuid(uuid)
+    });
+    let mut changed = children.len() != before;
+
+    for node in children.iter_mut() {
+        if let Some(sub_children) = node.get_mut("children").and_then(|v| v.as_array_mut())
+            && strip_konvert_tree_nodes(sub_children)
+        {
+            changed = true;
+        }
+    }
+
+    changed
+}
+
+fn load_or_init_tree(path: &Path) -> Result<Value> {
+    if path.exists() {
+        let raw = fs::read_to_string(path)?;
+        if !raw.trim().is_empty() {
+            let mut val: Value = serde_json::from_str(&raw)
+                .with_context(|| format!("Geçersiz actions-tree.json: {}", path.display()))?;
+            if let Some(obj) = val.as_object_mut() {
+                if !obj.contains_key("toplevel") {
+                    obj.insert(
+                        "toplevel".to_string(),
+                        json!({
+                            "uuid": "toplevel",
+                            "type": "submenu",
+                            "label": "toplevel",
+                            "icon": "",
+                            "children": []
+                        }),
+                    );
+                }
+                return Ok(val);
+            }
+        }
+    }
+
+    Ok(json!({
+        "toplevel": {
+            "uuid": "toplevel",
+            "type": "submenu",
+            "label": "toplevel",
+            "icon": "",
+            "children": []
+        }
+    }))
+}
+
+fn action_tree_leaf(uuid: String) -> Value {
+    json!({
+        "uuid": uuid,
+        "type": "action",
+        "user-label": null,
+        "user-icon": null
+    })
+}
+
+pub fn sync_nemo_actions_tree(
+    enabled_action_ids: &[String],
+    tree_path: Option<PathBuf>,
+) -> Result<PathBuf> {
+    let path = match tree_path {
+        Some(p) => p,
+        None => get_nemo_actions_tree_path()?,
+    };
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let mut root = load_or_init_tree(&path)?;
+    let toplevel = root
+        .get_mut("toplevel")
+        .and_then(|v| v.as_object_mut())
+        .context("actions-tree.json içinde toplevel nesnesi bulunamadı")?;
+
+    if !toplevel.get("children").is_some_and(|v| v.is_array()) {
+        toplevel.insert("children".to_string(), json!([]));
+    }
+
+    let children = toplevel
+        .get_mut("children")
+        .and_then(|v| v.as_array_mut())
+        .context("actions-tree.json toplevel.children dizi değil")?;
+
+    strip_konvert_tree_nodes(children);
+
+    let mut konvert_children = vec![
+        action_tree_leaf("konvert_quick_convert.nemo_action".to_string()),
+        action_tree_leaf("konvert_batch_add.nemo_action".to_string()),
+    ];
+
+    for group in MenuGroup::ALL {
+        let group_actions: Vec<_> = ALL_ACTIONS
+            .iter()
+            .filter(|a| a.group == *group && enabled_action_ids.iter().any(|id| id == a.id))
+            .collect();
+        if group_actions.is_empty() {
+            continue;
+        }
+        let sub_children: Vec<Value> = group_actions
+            .iter()
+            .map(|a| action_tree_leaf(action_file_name(a.id)))
+            .collect();
+        konvert_children.push(json!({
+            "uuid": format!("konvert-group-{}", group.label().to_lowercase()),
+            "type": "submenu",
+            "label": group.label(),
+            "icon": "konvert-symbolic",
+            "children": sub_children
+        }));
+    }
+
+    children.push(json!({
+        "uuid": "konvert-root-submenu",
+        "type": "submenu",
+        "label": "Konvert",
+        "icon": "konvert-symbolic",
+        "children": konvert_children
+    }));
+
+    atomic_write_json(&path, &root)?;
+    Ok(path)
+}
+
+fn clean_nemo_actions_tree(tree_path: Option<PathBuf>) -> Result<bool> {
+    let path = match tree_path {
+        Some(p) => p,
+        None => get_nemo_actions_tree_path()?,
+    };
+    if !path.exists() {
+        return Ok(false);
+    }
+    let raw = fs::read_to_string(&path)?;
+    if raw.trim().is_empty() {
+        return Ok(false);
+    }
+    let Ok(mut root) = serde_json::from_str::<Value>(&raw) else {
+        return Ok(false);
+    };
+    let Some(children) = root
+        .get_mut("toplevel")
+        .and_then(|v| v.get_mut("children"))
+        .and_then(|v| v.as_array_mut())
+    else {
+        return Ok(false);
+    };
+    if strip_konvert_tree_nodes(children) {
+        atomic_write_json(&path, &root)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 pub fn install_nemo_actions(custom_exec: Option<&str>) -> Result<PathBuf> {
     install_nemo_actions_with_options(custom_exec, None)
 }
@@ -67,6 +273,7 @@ pub fn install_nemo_actions_with_actions(
     custom_exec: Option<&str>,
     target_dir: Option<PathBuf>,
 ) -> Result<PathBuf> {
+    let custom_tree = target_dir.as_ref().map(|d| d.join("actions-tree.json"));
     let dir = match target_dir {
         Some(d) => d,
         None => get_nemo_actions_dir()?,
@@ -91,10 +298,55 @@ pub fn install_nemo_actions_with_actions(
         }
     }
 
+    let quick_convert_content = format!(
+        "[Nemo Action]\n\
+         Name=Convert with Options...\n\
+         Name[tr]=Seçeneklerle Dönüştür...\n\
+         Name[de]=Mit Optionen konvertieren...\n\
+         Name[fr]=Convertir avec options...\n\
+         Name[es]=Convertir con opciones...\n\
+         Name[ru]=Конвертировать с параметрами...\n\
+         Comment=Konvert: Convert with Options\n\
+         Exec={quoted_exec} --quick-convert %F\n\
+         Icon-Name=konvert-symbolic\n\
+         Selection=notnone\n\
+         Quote=double\n\
+         Extensions=any;\n"
+    );
+    write_nemo_action_file(
+        &dir.join("konvert_quick_convert.nemo_action"),
+        &quick_convert_content,
+    )?;
+
+    let batch_add_content = format!(
+        "[Nemo Action]\n\
+         Name=Add to Batch Queue\n\
+         Name[tr]=Toplu İş Kuyruğuna Ekle\n\
+         Name[de]=Zur Stapelwarteschlange hinzufügen\n\
+         Name[fr]=Ajouter à la file de traitement\n\
+         Name[es]=Añadir a la cola por lotes\n\
+         Name[ru]=Добавить в очередь пакетов\n\
+         Comment=Konvert: Add to Batch Queue\n\
+         Exec={quoted_exec} --batch-add %F\n\
+         Icon-Name=konvert-layers\n\
+         Selection=notnone\n\
+         Quote=double\n\
+         Extensions=any;\n"
+    );
+    write_nemo_action_file(
+        &dir.join("konvert_batch_add.nemo_action"),
+        &batch_add_content,
+    )?;
+
     for action in ALL_ACTIONS {
         if !enabled_action_ids.iter().any(|id| id == action.id) {
             continue;
         }
+        let selection = if action.min_urls.unwrap_or(1) >= 2 {
+            "m"
+        } else {
+            "notnone"
+        };
         let content = format!(
             "[Nemo Action]\n\
              Name={name_en}\n\
@@ -102,10 +354,11 @@ pub fn install_nemo_actions_with_actions(
              Name[de]={name_de}\n\
              Name[fr]={name_fr}\n\
              Name[es]={name_es}\n\
+             Name[ru]={name_ru}\n\
              Comment=Konvert: {name_en}\n\
              Exec={exec} {args}\n\
              Icon-Name=konvert-symbolic\n\
-             Selection=notnone\n\
+             Selection={selection}\n\
              Quote=double\n\
              Extensions={extensions}\n",
             name_en = action.name_en,
@@ -113,18 +366,18 @@ pub fn install_nemo_actions_with_actions(
             name_de = action.name_de,
             name_fr = action.name_fr,
             name_es = action.name_es,
+            name_ru = action.name_ru,
             exec = quoted_exec,
             args = action.cmd_args,
+            selection = selection,
             extensions = nemo_extensions(action.category),
         );
 
         let path = dir.join(action_file_name(action.id));
-        fs::write(&path, content)?;
-        if let Ok(mut perms) = fs::metadata(&path).map(|m| m.permissions()) {
-            perms.set_mode(0o644);
-            let _ = fs::set_permissions(&path, perms);
-        }
+        write_nemo_action_file(&path, &content)?;
     }
+
+    sync_nemo_actions_tree(enabled_action_ids, custom_tree)?;
 
     Ok(dir)
 }
@@ -134,16 +387,16 @@ pub fn uninstall_nemo_actions() -> Result<bool> {
 }
 
 pub fn uninstall_nemo_actions_with_options(target_dir: Option<PathBuf>) -> Result<bool> {
+    let custom_tree = target_dir.as_ref().map(|d| d.join("actions-tree.json"));
     let dir = match target_dir {
         Some(d) => d,
         None => get_nemo_actions_dir()?,
     };
-    if !dir.exists() {
-        return Ok(false);
-    }
 
     let mut removed = false;
-    if let Ok(entries) = fs::read_dir(&dir) {
+    if dir.exists()
+        && let Ok(entries) = fs::read_dir(&dir)
+    {
         for entry in entries.flatten() {
             let name = entry.file_name();
             if name.to_string_lossy().starts_with("konvert_") {
@@ -152,6 +405,11 @@ pub fn uninstall_nemo_actions_with_options(target_dir: Option<PathBuf>) -> Resul
             }
         }
     }
+
+    if clean_nemo_actions_tree(custom_tree)? {
+        removed = true;
+    }
+
     Ok(removed)
 }
 
@@ -161,11 +419,13 @@ mod tests {
 
     #[test]
     fn test_nemo_extensions_are_terminated() {
-        for category in ["photos", "videos", "music", "documents"] {
+        for category in ["photos", "videos", "music", "documents", "subtitles"] {
             let exts = nemo_extensions(category);
             assert!(exts.ends_with(';'), "{category} listesi ; ile bitmeli");
             assert!(!exts.contains(' '), "{category} listesi boşluk içermemeli");
         }
+        assert!(nemo_extensions("videos").contains("3gp;3g2;"));
+        assert_eq!(nemo_extensions("subtitles"), "srt;vtt;");
     }
 
     #[test]
@@ -178,7 +438,11 @@ mod tests {
         let temp_dir =
             std::env::temp_dir().join(format!("konvert_test_nemo_{}", std::process::id()));
         let _ = fs::remove_dir_all(&temp_dir);
-        let enabled = vec!["to_webp".to_string(), "strip_metadata_video".to_string()];
+        let enabled = vec![
+            "to_webp".to_string(),
+            "strip_metadata_video".to_string(),
+            "merge_pdfs".to_string(),
+        ];
         install_nemo_actions_with_actions(
             &enabled,
             Some("/opt/my apps/konvert"),
@@ -196,6 +460,103 @@ mod tests {
         assert!(content.contains("Icon-Name=konvert-symbolic"));
         assert!(content.contains("Exec=\"/opt/my apps/konvert\" -t webp %F"));
         assert!(content.contains("Name[tr]="));
+        assert!(content.contains("Name[ru]="));
+
+        let quick_file = temp_dir.join("konvert_quick_convert.nemo_action");
+        let quick_content = fs::read_to_string(&quick_file).unwrap();
+        assert!(quick_content.contains("Extensions=any;"));
+        assert!(quick_content.contains("--quick-convert %F"));
+
+        let batch_file = temp_dir.join("konvert_batch_add.nemo_action");
+        let batch_content = fs::read_to_string(&batch_file).unwrap();
+        assert!(batch_content.contains("Extensions=any;"));
+        assert!(batch_content.contains("--batch-add %F"));
+
+        let merge_file = temp_dir.join("konvert_merge_pdfs.nemo_action");
+        let merge_content = fs::read_to_string(&merge_file).unwrap();
+        assert!(merge_content.contains("Selection=m"));
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_sync_nemo_actions_tree_preserves_user_nodes_and_cleans_on_uninstall() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("konvert_test_nemo_tree_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let tree_path = temp_dir.join("actions-tree.json");
+        let initial_tree = json!({
+            "toplevel": {
+                "uuid": "toplevel",
+                "type": "submenu",
+                "label": "toplevel",
+                "icon": "",
+                "children": [
+                    {
+                        "uuid": "user-custom-action.nemo_action",
+                        "type": "action",
+                        "user-label": null,
+                        "user-icon": null
+                    },
+                    {
+                        "uuid": "konvert-root-submenu",
+                        "type": "submenu",
+                        "label": "Konvert",
+                        "icon": "konvert-symbolic",
+                        "children": [
+                            { "uuid": "konvert_old_stale.nemo_action", "type": "action" }
+                        ]
+                    }
+                ]
+            }
+        });
+        fs::write(
+            &tree_path,
+            serde_json::to_string_pretty(&initial_tree).unwrap(),
+        )
+        .unwrap();
+
+        let enabled = vec!["to_webp".to_string(), "compress_photo".to_string()];
+        sync_nemo_actions_tree(&enabled, Some(tree_path.clone())).unwrap();
+
+        assert!(temp_dir.join("actions-tree.json.bak").exists());
+
+        let updated: Value =
+            serde_json::from_str(&fs::read_to_string(&tree_path).unwrap()).unwrap();
+        let top_children = updated["toplevel"]["children"].as_array().unwrap();
+        assert_eq!(top_children.len(), 2);
+        assert_eq!(
+            top_children[0]["uuid"].as_str().unwrap(),
+            "user-custom-action.nemo_action"
+        );
+        assert_eq!(
+            top_children[1]["uuid"].as_str().unwrap(),
+            "konvert-root-submenu"
+        );
+        let konvert_children = top_children[1]["children"].as_array().unwrap();
+        let uuids: Vec<&str> = konvert_children
+            .iter()
+            .filter_map(|v| v["uuid"].as_str())
+            .collect();
+        assert!(uuids.contains(&"konvert_quick_convert.nemo_action"));
+        assert!(uuids.contains(&"konvert_batch_add.nemo_action"));
+        assert!(uuids.contains(&"konvert-group-convert"));
+        assert!(uuids.contains(&"konvert-group-compress"));
+        assert!(!uuids.contains(&"konvert_old_stale.nemo_action"));
+
+        let removed = uninstall_nemo_actions_with_options(Some(temp_dir.clone())).unwrap();
+        assert!(removed);
+
+        let after_uninstall: Value =
+            serde_json::from_str(&fs::read_to_string(&tree_path).unwrap()).unwrap();
+        let after_children = after_uninstall["toplevel"]["children"].as_array().unwrap();
+        assert_eq!(after_children.len(), 1);
+        assert_eq!(
+            after_children[0]["uuid"].as_str().unwrap(),
+            "user-custom-action.nemo_action"
+        );
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
