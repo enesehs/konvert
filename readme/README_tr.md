@@ -370,6 +370,8 @@ konvert                                        # Qt6 Ayarlar Arayüzünü Aç
 
 ## Mimari
 
+[![Architecture diagram of enesehs/konvert](https://gitdiagram.com/enesehs/konvert/diagram.png)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=picture)
+
 ```mermaid
 flowchart TD
     FM["Masaüstü Dosya Yöneticileri ve Kabuk Boru Hatları<br><b>(KDE Dolphin • Cinnamon Nemo • XFCE Thunar • GNOME Nautilus)</b>"] --> CORE["<b>Rust 2024 Yerel Orkestratörü (konvert)</b><br>• Rayon Paralel Toplu İş Parçacığı Havuzu (--jobs)<br>• FFmpeg, ImageMagick, cjxl ve Ghostscript İşlem Hatları<br>• D-Bus Dinamik Bildirim ve İlerleme Entegrasyonu (JobViewV2)<br>• Atomik G/Ç ve Güvenli Yedekleme (.part / .bak)"]

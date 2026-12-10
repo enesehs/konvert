@@ -374,6 +374,8 @@ konvert                                        # Open Qt6 Settings GUI
 
 ## Architecture
 
+[![Architecture diagram of enesehs/konvert](https://gitdiagram.com/enesehs/konvert/diagram.png)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=picture)
+
 ```mermaid
 flowchart TD
     FM["Desktop File Managers & Shell Pipelines<br><b>(KDE Dolphin • Cinnamon Nemo • XFCE Thunar • GNOME Nautilus)</b>"] --> CORE["<b>Rust 2024 Native Orchestrator (konvert)</b><br>• Rayon Parallel Batch Thread Pool (--jobs)<br>• FFmpeg, ImageMagick, cjxl & Ghostscript Pipelines<br>• D-Bus In-Place Progress Notifications (JobViewV2)<br>• Atomic I/O & Backup Safety (.part / .bak)"]
