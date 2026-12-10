@@ -185,8 +185,17 @@ fi
 
 echo "==> Installing desktop launcher and AppStream metainfo..."
 cp -f io.github.enesehs.konvert.desktop "${DESKTOP_DIR}/"
+if [ "${INSTALL_DIR}" != "/usr/bin" ] && [ -f "${INSTALL_DIR}/konvert-settings" ]; then
+  sed -i "s|^Exec=.*|Exec=${INSTALL_DIR}/konvert-settings|" "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop"
+fi
 cp -f packaging/io.github.enesehs.konvert.metainfo.xml "${METAINFO_DIR}/"
 chmod 644 "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop" 2>/dev/null || true
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
+fi
+if command -v kbuildsycoca6 >/dev/null 2>&1; then
+  kbuildsycoca6 --noincremental 2>/dev/null || true
+fi
 
 echo "==> Synchronizing desktop file manager context menus..."
 rm -f "${SERVICEMENU_DIR}/konvert.desktop" 2>/dev/null || true

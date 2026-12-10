@@ -22,7 +22,21 @@ pub fn install_desktop_entry(exec_path: Option<&str>) -> Result<PathBuf> {
 
     let exec = match exec_path {
         Some(e) => e.to_string(),
-        None => "sh -c \"PATH=\\\"\\\\$HOME/.local/bin:\\\\$PATH\\\" exec konvert -s\"".to_string(),
+        None => {
+            let candidate = std::env::current_exe()
+                .ok()
+                .map(|exe| exe.with_file_name("konvert-settings"))
+                .filter(|p| p.is_file())
+                .or_else(|| {
+                    BaseDirs::new()
+                        .map(|b| b.home_dir().join(".local/bin/konvert-settings"))
+                        .filter(|p| p.is_file())
+                });
+            match candidate {
+                Some(p) => p.to_string_lossy().into_owned(),
+                None => "konvert-settings".to_string(),
+            }
+        }
     };
 
     let content = format!(

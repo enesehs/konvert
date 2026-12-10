@@ -173,6 +173,9 @@ if [ "${DOWNLOAD_SUCCESS}" = true ]; then
     find "${TEMP_DIR}" -type f -name "konvert" -exec cp -f {} "${INSTALL_DIR}/konvert" \;
     find "${TEMP_DIR}" -type f -name "konvert-settings" -exec cp -f {} "${INSTALL_DIR}/konvert-settings" \;
     find "${TEMP_DIR}" -type f -name "io.github.enesehs.konvert.desktop" -exec cp -f {} "${DESKTOP_DIR}/" \;
+    if [ "${INSTALL_DIR}" != "/usr/bin" ] && [ -f "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop" ]; then
+        sed -i "s|^Exec=.*|Exec=${INSTALL_DIR}/konvert-settings|" "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop"
+    fi
     find "${TEMP_DIR}" -type f -name "io.github.enesehs.konvert.metainfo.xml" -exec cp -f {} "${METAINFO_DIR}/" \;
     find "${TEMP_DIR}" -type f -name "logo.svg" -exec cp -f {} "${ICON_DIR}/scalable/apps/konvert.svg" \;
     [ -f "${ICON_DIR}/scalable/apps/konvert.svg" ] && cp -f "${ICON_DIR}/scalable/apps/konvert.svg" "${ICON_DIR}/scalable/apps/io.github.enesehs.konvert.svg" 2>/dev/null || true
