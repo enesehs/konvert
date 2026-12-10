@@ -88,8 +88,18 @@ QWidget* MainWindow::createHistoryTab() {
         trKey("hdr_savings", lang),
         trKey("hdr_status", lang)
     });
-    m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_historyTable->horizontalHeader()->setStretchLastSection(true);
+    auto *hdr = m_historyTable->horizontalHeader();
+    hdr->setStretchLastSection(false);
+    hdr->setMinimumSectionSize(48);
+    hdr->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    hdr->setSectionResizeMode(1, QHeaderView::Stretch);
+    hdr->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    hdr->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+    hdr->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+    hdr->setSectionResizeMode(5, QHeaderView::ResizeToContents);
+    hdr->setSectionResizeMode(6, QHeaderView::ResizeToContents);
+    m_historyTable->setWordWrap(false);
+    m_historyTable->setTextElideMode(Qt::ElideRight);
     m_historyTable->setAlternatingRowColors(true);
     m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_historyTable->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -231,7 +241,10 @@ void MainWindow::loadHistoryData() {
         auto *timeItem = new QTableWidgetItem(timestamp);
         timeItem->setData(Qt::UserRole, outPath);
         m_historyTable->setItem(i, 0, timeItem);
-        m_historyTable->setItem(i, 1, new QTableWidgetItem(target.toUpper()));
+        const QString actionUpper = target.toUpper();
+        auto *actionItem = new QTableWidgetItem(actionUpper);
+        actionItem->setToolTip(actionUpper);
+        m_historyTable->setItem(i, 1, actionItem);
         m_historyTable->setItem(i, 2, new QTableWidgetItem(QString::number(fileCount)));
         m_historyTable->setItem(i, 3, new QTableWidgetItem(formatBytes(origSize)));
         m_historyTable->setItem(i, 4, new QTableWidgetItem(formatBytes(outSize)));
