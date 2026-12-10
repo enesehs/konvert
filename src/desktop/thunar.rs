@@ -75,7 +75,7 @@ fn generate_thunar_actions(exec: &str, enabled_action_ids: &[String]) -> String 
             _ => ("*", "    <other-files/>\n"),
         };
         let name = xml_escape(action.name_en);
-        let group = action.group.label();
+        let group = xml_escape(action.group.label());
         out.push_str(&format!(
             "  <action>\n    <icon>{icon}</icon>\n    <name>{name}</name>\n    <submenu>Konvert/{group}</submenu>\n    <unique-id>konvert-{id}</unique-id>\n    <command>{exec} {args}</command>\n    <description>Konvert: {name}</description>\n    <patterns>{patterns}</patterns>\n{file_type}  </action>\n",
             icon = action.icon,

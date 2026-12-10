@@ -43,7 +43,7 @@ public:
     QString videoHwaccel = "auto";
 
     // Audio
-    QString audioBitrate = "320k";
+    QString audioBitrate = "192k";
 
     // Document
     int pdfDpi = 300;

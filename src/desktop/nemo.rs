@@ -207,7 +207,7 @@ pub fn sync_nemo_actions_tree(
             .map(|a| action_tree_leaf(action_file_name(a.id)))
             .collect();
         konvert_children.push(json!({
-            "uuid": format!("konvert-group-{}", group.label().to_lowercase()),
+            "uuid": format!("konvert-group-{}", group.slug()),
             "type": "submenu",
             "label": group.label(),
             "icon": "konvert-symbolic",

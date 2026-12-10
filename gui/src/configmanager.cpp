@@ -72,7 +72,7 @@ void ConfigManager::resetDefaults() {
     enabledActions = {
         "compress_photo", "web_opt", "strip_metadata", "resize_1080p", "merge_to_pdf",
         "to_webp", "to_jpg", "to_png", "to_avif", "to_jxl",
-        "rotate_90", "rotate_270", "flip_h",
+        "rotate_90", "rotate_270", "rotate_180", "flip_h", "flip_v",
         "compress_video", "discord_20mb_video", "email_25mb_video", "strip_metadata_video", "extract_audio",
         "to_mp4", "to_av1", "to_webm", "to_mkv", "to_gif",
         "to_mp3", "to_opus", "to_flac", "to_wav", "audio_to_video",
@@ -90,7 +90,7 @@ void ConfigManager::resetDefaults() {
     videoPreset = "medium";
     videoLossless = false;
     videoHwaccel = "auto";
-    audioBitrate = "320k";
+    audioBitrate = "192k";
     pdfDpi = 300;
 }
 

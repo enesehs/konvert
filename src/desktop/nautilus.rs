@@ -189,7 +189,7 @@ REDUNDANT_TARGET_EXTS = {{
     "sub_to_vtt": ("vtt",),
 }}
 
-GROUP_ORDER = ["Convert", "Compress", "Transform", "Extract", "Tools"]
+GROUP_ORDER = ["Convert", "Compress", "Rotate & Flip", "Transform", "Extract", "Tools"]
 
 UI_STRINGS = {{
     "en": {{
@@ -198,6 +198,7 @@ UI_STRINGS = {{
         "settings": "Konvert Settings",
         "Convert": "Convert",
         "Compress": "Compress",
+        "Rotate & Flip": "Rotate & Flip",
         "Transform": "Transform",
         "Extract": "Extract",
         "Tools": "Tools",
@@ -208,6 +209,7 @@ UI_STRINGS = {{
         "settings": "Konvert Ayarları",
         "Convert": "Dönüştür",
         "Compress": "Sıkıştır",
+        "Rotate & Flip": "Döndür ve Çevir",
         "Transform": "Düzenle",
         "Extract": "Ayıkla",
         "Tools": "Araçlar",
@@ -218,6 +220,7 @@ UI_STRINGS = {{
         "settings": "Konvert-Einstellungen",
         "Convert": "Konvertieren",
         "Compress": "Komprimieren",
+        "Rotate & Flip": "Drehen & Spiegeln",
         "Transform": "Transformieren",
         "Extract": "Extrahieren",
         "Tools": "Werkzeuge",
@@ -228,6 +231,7 @@ UI_STRINGS = {{
         "settings": "Paramètres Konvert",
         "Convert": "Convertir",
         "Compress": "Compresser",
+        "Rotate & Flip": "Pivoter & Retourner",
         "Transform": "Transformer",
         "Extract": "Extraire",
         "Tools": "Outils",
@@ -238,6 +242,7 @@ UI_STRINGS = {{
         "settings": "Ajustes de Konvert",
         "Convert": "Convertir",
         "Compress": "Comprimir",
+        "Rotate & Flip": "Rotar y voltear",
         "Transform": "Transformar",
         "Extract": "Extraer",
         "Tools": "Herramientas",
@@ -248,6 +253,7 @@ UI_STRINGS = {{
         "settings": "Настройки Konvert",
         "Convert": "Конвертировать",
         "Compress": "Сжать",
+        "Rotate & Flip": "Поворот и отражение",
         "Transform": "Преобразовать",
         "Extract": "Извлечь",
         "Tools": "Инструменты",

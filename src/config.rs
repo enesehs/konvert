@@ -169,7 +169,7 @@ pub struct AudioConfig {
 impl Default for AudioConfig {
     fn default() -> Self {
         Self {
-            bitrate: "320k".into(),
+            bitrate: "192k".into(),
         }
     }
 }

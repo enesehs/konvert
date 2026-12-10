@@ -12,6 +12,7 @@ static STAGING_COUNTER: AtomicUsize = AtomicUsize::new(0);
 pub enum MenuGroup {
     Convert,
     Compress,
+    RotateFlip,
     Transform,
     Extract,
     Tools,
@@ -21,6 +22,7 @@ impl MenuGroup {
     pub const ALL: &'static [MenuGroup] = &[
         MenuGroup::Convert,
         MenuGroup::Compress,
+        MenuGroup::RotateFlip,
         MenuGroup::Transform,
         MenuGroup::Extract,
         MenuGroup::Tools,
@@ -30,9 +32,21 @@ impl MenuGroup {
         match self {
             MenuGroup::Convert => "Convert",
             MenuGroup::Compress => "Compress",
+            MenuGroup::RotateFlip => "Rotate & Flip",
             MenuGroup::Transform => "Transform",
             MenuGroup::Extract => "Extract",
             MenuGroup::Tools => "Tools",
+        }
+    }
+
+    pub const fn slug(self) -> &'static str {
+        match self {
+            MenuGroup::Convert => "convert",
+            MenuGroup::Compress => "compress",
+            MenuGroup::RotateFlip => "rotate-flip",
+            MenuGroup::Transform => "transform",
+            MenuGroup::Extract => "extract",
+            MenuGroup::Tools => "tools",
         }
     }
 }
@@ -363,12 +377,12 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         default_enabled: false,
         min_urls: None,
     },
-    // PHOTOS - Transform & Tools (v0.6.0)
+    // PHOTOS - Rotate & Flip (v0.6.0)
     ActionDef {
         id: "rotate_90",
         action_key: "19_rotate90",
         category: "photos",
-        group: MenuGroup::Transform,
+        group: MenuGroup::RotateFlip,
         name_en: "Rotate 90° Right",
         name_tr: "90° Sağa Döndür",
         name_de: "Um 90° nach rechts drehen",
@@ -384,7 +398,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         id: "rotate_270",
         action_key: "20_rotate270",
         category: "photos",
-        group: MenuGroup::Transform,
+        group: MenuGroup::RotateFlip,
         name_en: "Rotate 90° Left",
         name_tr: "90° Sola Döndür",
         name_de: "Um 90° nach links drehen",
@@ -400,7 +414,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         id: "rotate_180",
         action_key: "21_rotate180",
         category: "photos",
-        group: MenuGroup::Transform,
+        group: MenuGroup::RotateFlip,
         name_en: "Rotate 180°",
         name_tr: "180° Döndür",
         name_de: "Um 180° drehen",
@@ -409,14 +423,14 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Повернуть на 180°",
         icon: "konvert-scaling",
         cmd_args: "-t rotate-180 %F",
-        default_enabled: false,
+        default_enabled: true,
         min_urls: None,
     },
     ActionDef {
         id: "flip_h",
         action_key: "22_flipH",
         category: "photos",
-        group: MenuGroup::Transform,
+        group: MenuGroup::RotateFlip,
         name_en: "Flip Horizontal",
         name_tr: "Yatay Çevir",
         name_de: "Horizontal spiegeln",
@@ -432,7 +446,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         id: "flip_v",
         action_key: "23_flipV",
         category: "photos",
-        group: MenuGroup::Transform,
+        group: MenuGroup::RotateFlip,
         name_en: "Flip Vertical",
         name_tr: "Dikey Çevir",
         name_de: "Vertikal spiegeln",
@@ -441,7 +455,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Отразить по вертикали",
         icon: "konvert-scaling",
         cmd_args: "-t flip-v %F",
-        default_enabled: false,
+        default_enabled: true,
         min_urls: None,
     },
     ActionDef {
