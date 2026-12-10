@@ -1830,6 +1830,14 @@
         "ru": "Частично",
         "en": "Partial"
       },
+      "status_skipped": {
+        "tr": "Atlandı",
+        "de": "Übersprungen",
+        "fr": "Ignoré",
+        "es": "Omitido",
+        "ru": "Пропущено",
+        "en": "Skipped"
+      },
       "about_tab_authors": {
         "tr": "Yazarlar",
         "de": "Autoren",

@@ -251,6 +251,8 @@ void MainWindow::loadHistoryData() {
             statusText = trKey("status_cancelled", lang);
         } else if (normalizedStatus == "partial") {
             statusText = trKey("status_partial", lang);
+        } else if (normalizedStatus == "skipped") {
+            statusText = trKey("status_skipped", lang);
         }
         auto *statusItem = new QTableWidgetItem(statusText);
         if (normalizedStatus == "success" || normalizedStatus == "completed"
@@ -258,6 +260,8 @@ void MainWindow::loadHistoryData() {
             statusItem->setForeground(QColor(46, 170, 70));
         } else if (normalizedStatus == "partial" || normalizedStatus == "kısmi" || isCancelled) {
             statusItem->setForeground(QColor(210, 150, 40));
+        } else if (normalizedStatus == "skipped") {
+            statusItem->setForeground(QColor(127, 140, 141));
         } else {
             statusItem->setForeground(QColor(220, 80, 70));
         }

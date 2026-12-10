@@ -152,6 +152,7 @@ public:
             {"status_failed", "Failed", "Başarısız", "Fehlgeschlagen", "Échec", "Fallido", "Ошибка"},
             {"status_cancelled", "Cancelled", "İptal edildi", "Abgebrochen", "Annulé", "Cancelado", "Отменено"},
             {"status_partial", "Partial", "Kısmi", "Teilweise", "Partiel", "Parcial", "Частично"},
+            {"status_skipped", "Skipped", "Atlandı", "Übersprungen", "Ignoré", "Omitido", "Пропущено"},
             {"about_tab_authors", "Authors", "Yazarlar", "Autoren", "Auteurs", "Autores", "Авторы"},
             {"banner_missing_integration", "Desktop context menu integration is not installed for: %1", "Masaüstü sağ tık menüsü entegrasyonu şu dosya yöneticileri için kurulu değil: %1", "Die Kontextmenü-Integration ist nicht installiert für: %1", "L'intégration au menu contextuel n'est pas installée pour : %1", "La integración del menú contextual no está instalada para: %1", "Интеграция с контекстным меню не установлена для: %1"},
             {"btn_dismiss", "Dismiss", "Kapat", "Schließen", "Fermer", "Cerrar", "Закрыть"},

@@ -506,9 +506,21 @@ fn main() -> Result<()> {
         force: cli.force,
         backup: cli.backup,
         naming,
-        delete_original: cli.delete_original || config.general.delete_original,
-        skip_same_ext: cli.skip_same_ext || config.general.skip_same_ext,
-        skip_if_larger: cli.skip_if_larger || config.general.skip_if_larger,
+        delete_original: if cli.no_delete_original {
+            false
+        } else {
+            cli.delete_original || config.general.delete_original
+        },
+        skip_same_ext: if cli.no_skip_same_ext {
+            false
+        } else {
+            cli.skip_same_ext || config.general.skip_same_ext
+        },
+        skip_if_larger: if cli.no_skip_if_larger {
+            false
+        } else {
+            cli.skip_if_larger || config.general.skip_if_larger
+        },
     };
 
     if let Some(profile_name) = cli.profile.as_deref() {

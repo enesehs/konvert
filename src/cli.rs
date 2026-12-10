@@ -255,16 +255,28 @@ pub struct Cli {
     pub naming: Option<String>,
 
     /// Move original input files to Trash after successful conversion (never permanently deletes)
-    #[arg(long = "delete-original")]
+    #[arg(long = "delete-original", conflicts_with = "no_delete_original")]
     pub delete_original: bool,
 
+    /// Keep original input files even if general.delete_original is enabled in config
+    #[arg(long = "no-delete-original", conflicts_with = "delete_original")]
+    pub no_delete_original: bool,
+
     /// Skip input files whose extension already matches the target format
-    #[arg(long = "skip-same-ext")]
+    #[arg(long = "skip-same-ext", conflicts_with = "no_skip_same_ext")]
     pub skip_same_ext: bool,
 
+    /// Convert even if the input extension matches the target format (overrides config)
+    #[arg(long = "no-skip-same-ext", conflicts_with = "skip_same_ext")]
+    pub no_skip_same_ext: bool,
+
     /// Skip and discard outputs that are larger than or equal to the input file
-    #[arg(long = "skip-if-larger")]
+    #[arg(long = "skip-if-larger", conflicts_with = "no_skip_if_larger")]
     pub skip_if_larger: bool,
+
+    /// Keep converted outputs even if larger than the input (overrides config)
+    #[arg(long = "no-skip-if-larger", conflicts_with = "skip_if_larger")]
+    pub no_skip_if_larger: bool,
 
     /// Disable desktop system notifications
     #[arg(long = "no-notify")]
@@ -558,5 +570,53 @@ mod tests {
             .is_ok()
         );
         assert!(Cli::try_parse_from(["konvert", "--integration-status-json"]).is_ok());
+
+        // One-shot negation flags parse cleanly and conflict with positive counterparts
+        let neg = Cli::try_parse_from([
+            "konvert",
+            "-t",
+            "webp",
+            "--no-delete-original",
+            "--no-skip-same-ext",
+            "--no-skip-if-larger",
+            "a.png",
+        ])
+        .unwrap();
+        assert!(neg.no_delete_original);
+        assert!(neg.no_skip_same_ext);
+        assert!(neg.no_skip_if_larger);
+        assert!(
+            Cli::try_parse_from([
+                "konvert",
+                "-t",
+                "webp",
+                "--delete-original",
+                "--no-delete-original",
+                "a.png"
+            ])
+            .is_err()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "konvert",
+                "-t",
+                "webp",
+                "--skip-same-ext",
+                "--no-skip-same-ext",
+                "a.png"
+            ])
+            .is_err()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "konvert",
+                "-t",
+                "webp",
+                "--skip-if-larger",
+                "--no-skip-if-larger",
+                "a.png"
+            ])
+            .is_err()
+        );
     }
 }

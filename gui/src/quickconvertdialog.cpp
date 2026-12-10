@@ -585,12 +585,18 @@ void QuickConvertDialog::onConvertNow() {
     }
     if (m_deleteOriginalCheck && m_deleteOriginalCheck->isChecked()) {
         args << QStringLiteral("--delete-original");
+    } else if (m_deleteOriginalCheck) {
+        args << QStringLiteral("--no-delete-original");
     }
     if (m_skipSameExtCheck && m_skipSameExtCheck->isChecked()) {
         args << QStringLiteral("--skip-same-ext");
+    } else if (m_skipSameExtCheck) {
+        args << QStringLiteral("--no-skip-same-ext");
     }
     if (m_skipIfLargerCheck && m_skipIfLargerCheck->isChecked()) {
         args << QStringLiteral("--skip-if-larger");
+    } else if (m_skipIfLargerCheck) {
+        args << QStringLiteral("--no-skip-if-larger");
     }
     if (m_forceCheck && m_forceCheck->isChecked()) {
         args << QStringLiteral("-f");

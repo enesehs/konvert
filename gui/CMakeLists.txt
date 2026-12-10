@@ -16,7 +16,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../VERSION")
     list(GET APP_VERSION_RAW 0 APP_VERSION)
     string(STRIP "${APP_VERSION}" APP_VERSION)
 else()
-    set(APP_VERSION "v0.5.2")
+    set(APP_VERSION "v0.6.0")
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network)
