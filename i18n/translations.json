@@ -1837,6 +1837,494 @@
         "es": "Autores",
         "ru": "Авторы",
         "en": "Authors"
+      },
+      "banner_missing_integration": {
+        "en": "Desktop context menu integration is not installed for: %1",
+        "tr": "Masaüstü sağ tık menüsü entegrasyonu şu dosya yöneticileri için kurulu değil: %1",
+        "de": "Die Kontextmenü-Integration ist nicht installiert für: %1",
+        "fr": "L'intégration au menu contextuel n'est pas installée pour : %1",
+        "es": "La integración del menú contextual no está instalada para: %1",
+        "ru": "Интеграция с контекстным меню не установлена для: %1"
+      },
+      "btn_dismiss": {
+        "en": "Dismiss",
+        "tr": "Kapat",
+        "de": "Schließen",
+        "fr": "Fermer",
+        "es": "Cerrar",
+        "ru": "Закрыть"
+      },
+      "lbl_skip_if_larger": {
+        "en": "Skip if output file is larger than original",
+        "tr": "Çıktı dosyası orijinalden büyükse atla",
+        "de": "Überspringen, wenn Ausgabedatei größer als Original ist",
+        "fr": "Ignorer si le fichier de sortie est plus volumineux que l'original",
+        "es": "Omitir si el archivo de salida es más grande que el original",
+        "ru": "Пропускать, если итоговый файл больше исходного"
+      },
+      "tip_skip_if_larger": {
+        "en": "Discards the generated output and keeps the original file untouched whenever the output is larger than or equal to the input.",
+        "tr": "Oluşturulan çıktı dosyası girdi dosyasından büyük veya eşit boyuttaysa çıktıyı siler ve orijinal dosyayı korur.",
+        "de": "Verwirft die Ausgabedatei und behält das Original unverändert, sobald die Ausgabe nicht kleiner ist.",
+        "fr": "Supprime le fichier généré et conserve l'original intact si la sortie est supérieure ou égale à l'entrée.",
+        "es": "Descarta el archivo generado y conserva el original intacto cuando la salida es mayor o igual que la entrada.",
+        "ru": "Удаляет созданный файл и оставляет исходный без изменений, если результат больше или равен исходному размеру."
+      },
+      "lbl_dolphin_placement": {
+        "en": "Dolphin Menu Placement:",
+        "tr": "Dolphin Menü Konumu:",
+        "de": "Dolphin-Menüplatzierung:",
+        "fr": "Emplacement du menu Dolphin :",
+        "es": "Ubicación del menú de Dolphin:",
+        "ru": "Расположение меню Dolphin:"
+      },
+      "tip_dolphin_placement": {
+        "en": "Choose whether Konvert appears directly in the top-level right-click menu or inside the 'Actions' submenu in KDE Dolphin.",
+        "tr": "Konvert'in KDE Dolphin sağ tık menüsünde doğrudan en üstte mi yoksa 'İşlemler' alt menüsünün içinde mi görüneceğini seçin.",
+        "de": "Legt fest, ob Konvert direkt im obersten Kontextmenü oder im Untermenü 'Aktionen' von KDE Dolphin erscheint.",
+        "fr": "Choisit si Konvert apparaît directement dans le menu contextuel principal ou dans le sous-menu 'Actions' de KDE Dolphin.",
+        "es": "Elige si Konvert aparece directamente en el menú contextual principal o dentro del submenú 'Acciones' en KDE Dolphin.",
+        "ru": "Выберите, где отображается Konvert в KDE Dolphin: прямо в верхнем контекстном меню или в подменю «Действия»."
+      },
+      "opt_dolphin_top_level": {
+        "en": "Top-level right-click menu",
+        "tr": "Üst düzey sağ tık menüsü",
+        "de": "Oberstes Kontextmenü",
+        "fr": "Menu contextuel principal",
+        "es": "Menú contextual principal",
+        "ru": "Верхний уровень контекстного меню"
+      },
+      "opt_dolphin_submenu": {
+        "en": "Inside \"Actions\" submenu",
+        "tr": "\"İşlemler\" alt menüsünün içinde",
+        "de": "Im Untermenü \"Aktionen\"",
+        "fr": "Dans le sous-menu « Actions »",
+        "es": "Dentro del submenú «Acciones»",
+        "ru": "Внутри подменю «Действия»"
+      },
+      "lbl_dolphin_flat_menu": {
+        "en": "Flatten Dolphin submenu (KDE KIO 6.29 workaround)",
+        "tr": "Dolphin alt menüsünü düzleştir (KDE KIO 6.29 geçici çözümü)",
+        "de": "Dolphin-Untermenü abflachen (KDE KIO 6.29 Workaround)",
+        "fr": "Aplatir le sous-menu Dolphin (contournement KDE KIO 6.29)",
+        "es": "Aplanar submenú de Dolphin (solución para KDE KIO 6.29)",
+        "ru": "Плоское подменю Dolphin (обход ошибки KDE KIO 6.29)"
+      },
+      "tip_dolphin_flat_menu": {
+        "en": "Avoids nested submenus in Dolphin for compatibility with KDE Frameworks KIO 6.29 (Bug 524239).",
+        "tr": "KDE Frameworks KIO 6.29 (Hata 524239) uyumluluğu için Dolphin içinde iç içe alt menüler yerine düz liste kullanır.",
+        "de": "Vermeidet verschachtelte Untermenüs in Dolphin zur Kompatibilität mit KDE Frameworks KIO 6.29 (Bug 524239).",
+        "fr": "Évite les sous-menus imbriqués dans Dolphin pour la compatibilité avec KDE Frameworks KIO 6.29 (Bug 524239).",
+        "es": "Evita submenús anidados en Dolphin por compatibilidad con KDE Frameworks KIO 6.29 (Bug 524239).",
+        "ru": "Отключает вложенные подменю в Dolphin для совместимости с KDE Frameworks KIO 6.29 (ошибка 524239)."
+      },
+      "btn_pin_actions": {
+        "en": "Pin Actions to Top Menu...",
+        "tr": "Eylemleri Üst Menüye Sabitle...",
+        "de": "Aktionen oben anheften...",
+        "fr": "Épingler des actions en haut...",
+        "es": "Fijar acciones al menú superior...",
+        "ru": "Закрепить действия в верхнем меню..."
+      },
+      "dlg_pin_actions_title": {
+        "en": "Pin Actions to Top Menu",
+        "tr": "Eylemleri Üst Menüye Sabitle",
+        "de": "Aktionen im Hauptmenü anheften",
+        "fr": "Épingler des actions au menu principal",
+        "es": "Fijar acciones al menú superior",
+        "ru": "Закрепить действия в верхнем меню"
+      },
+      "dlg_pin_actions_desc": {
+        "en": "Selected actions will appear directly in the Konvert root menu instead of nested groups:",
+        "tr": "Seçilen eylemler alt gruplar yerine doğrudan Konvert ana menüsünde görünür:",
+        "de": "Ausgewählte Aktionen erscheinen direkt im Konvert-Hauptmenü statt in Untergruppen:",
+        "fr": "Les actions sélectionnées apparaîtront directement dans le menu principal Konvert :",
+        "es": "Las acciones seleccionadas aparecerán directamente en el menú raíz de Konvert:",
+        "ru": "Выбранные действия будут отображаться сразу в корневом меню Konvert вместо вложенных групп:"
+      },
+      "dlg_pin_actions_empty": {
+        "en": "No enabled actions available. Enable actions in the Convert tab first.",
+        "tr": "Etkin eylem bulunamadı. Önce Dönüştür sekmesinden eylemleri etkinleştirin.",
+        "de": "Keine aktivierten Aktionen vorhanden. Aktivieren Sie zuerst Aktionen im Tab Konvertieren.",
+        "fr": "Aucune action activée. Activez d'abord des actions dans l'onglet Convertir.",
+        "es": "No hay acciones habilitadas. Habilita acciones primero en la pestaña Convertir.",
+        "ru": "Нет включённых действий. Сначала включите нужные действия на вкладке Конвертация."
+      },
+      "dlg_quick_convert_title": {
+        "en": "Konvert — Convert with Options",
+        "tr": "Konvert — Seçeneklerle Dönüştür",
+        "de": "Konvert — Mit Optionen konvertieren",
+        "fr": "Konvert — Convertir avec options",
+        "es": "Konvert — Convertir con opciones",
+        "ru": "Konvert — Конвертировать с параметрами"
+      },
+      "dlg_batch_queue_title": {
+        "en": "Konvert — Batch Queue Manager",
+        "tr": "Konvert — Toplu İş Kuyruğu Yöneticisi",
+        "de": "Konvert — Stapelwarteschlangen-Manager",
+        "fr": "Konvert — Gestionnaire de file de traitement",
+        "es": "Konvert — Gestor de cola por lotes",
+        "ru": "Konvert — Менеджер пакетной очереди"
+      },
+      "qc_summary_header": {
+        "en": "Selected Files Summary",
+        "tr": "Seçili Dosya Özeti",
+        "de": "Zusammenfassung der ausgewählten Dateien",
+        "fr": "Résumé des fichiers sélectionnés",
+        "es": "Resumen de archivos seleccionados",
+        "ru": "Сводка выбранных файлов"
+      },
+      "qc_total_files": {
+        "en": "Total: %1 file(s)",
+        "tr": "Toplam: %1 dosya",
+        "de": "Gesamt: %1 Datei(en)",
+        "fr": "Total : %1 fichier(s)",
+        "es": "Total: %1 archivo(s)",
+        "ru": "Всего: %1 файл(ов)"
+      },
+      "qc_cat_photos": {
+        "en": "Photos",
+        "tr": "Fotoğraflar",
+        "de": "Fotos",
+        "fr": "Photos",
+        "es": "Fotos",
+        "ru": "Фото"
+      },
+      "qc_cat_videos": {
+        "en": "Videos",
+        "tr": "Videolar",
+        "de": "Videos",
+        "fr": "Vidéos",
+        "es": "Videos",
+        "ru": "Видео"
+      },
+      "qc_cat_audio": {
+        "en": "Audio",
+        "tr": "Ses",
+        "de": "Audio",
+        "fr": "Audio",
+        "es": "Audio",
+        "ru": "Аудио"
+      },
+      "qc_cat_docs": {
+        "en": "Documents",
+        "tr": "Belgeler",
+        "de": "Dokumente",
+        "fr": "Documents",
+        "es": "Documentos",
+        "ru": "Документы"
+      },
+      "qc_cat_subtitles": {
+        "en": "Subtitles",
+        "tr": "Altyazılar",
+        "de": "Untertitel",
+        "fr": "Sous-titres",
+        "es": "Subtítulos",
+        "ru": "Субтитры"
+      },
+      "qc_cat_unsupported": {
+        "en": "Unsupported (ignored)",
+        "tr": "Desteklenmeyen (yoksayılacak)",
+        "de": "Nicht unterstützt (ignoriert)",
+        "fr": "Non pris en charge (ignoré)",
+        "es": "No compatible (ignorado)",
+        "ru": "Неподдерживаемые (пропущены)"
+      },
+      "qc_card_queue": {
+        "en": "Batch Queue",
+        "tr": "Toplu İş Kuyruğu",
+        "de": "Stapelwarteschlange",
+        "fr": "File de traitement par lot",
+        "es": "Cola por lotes",
+        "ru": "Очередь пакетной обработки"
+      },
+      "qc_btn_add_files": {
+        "en": "Add Files...",
+        "tr": "Dosya Ekle...",
+        "de": "Dateien hinzufügen...",
+        "fr": "Ajouter des fichiers...",
+        "es": "Añadir archivos...",
+        "ru": "Добавить файлы..."
+      },
+      "qc_btn_remove_selected": {
+        "en": "Remove Selected",
+        "tr": "Seçilenleri Kaldır",
+        "de": "Ausgewählte entfernen",
+        "fr": "Supprimer la sélection",
+        "es": "Quitar seleccionados",
+        "ru": "Удалить выбранные"
+      },
+      "qc_btn_clear_queue": {
+        "en": "Clear Queue",
+        "tr": "Kuyruğu Temizle",
+        "de": "Warteschlange leeren",
+        "fr": "Vider la file",
+        "es": "Vaciar cola",
+        "ru": "Очистить очередь"
+      },
+      "qc_chk_clear_on_start": {
+        "en": "Clear batch queue when conversion starts",
+        "tr": "Dönüştürme başladığında toplu iş kuyruğunu temizle",
+        "de": "Stapelwarteschlange beim Start der Konvertierung leeren",
+        "fr": "Vider la file au démarrage de la conversion",
+        "es": "Vaciar la cola al iniciar la conversión",
+        "ru": "Очистить очередь при запуске конвертации"
+      },
+      "qc_card_targets": {
+        "en": "Target Formats",
+        "tr": "Hedef Formatlar",
+        "de": "Zielformate",
+        "fr": "Formats cibles",
+        "es": "Formatos de destino",
+        "ru": "Целевые форматы"
+      },
+      "qc_opt_skip": {
+        "en": "(Skip)",
+        "tr": "(Atla)",
+        "de": "(Überspringen)",
+        "fr": "(Ignorer)",
+        "es": "(Omitir)",
+        "ru": "(Пропустить)"
+      },
+      "qc_card_overrides": {
+        "en": "One-Shot Overrides (Not Saved)",
+        "tr": "Tek Seferlik Seçenekler (Kaydedilmez)",
+        "de": "Einmalige Optionen (nicht gespeichert)",
+        "fr": "Options ponctuelles (non enregistrées)",
+        "es": "Opciones puntuales (no se guardan)",
+        "ru": "Разовые параметры (не сохраняются)"
+      },
+      "qc_lbl_quality": {
+        "en": "Image Quality:",
+        "tr": "Görsel Kalitesi:",
+        "de": "Bildqualität:",
+        "fr": "Qualité d'image :",
+        "es": "Calidad de imagen:",
+        "ru": "Качество изображений:"
+      },
+      "qc_lbl_crf": {
+        "en": "Video CRF:",
+        "tr": "Video CRF:",
+        "de": "Video-CRF:",
+        "fr": "CRF vidéo :",
+        "es": "CRF de video:",
+        "ru": "CRF видео:"
+      },
+      "qc_lbl_naming": {
+        "en": "Naming Mode:",
+        "tr": "Adlandırma Modu:",
+        "de": "Benennungsmodus:",
+        "fr": "Mode de nommage :",
+        "es": "Modo de nombrado:",
+        "ru": "Режим именования:"
+      },
+      "qc_lbl_output_dir": {
+        "en": "Output Folder:",
+        "tr": "Çıktı Klasörü:",
+        "de": "Ausgabeordner:",
+        "fr": "Dossier de sortie :",
+        "es": "Carpeta de salida:",
+        "ru": "Папка вывода:"
+      },
+      "qc_chk_force": {
+        "en": "Force overwrite existing files (-f)",
+        "tr": "Mevcut dosyaların üzerine yaz (-f)",
+        "de": "Vorhandene Dateien überschreiben (-f)",
+        "fr": "Écraser les fichiers existants (-f)",
+        "es": "Sobrescribir archivos existentes (-f)",
+        "ru": "Перезаписывать существующие файлы (-f)"
+      },
+      "qc_btn_convert": {
+        "en": "Convert Now",
+        "tr": "Şimdi Dönüştür",
+        "de": "Jetzt konvertieren",
+        "fr": "Convertir maintenant",
+        "es": "Convertir ahora",
+        "ru": "Конвертировать"
+      },
+      "qc_btn_cancel": {
+        "en": "Cancel",
+        "tr": "İptal",
+        "de": "Abbrechen",
+        "fr": "Annuler",
+        "es": "Cancelar",
+        "ru": "Отмена"
+      },
+      "qc_no_files": {
+        "en": "No files queued or selected.",
+        "tr": "Seçili veya kuyrukta dosya yok.",
+        "de": "Keine Dateien ausgewählt oder in der Warteschlange.",
+        "fr": "Aucun fichier sélectionné ou en file.",
+        "es": "No hay archivos seleccionados ni en cola.",
+        "ru": "Нет выбранных файлов или файлов в очереди."
+      },
+      "qc_err_launch": {
+        "en": "Failed to start konvert conversion process.",
+        "tr": "Konvert dönüştürme işlemi başlatılamadı.",
+        "de": "Konvert-Prozess konnte nicht gestartet werden.",
+        "fr": "Impossible de démarrer le processus konvert.",
+        "es": "No se pudo iniciar el proceso konvert.",
+        "ru": "Не удалось запустить процесс конвертации konvert."
+      },
+      "qc_select_files": {
+        "en": "Select Files to Add",
+        "tr": "Eklenecek Dosyaları Seç",
+        "de": "Dateien zum Hinzufügen auswählen",
+        "fr": "Sélectionner des fichiers à ajouter",
+        "es": "Seleccionar archivos para añadir",
+        "ru": "Выберите файлы для добавления"
+      },
+      "qc_opt_jxl_lossless": {
+        "en": "JXL (Lossless)",
+        "tr": "JXL (Kayıpsız)",
+        "de": "JXL (Verlustfrei)",
+        "fr": "JXL (Sans perte)",
+        "es": "JXL (Sin pérdidas)",
+        "ru": "JXL (без потерь)"
+      },
+      "qc_opt_compress": {
+        "en": "Compress",
+        "tr": "Sıkıştır",
+        "de": "Komprimieren",
+        "fr": "Compresser",
+        "es": "Comprimir",
+        "ru": "Сжать"
+      },
+      "qc_opt_web_opt": {
+        "en": "Optimize for Web",
+        "tr": "Web İçin Optimize Et",
+        "de": "Für Web optimieren",
+        "fr": "Optimiser pour le Web",
+        "es": "Optimizar para Web",
+        "ru": "Оптимизировать для веба"
+      },
+      "qc_opt_strip_metadata": {
+        "en": "Strip Metadata",
+        "tr": "Metadata Temizle",
+        "de": "Metadaten entfernen",
+        "fr": "Supprimer les métadonnées",
+        "es": "Eliminar metadatos",
+        "ru": "Удалить метаданные"
+      },
+      "qc_opt_resize_1080p": {
+        "en": "Resize to 1080p",
+        "tr": "1080p'ye Ölçekle",
+        "de": "Auf 1080p skalieren",
+        "fr": "Redimensionner en 1080p",
+        "es": "Escalar a 1080p",
+        "ru": "Изменить размер до 1080p"
+      },
+      "qc_opt_resize_50": {
+        "en": "Resize 50%",
+        "tr": "%50 Küçült",
+        "de": "Um 50 % verkleinern",
+        "fr": "Redimensionner à 50 %",
+        "es": "Redimensionar al 50%",
+        "ru": "Уменьшить до 50%"
+      },
+      "qc_opt_rotate_90": {
+        "en": "Rotate 90° Right",
+        "tr": "90° Sağa Döndür",
+        "de": "Um 90° nach rechts drehen",
+        "fr": "Pivoter de 90° à droite",
+        "es": "Rotar 90° a la derecha",
+        "ru": "Повернуть на 90° вправо"
+      },
+      "qc_opt_rotate_180": {
+        "en": "Rotate 180°",
+        "tr": "180° Döndür",
+        "de": "Um 180° drehen",
+        "fr": "Pivoter de 180°",
+        "es": "Rotar 180°",
+        "ru": "Повернуть на 180°"
+      },
+      "qc_opt_rotate_270": {
+        "en": "Rotate 90° Left",
+        "tr": "90° Sola Döndür",
+        "de": "Um 90° nach links drehen",
+        "fr": "Pivoter de 90° à gauche",
+        "es": "Rotar 90° a la izquierda",
+        "ru": "Повернуть на 90° влево"
+      },
+      "qc_opt_flip_h": {
+        "en": "Flip Horizontal",
+        "tr": "Yatay Çevir",
+        "de": "Horizontal spiegeln",
+        "fr": "Retourner horizontalement",
+        "es": "Voltear horizontalmente",
+        "ru": "Отразить по горизонтали"
+      },
+      "qc_opt_flip_v": {
+        "en": "Flip Vertical",
+        "tr": "Dikey Çevir",
+        "de": "Vertikal spiegeln",
+        "fr": "Retourner verticalement",
+        "es": "Voltear verticalmente",
+        "ru": "Отразить по вертикали"
+      },
+      "qc_opt_decode_qr": {
+        "en": "Decode QR Code",
+        "tr": "QR Kodu Çöz",
+        "de": "QR-Code dekodieren",
+        "fr": "Décoder le code QR",
+        "es": "Decodificar código QR",
+        "ru": "Распознать QR-код"
+      },
+      "qc_opt_discord_20mb": {
+        "en": "Discord (20 MB)",
+        "tr": "Discord (20 MB)",
+        "de": "Discord (20 MB)",
+        "fr": "Discord (20 Mo)",
+        "es": "Discord (20 MB)",
+        "ru": "Discord (20 МБ)"
+      },
+      "qc_opt_email_25mb": {
+        "en": "Email (25 MB)",
+        "tr": "E-Posta (25 MB)",
+        "de": "E-Mail (25 MB)",
+        "fr": "E-mail (25 Mo)",
+        "es": "Correo (25 MB)",
+        "ru": "Почта (25 МБ)"
+      },
+      "qc_opt_extract_audio": {
+        "en": "Extract Audio (MP3)",
+        "tr": "Sesi Ayıkla (MP3)",
+        "de": "Audio extrahieren (MP3)",
+        "fr": "Extraire l'audio (MP3)",
+        "es": "Extraer audio (MP3)",
+        "ru": "Извлечь аудио (MP3)"
+      },
+      "qc_opt_remove_audio": {
+        "en": "Remove Audio Track",
+        "tr": "Ses İzini Kaldır",
+        "de": "Audiospur entfernen",
+        "fr": "Supprimer la piste audio",
+        "es": "Eliminar pista de audio",
+        "ru": "Удалить аудиодорожку"
+      },
+      "qc_opt_normalize": {
+        "en": "Normalize Volume",
+        "tr": "Ses Seviyesini Dengele",
+        "de": "Lautstärke normalisieren",
+        "fr": "Normaliser le volume",
+        "es": "Normalizar volumen",
+        "ru": "Нормализовать громкость"
+      },
+      "qc_opt_audio_to_video": {
+        "en": "Convert to Video",
+        "tr": "Videoya Dönüştür",
+        "de": "In Video umwandeln",
+        "fr": "Convertir en vidéo",
+        "es": "Convertir a video",
+        "ru": "Конвертировать в видео"
+      },
+      "qc_opt_split_pdf": {
+        "en": "Split PDF Pages",
+        "tr": "PDF Sayfalarını Ayır",
+        "de": "PDF-Seiten aufteilen",
+        "fr": "Diviser les pages PDF",
+        "es": "Dividir páginas PDF",
+        "ru": "Разделить PDF по страницам"
       }
     },
     "action_labels": {
@@ -2183,6 +2671,118 @@
         "fr": "Convertir DOCX en Texte",
         "es": "Convertir DOCX a Texto",
         "ru": "Конвертировать DOCX в текст"
+      },
+      "rotate_90": {
+        "en": "Rotate 90° Right",
+        "tr": "90° Sağa Döndür",
+        "de": "Um 90° nach rechts drehen",
+        "fr": "Pivoter de 90° à droite",
+        "es": "Rotar 90° a la derecha",
+        "ru": "Повернуть на 90° вправо"
+      },
+      "rotate_270": {
+        "en": "Rotate 90° Left",
+        "tr": "90° Sola Döndür",
+        "de": "Um 90° nach links drehen",
+        "fr": "Pivoter de 90° à gauche",
+        "es": "Rotar 90° a la izquierda",
+        "ru": "Повернуть на 90° влево"
+      },
+      "rotate_180": {
+        "en": "Rotate 180°",
+        "tr": "180° Döndür",
+        "de": "Um 180° drehen",
+        "fr": "Pivoter de 180°",
+        "es": "Rotar 180°",
+        "ru": "Повернуть на 180°"
+      },
+      "flip_h": {
+        "en": "Flip Horizontal",
+        "tr": "Yatay Çevir",
+        "de": "Horizontal spiegeln",
+        "fr": "Retourner horizontalement",
+        "es": "Voltear horizontalmente",
+        "ru": "Отразить по горизонтали"
+      },
+      "flip_v": {
+        "en": "Flip Vertical",
+        "tr": "Dikey Çevir",
+        "de": "Vertikal spiegeln",
+        "fr": "Retourner verticalement",
+        "es": "Voltear verticalmente",
+        "ru": "Отразить по вертикали"
+      },
+      "decode_qr": {
+        "en": "Decode QR Code",
+        "tr": "QR Kodu Çöz",
+        "de": "QR-Code dekodieren",
+        "fr": "Décoder le code QR",
+        "es": "Decodificar código QR",
+        "ru": "Распознать QR-код"
+      },
+      "to_3gp": {
+        "en": "Convert to 3GP",
+        "tr": "3GP'ye Dönüştür",
+        "de": "In 3GP umwandeln",
+        "fr": "Convertir en 3GP",
+        "es": "Convertir a 3GP",
+        "ru": "Конвертировать в 3GP"
+      },
+      "remove_audio": {
+        "en": "Remove Audio Track",
+        "tr": "Ses İzini Kaldır",
+        "de": "Audiospur entfernen",
+        "fr": "Supprimer la piste audio",
+        "es": "Eliminar pista de audio",
+        "ru": "Удалить аудиодорожку"
+      },
+      "normalize_audio": {
+        "en": "Normalize Volume",
+        "tr": "Ses Seviyesini Dengele",
+        "de": "Lautstärke normalisieren",
+        "fr": "Normaliser le volume",
+        "es": "Normalizar volumen",
+        "ru": "Нормализовать громкость"
+      },
+      "split_pdf": {
+        "en": "Split PDF Pages",
+        "tr": "PDF Sayfalarını Ayır",
+        "de": "PDF-Seiten aufteilen",
+        "fr": "Diviser les pages PDF",
+        "es": "Dividir páginas PDF",
+        "ru": "Разделить PDF по страницам"
+      },
+      "merge_pdfs": {
+        "en": "Merge PDFs",
+        "tr": "PDF'leri Birleştir",
+        "de": "PDFs zusammenführen",
+        "fr": "Fusionner les PDF",
+        "es": "Combinar PDFs",
+        "ru": "Объединить PDF"
+      },
+      "sub_to_txt": {
+        "en": "Extract Subtitle Text",
+        "tr": "Altyazı Metnini Çıkar",
+        "de": "Untertiteltext extrahieren",
+        "fr": "Extraire le texte des sous-titres",
+        "es": "Extraer texto de subtítulos",
+        "ru": "Извлечь текст из субтитров"
+      },
+      "sub_to_srt": {
+        "en": "Convert to SRT",
+        "tr": "SRT'ye Dönüştür",
+        "de": "In SRT umwandeln",
+        "fr": "Convertir en SRT",
+        "es": "Convertir a SRT",
+        "ru": "Конвертировать в SRT"
+      },
+      "sub_to_vtt": {
+        "en": "Convert to VTT",
+        "tr": "VTT'ye Dönüştür",
+        "de": "In VTT umwandeln",
+        "fr": "Convertir en VTT",
+        "es": "Convertir a VTT",
+        "ru": "Конвертировать в VTT"
       }
     },
     "action_descs": {
@@ -2529,6 +3129,118 @@
         "fr": "Extrait le texte des documents .docx vers un fichier texte.",
         "es": "Extrae el texto de documentos .docx a un archivo de texto.",
         "ru": "Извлекает текст из документов .docx в обычный текстовый файл."
+      },
+      "rotate_90": {
+        "en": "Rotates images 90 degrees clockwise while preserving image format.",
+        "tr": "Görselleri mevcut formatını koruyarak saat yönünde 90 derece döndürür.",
+        "de": "Dreht Bilder um 90 Grad im Uhrzeigersinn unter Beibehaltung des Formats.",
+        "fr": "Pivote les images de 90 degrés dans le sens horaire tout en conservant le format.",
+        "es": "Rota las imágenes 90 grados en sentido horario conservando el formato.",
+        "ru": "Поворачивает изображения на 90 градусов по часовой стрелке с сохранением формата."
+      },
+      "rotate_270": {
+        "en": "Rotates images 90 degrees counter-clockwise while preserving image format.",
+        "tr": "Görselleri mevcut formatını koruyarak saat yönünün tersine 90 derece döndürür.",
+        "de": "Dreht Bilder um 90 Grad gegen den Uhrzeigersinn unter Beibehaltung des Formats.",
+        "fr": "Pivote les images de 90 degrés dans le sens antihoraire tout en conservant le format.",
+        "es": "Rota las imágenes 90 grados en sentido antihorario conservando el formato.",
+        "ru": "Поворачивает изображения на 90 градусов против часовой стрелки с сохранением формата."
+      },
+      "rotate_180": {
+        "en": "Rotates images 180 degrees upside down while preserving image format.",
+        "tr": "Görselleri mevcut formatını koruyarak 180 derece ters çevirir.",
+        "de": "Dreht Bilder um 180 Grad unter Beibehaltung des Formats.",
+        "fr": "Pivote les images de 180 degrés tout en conservant le format.",
+        "es": "Rota las imágenes 180 grados conservando el formato.",
+        "ru": "Переворачивает изображения на 180 градусов с сохранением формата."
+      },
+      "flip_h": {
+        "en": "Mirrors images horizontally left-to-right.",
+        "tr": "Görselleri yatay eksende sağdan sola aynalar.",
+        "de": "Spiegelt Bilder horizontal von links nach rechts.",
+        "fr": "Retourne les images horizontalement en miroir.",
+        "es": "Voltea las imágenes horizontalmente de izquierda a derecha.",
+        "ru": "Зеркально отражает изображения по горизонтали."
+      },
+      "flip_v": {
+        "en": "Flips images vertically top-to-bottom.",
+        "tr": "Görselleri dikey eksende yukarıdan aşağıya ters çevirir.",
+        "de": "Spiegelt Bilder vertikal von oben nach unten.",
+        "fr": "Retourne les images verticalement de haut en bas.",
+        "es": "Voltea las imágenes verticalmente de arriba hacia abajo.",
+        "ru": "Зеркально отражает изображения по вертикали."
+      },
+      "decode_qr": {
+        "en": "Reads QR codes offline from images and copies the decoded text to the clipboard.",
+        "tr": "Görsellerdeki QR kodlarını çevrimdışı olarak okur ve çözülen içeriği panoya kopyalar.",
+        "de": "Dekodiert QR-Codes offline aus Bildern und kopiert den Inhalt in die Zwischenablage.",
+        "fr": "Lit les codes QR hors ligne dans les images et copie le contenu dans le presse-papiers.",
+        "es": "Lee códigos QR sin conexión desde imágenes y copia el contenido al portapapeles.",
+        "ru": "Распознаёт QR-коды на изображениях офлайн и копирует текст в буфер обмена."
+      },
+      "to_3gp": {
+        "en": "Converts videos to lightweight 3GP format for legacy mobile devices.",
+        "tr": "Videoları eski mobil cihazlarla uyumlu hafif 3GP formatına dönüştürür.",
+        "de": "Konvertiert Videos in das kompakte 3GP-Format für ältere Mobilgeräte.",
+        "fr": "Convertit les vidéos au format léger 3GP pour les anciens appareils mobiles.",
+        "es": "Convierte videos al formato ligero 3GP para dispositivos móviles clásicos.",
+        "ru": "Конвертирует видео в лёгкий формат 3GP для старых мобильных устройств."
+      },
+      "remove_audio": {
+        "en": "Removes all audio tracks losslessly via stream copy without re-encoding video.",
+        "tr": "Videoyu yeniden kodlamadan akış kopyalama ile tüm ses izlerini kayıpsız olarak kaldırır.",
+        "de": "Entfernt alle Audiospuren verlustfrei per Stream-Kopie ohne Neukodierung.",
+        "fr": "Supprime toutes les pistes audio sans perte ni réencodage vidéo.",
+        "es": "Elimina todas las pistas de audio sin pérdidas ni recodificación del video.",
+        "ru": "Удаляет все аудиодорожки без перекодирования видео и потери качества."
+      },
+      "normalize_audio": {
+        "en": "Normalizes audio loudness to broadcast-standard -16 LUFS (EBU R128).",
+        "tr": "Ses yüksekliğini yayın standardı olan -16 LUFS (EBU R128) seviyesine dengeler.",
+        "de": "Normalisiert die Audiolautstärke auf den Broadcast-Standard -16 LUFS (EBU R128).",
+        "fr": "Normalise le volume audio selon la norme -16 LUFS (EBU R128).",
+        "es": "Normaliza el volumen del audio al estándar -16 LUFS (EBU R128).",
+        "ru": "Нормализует громкость звука по стандарту -16 LUFS (EBU R128)."
+      },
+      "split_pdf": {
+        "en": "Splits each page of a PDF into individual single-page PDF files.",
+        "tr": "Bir PDF belgesinin her sayfasını ayrı tek sayfalık PDF dosyalarına böler.",
+        "de": "Teilt jede Seite eines PDFs in einzelne einseitige PDF-Dateien auf.",
+        "fr": "Divise chaque page d'un PDF en fichiers PDF individuels d'une page.",
+        "es": "Divide cada página de un PDF en archivos PDF individuales de una página.",
+        "ru": "Разделяет каждую страницу PDF на отдельные одностраничные PDF-файлы."
+      },
+      "merge_pdfs": {
+        "en": "Merges multiple selected PDF documents into a single combined PDF file.",
+        "tr": "Seçilen birden fazla PDF belgesini tek bir birleşik PDF dosyasında toplar.",
+        "de": "Führt mehrere ausgewählte PDF-Dokumente zu einer einzigen PDF-Datei zusammen.",
+        "fr": "Fusionne plusieurs documents PDF sélectionnés en un seul fichier PDF.",
+        "es": "Combina varios documentos PDF seleccionados en un único archivo PDF.",
+        "ru": "Объединяет несколько выбранных PDF-документов в один общий PDF-файл."
+      },
+      "sub_to_txt": {
+        "en": "Extracts clean dialogue text from .srt or .vtt subtitle files without timestamps.",
+        "tr": ".srt veya .vtt altyazı dosyalarından zaman damgaları olmadan saf metni çıkarır.",
+        "de": "Extrahiert reinen Text ohne Zeitstempel aus .srt- oder .vtt-Untertiteldateien.",
+        "fr": "Extrait le texte brut sans horodatage des fichiers de sous-titres .srt ou .vtt.",
+        "es": "Extrae texto limpio sin marcas de tiempo de archivos de subtítulos .srt o .vtt.",
+        "ru": "Извлекает чистый текст из субтитров .srt или .vtt без временных меток."
+      },
+      "sub_to_srt": {
+        "en": "Converts WebVTT (.vtt) subtitles into standard SubRip (.srt) format.",
+        "tr": "WebVTT (.vtt) altyazı dosyalarını standart SubRip (.srt) formatına dönüştürür.",
+        "de": "Wandelt WebVTT-(.vtt)-Untertitel in das Standardformat SubRip (.srt) um.",
+        "fr": "Convertit les sous-titres WebVTT (.vtt) au format standard SubRip (.srt).",
+        "es": "Convierte subtítulos WebVTT (.vtt) al formato estándar SubRip (.srt).",
+        "ru": "Конвертирует субтитры WebVTT (.vtt) в стандартный формат SubRip (.srt)."
+      },
+      "sub_to_vtt": {
+        "en": "Converts SubRip (.srt) subtitles into web-ready WebVTT (.vtt) format.",
+        "tr": "SubRip (.srt) altyazı dosyalarını web uyumlu WebVTT (.vtt) formatına dönüştürür.",
+        "de": "Wandelt SubRip-(.srt)-Untertitel in das webtaugliche Format WebVTT (.vtt) um.",
+        "fr": "Convertit les sous-titres SubRip (.srt) au format WebVTT (.vtt).",
+        "es": "Convierte subtítulos SubRip (.srt) al formato web WebVTT (.vtt).",
+        "ru": "Конвертирует субтитры SubRip (.srt) в веб-формат WebVTT (.vtt)."
       }
     }
   }

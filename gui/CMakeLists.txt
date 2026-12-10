@@ -30,6 +30,8 @@ add_executable(konvert-settings
     src/mainwindow_settings.cpp
     src/mainwindow.h
     src/mainwindow_helpers.h
+    src/quickconvertdialog.cpp
+    src/quickconvertdialog.h
     src/configmanager.cpp
     src/configmanager.h
     src/translator.h

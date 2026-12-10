@@ -68,16 +68,22 @@ void ConfigManager::resetDefaults() {
     namingMode = "replace";
     deleteOriginal = false;
     skipSameExt = false;
+    skipIfLarger = false;
     enabledActions = {
         "compress_photo", "web_opt", "strip_metadata", "resize_1080p", "merge_to_pdf",
         "to_webp", "to_jpg", "to_png", "to_avif", "to_jxl",
+        "rotate_90", "rotate_270", "flip_h",
         "compress_video", "discord_20mb_video", "email_25mb_video", "strip_metadata_video", "extract_audio",
         "to_mp4", "to_av1", "to_webm", "to_mkv", "to_gif",
         "to_mp3", "to_opus", "to_flac", "to_wav", "audio_to_video",
-        "compress_doc", "pdf_to_images",
+        "compress_doc", "pdf_to_images", "split_pdf", "merge_pdfs",
         "udf_to_pdf", "udf_to_txt",
-        "docx_to_pdf", "docx_to_txt"
+        "docx_to_pdf", "docx_to_txt",
+        "sub_to_txt"
     };
+    dolphinTopLevel = true;
+    dolphinFlatMenu = false;
+    pinnedActions.clear();
     imageQuality = 85;
     imageLossless = false;
     videoCrf = 23;
@@ -139,6 +145,9 @@ bool ConfigManager::applyFromJsonBytes(const QByteArray &jsonBytes) {
         if (g.contains("skip_same_ext")) {
             skipSameExt = g.value("skip_same_ext").toBool(skipSameExt);
         }
+        if (g.contains("skip_if_larger")) {
+            skipIfLarger = g.value("skip_if_larger").toBool(skipIfLarger);
+        }
     }
 
     if (root.contains("context_menu") && root.value("context_menu").isObject()) {
@@ -158,6 +167,22 @@ bool ConfigManager::applyFromJsonBytes(const QByteArray &jsonBytes) {
                 }
             }
             enabledActions = list;
+        }
+        if (ctx.contains("dolphin_top_level")) {
+            dolphinTopLevel = ctx.value("dolphin_top_level").toBool(dolphinTopLevel);
+        }
+        if (ctx.contains("dolphin_flat_menu")) {
+            dolphinFlatMenu = ctx.value("dolphin_flat_menu").toBool(dolphinFlatMenu);
+        }
+        if (ctx.contains("pinned_actions") && ctx.value("pinned_actions").isArray()) {
+            QStringList list;
+            for (const QJsonValue &v : ctx.value("pinned_actions").toArray()) {
+                const QString item = v.toString().trimmed();
+                if (!item.isEmpty()) {
+                    list.append(item);
+                }
+            }
+            pinnedActions = list;
         }
     }
 
@@ -212,8 +237,17 @@ bool ConfigManager::load() {
     QTextStream in(&file);
     QString currentSection;
     QStringList parsedActions;
+    QStringList parsedPinned;
     bool seenEnabledActions = false;
-    bool inActionsArray = false;
+    bool seenPinnedActions = false;
+    QString activeContextArray;
+
+    auto appendArrayItems = [](const QString &itemsStr, QStringList &target) {
+        for (const QString &item : itemsStr.split(',')) {
+            QString cleaned = unquoteTomlString(item);
+            if (!cleaned.isEmpty()) target.append(cleaned);
+        }
+    };
 
     while (!in.atEnd()) {
         QString line = stripTomlComment(in.readLine());
@@ -221,33 +255,48 @@ bool ConfigManager::load() {
 
         if (line.startsWith('[') && line.endsWith(']')) {
             currentSection = line.mid(1, line.length() - 2).trimmed();
-            inActionsArray = false;
+            activeContextArray.clear();
             continue;
         }
 
         if (currentSection == "context_menu") {
-            if (line.section('=', 0, 0).trimmed() == "enabled_actions") {
-                seenEnabledActions = true;
-                parsedActions.clear();
-                inActionsArray = true;
-                int startBracket = line.indexOf('[');
-                int endBracket = line.indexOf(']');
-                if (startBracket != -1 && endBracket != -1) {
-                    QString itemsStr = line.mid(startBracket + 1, endBracket - startBracket - 1);
-                    for (const QString &item : itemsStr.split(',')) {
-                        QString cleaned = unquoteTomlString(item);
-                        if (!cleaned.isEmpty()) parsedActions.append(cleaned);
-                    }
-                    inActionsArray = false;
-                }
-            } else if (inActionsArray) {
-                if (line.contains(']')) {
-                    inActionsArray = false;
-                }
+            if (!activeContextArray.isEmpty()) {
+                const bool closing = line.contains(']');
                 QString cleaned = line;
-                cleaned.remove('[').remove(']').remove(',');
-                cleaned = unquoteTomlString(cleaned);
-                if (!cleaned.isEmpty()) parsedActions.append(cleaned);
+                cleaned.remove('[').remove(']');
+                QStringList &dest = (activeContextArray == "pinned_actions") ? parsedPinned : parsedActions;
+                appendArrayItems(cleaned, dest);
+                if (closing) {
+                    activeContextArray.clear();
+                }
+                continue;
+            }
+
+            const int eqIdx = line.indexOf('=');
+            if (eqIdx <= 0) continue;
+            const QString key = line.left(eqIdx).trimmed();
+            const QString val = line.mid(eqIdx + 1).trimmed();
+
+            if (key == "enabled_actions" || key == "pinned_actions") {
+                QStringList &dest = (key == "pinned_actions") ? parsedPinned : parsedActions;
+                if (key == "pinned_actions") {
+                    seenPinnedActions = true;
+                } else {
+                    seenEnabledActions = true;
+                }
+                dest.clear();
+                int startBracket = val.indexOf('[');
+                int endBracket = val.indexOf(']');
+                if (startBracket != -1 && endBracket != -1 && endBracket > startBracket) {
+                    appendArrayItems(val.mid(startBracket + 1, endBracket - startBracket - 1), dest);
+                } else if (startBracket != -1) {
+                    appendArrayItems(val.mid(startBracket + 1), dest);
+                    activeContextArray = key;
+                }
+            } else if (key == "dolphin_top_level") {
+                dolphinTopLevel = (val == "true");
+            } else if (key == "dolphin_flat_menu") {
+                dolphinFlatMenu = (val == "true");
             }
             continue;
         }
@@ -272,6 +321,8 @@ bool ConfigManager::load() {
                 deleteOriginal = (val == "true");
             } else if (key == "skip_same_ext") {
                 skipSameExt = (val == "true");
+            } else if (key == "skip_if_larger") {
+                skipIfLarger = (val == "true");
             }
         } else if (currentSection == "image") {
             if (key == "quality") {
@@ -309,6 +360,9 @@ bool ConfigManager::load() {
     if (seenEnabledActions) {
         enabledActions = parsedActions;
     }
+    if (seenPinnedActions) {
+        pinnedActions = parsedPinned;
+    }
 
     return true;
 }
@@ -331,6 +385,7 @@ QByteArray ConfigManager::buildConfigJson() const {
     general["naming_mode"] = (namingMode == "append") ? QStringLiteral("append") : QStringLiteral("replace");
     general["delete_original"] = deleteOriginal;
     general["skip_same_ext"] = skipSameExt;
+    general["skip_if_larger"] = skipIfLarger;
     root["general"] = general;
 
     QJsonObject contextMenu;
@@ -339,6 +394,13 @@ QByteArray ConfigManager::buildConfigJson() const {
         actions.append(action);
     }
     contextMenu["enabled_actions"] = actions;
+    contextMenu["dolphin_top_level"] = dolphinTopLevel;
+    contextMenu["dolphin_flat_menu"] = dolphinFlatMenu;
+    QJsonArray pinned;
+    for (const QString &action : pinnedActions) {
+        pinned.append(action);
+    }
+    contextMenu["pinned_actions"] = pinned;
     root["context_menu"] = contextMenu;
 
     QJsonObject image;
@@ -454,13 +516,22 @@ bool ConfigManager::saveFallback() {
     out << "naming_mode = \"" << (namingMode == "append" ? "append" : "replace") << "\"\n";
     out << "delete_original = " << (deleteOriginal ? "true" : "false") << "\n";
     out << "skip_same_ext = " << (skipSameExt ? "true" : "false") << "\n";
+    out << "skip_if_larger = " << (skipIfLarger ? "true" : "false") << "\n";
     out << "\n";
 
     out << "[context_menu]\n";
+    out << "dolphin_top_level = " << (dolphinTopLevel ? "true" : "false") << "\n";
+    out << "dolphin_flat_menu = " << (dolphinFlatMenu ? "true" : "false") << "\n";
     out << "enabled_actions = [\n";
     for (int i = 0; i < enabledActions.size(); ++i) {
         out << "    \"" << escapeTomlString(enabledActions[i]) << "\""
             << (i + 1 < enabledActions.size() ? "," : "") << "\n";
+    }
+    out << "]\n";
+    out << "pinned_actions = [\n";
+    for (int i = 0; i < pinnedActions.size(); ++i) {
+        out << "    \"" << escapeTomlString(pinnedActions[i]) << "\""
+            << (i + 1 < pinnedActions.size() ? "," : "") << "\n";
     }
     out << "]\n\n";
 

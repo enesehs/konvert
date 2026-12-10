@@ -17,6 +17,8 @@
 
 #include <QTimer>
 
+class QFrame;
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -50,6 +52,8 @@ private:
     void loadHistoryData();
     void clearHistoryData();
     void updateProcessMonitor(bool force = false);
+    void checkIntegrationStatusAsync();
+    void updateIntegrationBanner();
     void setupConfigWatcher();
     void reloadConfigToUi();
     void flushSettingsSync();
@@ -98,7 +102,15 @@ private:
     QComboBox *m_namingModeCombo = nullptr;
     QCheckBox *m_deleteOriginalCheck = nullptr;
     QCheckBox *m_skipSameExtCheck = nullptr;
+    QCheckBox *m_skipIfLargerCheck = nullptr;
+    QComboBox *m_dolphinTopLevelCombo = nullptr;
+    QCheckBox *m_dolphinFlatMenuCheck = nullptr;
     QLineEdit *m_outputDirEdit = nullptr;
+    QFrame *m_integrationBanner = nullptr;
+    QLabel *m_integrationBannerLabel = nullptr;
+    QPushButton *m_integrationInstallBtn = nullptr;
+    QStringList m_missingManagers;
+    bool m_integrationBannerDismissed = false;
     QLabel *m_processStatusLabel = nullptr;
     QPushButton *m_pauseResumeProcessBtn = nullptr;
     QPushButton *m_cancelProcessBtn = nullptr;

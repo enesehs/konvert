@@ -24,9 +24,13 @@ public:
     QString namingMode = "replace"; // "replace" or "append"
     bool deleteOriginal = false;
     bool skipSameExt = false;
+    bool skipIfLarger = false;
 
     // Context Menu Actions
     QStringList enabledActions;
+    bool dolphinTopLevel = true;
+    bool dolphinFlatMenu = false;
+    QStringList pinnedActions;
 
     // Image
     int imageQuality = 85;

@@ -69,6 +69,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_processMonitorTimer->start();
 
     setupConfigWatcher();
+    QTimer::singleShot(150, this, &MainWindow::checkIntegrationStatusAsync);
 
     // Shortcuts & Accessibility (P3-14)
     auto *f1Shortcut = new QShortcut(QKeySequence::HelpContents, this);
@@ -177,6 +178,12 @@ void MainWindow::setupUi() {
     m_actionCheckBoxes.clear();
     m_videoLosslessWarnLabel = nullptr;
     m_depsStatusEdit = nullptr;
+    m_integrationBanner = nullptr;
+    m_integrationBannerLabel = nullptr;
+    m_integrationInstallBtn = nullptr;
+    m_skipIfLargerCheck = nullptr;
+    m_dolphinTopLevelCombo = nullptr;
+    m_dolphinFlatMenuCheck = nullptr;
     m_lastMonitoredPid = -2;
     if (auto *oldCentral = takeCentralWidget()) {
         oldCentral->hide();
@@ -187,10 +194,74 @@ void MainWindow::setupUi() {
     auto *mainLayout = new QVBoxLayout(central);
     mainLayout->setContentsMargins(12, 12, 12, 12);
 
+    const QString lang = currentLanguage();
+
+    m_integrationBanner = new QFrame(central);
+    m_integrationBanner->setObjectName("integrationBanner");
+    m_integrationBanner->setFrameShape(QFrame::StyledPanel);
+    m_integrationBanner->setStyleSheet(
+        "QFrame#integrationBanner { "
+        "  background-color: rgba(245, 158, 11, 0.14); "
+        "  border: 1px solid rgba(217, 119, 6, 0.55); "
+        "  border-radius: 6px; "
+        "}"
+    );
+    auto *bannerLayout = new QHBoxLayout(m_integrationBanner);
+    bannerLayout->setContentsMargins(12, 8, 12, 8);
+    bannerLayout->setSpacing(10);
+
+    auto *bannerIcon = new QLabel(m_integrationBanner);
+    const QIcon warnIc = QIcon::fromTheme("dialog-warning-symbolic", QIcon::fromTheme("dialog-information-symbolic"));
+    bannerIcon->setPixmap(warnIc.pixmap(20, 20));
+    bannerIcon->setStyleSheet("border: none; background: transparent;");
+    bannerLayout->addWidget(bannerIcon);
+
+    m_integrationBannerLabel = new QLabel(m_integrationBanner);
+    m_integrationBannerLabel->setWordWrap(true);
+    m_integrationBannerLabel->setStyleSheet("border: none; background: transparent;");
+    bannerLayout->addWidget(m_integrationBannerLabel, 1);
+
+    m_integrationInstallBtn = new QPushButton(
+        QIcon::fromTheme("system-software-install-symbolic"),
+        trKey("btn_install_integration", lang),
+        m_integrationBanner
+    );
+    connect(m_integrationInstallBtn, &QPushButton::clicked, this, [this]() {
+        const QString activeLang = currentLanguage();
+        runKonvertCommandAsync(m_integrationInstallBtn, {QStringLiteral("--install-all")}, [this, activeLang](bool ok, const QString &out) {
+            if (ok) {
+                m_missingManagers.clear();
+                updateIntegrationBanner();
+                const QString msg = out.isEmpty() ? trKey("msg_install_ok", activeLang) : out;
+                QMessageBox::information(this, trKey("btn_install_integration", activeLang), msg);
+            } else {
+                const QString msg = out.isEmpty() ? trKey("msg_install_fail", activeLang) : out;
+                QMessageBox::warning(this, trKey("btn_install_integration", activeLang), msg);
+            }
+        });
+    });
+    bannerLayout->addWidget(m_integrationInstallBtn);
+
+    auto *dismissBtn = new QPushButton(QStringLiteral("×"), m_integrationBanner);
+    dismissBtn->setFlat(true);
+    dismissBtn->setFixedSize(26, 26);
+    dismissBtn->setToolTip(trKey("btn_dismiss", lang));
+    dismissBtn->setAccessibleName(trKey("btn_dismiss", lang));
+    connect(dismissBtn, &QPushButton::clicked, this, [this]() {
+        m_integrationBannerDismissed = true;
+        if (m_integrationBanner) {
+            m_integrationBanner->setVisible(false);
+        }
+    });
+    bannerLayout->addWidget(dismissBtn);
+
+    m_integrationBanner->setVisible(false);
+    mainLayout->addWidget(m_integrationBanner);
+    updateIntegrationBanner();
+
     m_rootTabWidget = new QTabWidget(this);
     m_rootTabWidget->setStyleSheet("QTabWidget::pane { border: 1px solid palette(midlight); border-radius: 6px; }");
 
-    const QString lang = currentLanguage();
     m_rootTabWidget->addTab(createConvertTab(), QIcon::fromTheme("document-edit-symbolic"), trKey("tab_convert", lang));
     const int historyTabIndex = m_rootTabWidget->addTab(createHistoryTab(), QIcon::fromTheme("view-history-symbolic"), trKey("tab_history", lang));
     m_settingsTabIndex = m_rootTabWidget->addTab(createSettingsTab(), QIcon::fromTheme("configure-symbolic", QIcon::fromTheme("preferences-system-symbolic")), trKey("tab_settings", lang));
@@ -462,6 +533,19 @@ void MainWindow::reloadConfigToUi() {
         const QSignalBlocker blocker(m_skipSameExtCheck);
         m_skipSameExtCheck->setChecked(m_config.skipSameExt);
     }
+    if (m_skipIfLargerCheck) {
+        const QSignalBlocker blocker(m_skipIfLargerCheck);
+        m_skipIfLargerCheck->setChecked(m_config.skipIfLarger);
+    }
+    if (m_dolphinTopLevelCombo) {
+        const QSignalBlocker blocker(m_dolphinTopLevelCombo);
+        const int idx = m_dolphinTopLevelCombo->findData(m_config.dolphinTopLevel);
+        if (idx >= 0) m_dolphinTopLevelCombo->setCurrentIndex(idx);
+    }
+    if (m_dolphinFlatMenuCheck) {
+        const QSignalBlocker blocker(m_dolphinFlatMenuCheck);
+        m_dolphinFlatMenuCheck->setChecked(m_config.dolphinFlatMenu);
+    }
     if (m_langCombo) {
         const QSignalBlocker blocker(m_langCombo);
         selectComboLanguage(m_langCombo, m_config.language);
@@ -474,6 +558,58 @@ void MainWindow::reloadConfigToUi() {
             cb->setChecked(m_config.enabledActions.contains(id));
         }
     }
+}
+
+void MainWindow::checkIntegrationStatusAsync() {
+    auto *proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+        this, [this, proc](int exitCode, QProcess::ExitStatus exitStatus) {
+            const QByteArray raw = proc->readAllStandardOutput();
+            proc->deleteLater();
+            if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+                return;
+            }
+            const QJsonDocument doc = QJsonDocument::fromJson(raw);
+            if (!doc.isObject()) {
+                return;
+            }
+            const QJsonObject root = doc.object();
+            if (!root.value("any_missing").toBool(false)) {
+                m_missingManagers.clear();
+                updateIntegrationBanner();
+                return;
+            }
+            QStringList missing;
+            const QJsonArray managers = root.value("managers").toArray();
+            for (const QJsonValue &val : managers) {
+                const QJsonObject mgr = val.toObject();
+                if (mgr.value("detected").toBool(false) && !mgr.value("installed").toBool(false)) {
+                    const QString name = mgr.value("name").toString().trimmed();
+                    if (!name.isEmpty()) {
+                        missing.append(name);
+                    }
+                }
+            }
+            m_missingManagers = missing;
+            updateIntegrationBanner();
+        });
+    connect(proc, &QProcess::errorOccurred, this, [proc](QProcess::ProcessError) {
+        proc->deleteLater();
+    });
+    proc->start(ConfigManager::findKonvertBinary(), {QStringLiteral("--integration-status-json")});
+}
+
+void MainWindow::updateIntegrationBanner() {
+    if (!m_integrationBanner || !m_integrationBannerLabel) return;
+    if (m_integrationBannerDismissed || m_missingManagers.isEmpty()) {
+        m_integrationBanner->setVisible(false);
+        return;
+    }
+    const QString lang = currentLanguage();
+    m_integrationBannerLabel->setText(
+        trKey("banner_missing_integration", lang).arg(m_missingManagers.join(QStringLiteral(", ")))
+    );
+    m_integrationBanner->setVisible(true);
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {

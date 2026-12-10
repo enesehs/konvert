@@ -220,7 +220,55 @@ QWidget* MainWindow::createPhotosTab() {
         AppTranslator::trActionDesc("email_25mb_photo", lang),
         "konvert-mail",
         actionsWidget
-    ), 9, 0, 1, 2);
+    ), 9, 0);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "decode_qr",
+        AppTranslator::trActionLabel("decode_qr", lang),
+        AppTranslator::trActionDesc("decode_qr", lang),
+        "konvert-shield",
+        actionsWidget
+    ), 9, 1);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "rotate_90",
+        AppTranslator::trActionLabel("rotate_90", lang),
+        AppTranslator::trActionDesc("rotate_90", lang),
+        "konvert-scaling",
+        actionsWidget
+    ), 10, 0);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "rotate_270",
+        AppTranslator::trActionLabel("rotate_270", lang),
+        AppTranslator::trActionDesc("rotate_270", lang),
+        "konvert-scaling",
+        actionsWidget
+    ), 10, 1);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "rotate_180",
+        AppTranslator::trActionLabel("rotate_180", lang),
+        AppTranslator::trActionDesc("rotate_180", lang),
+        "konvert-scaling",
+        actionsWidget
+    ), 11, 0);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "flip_h",
+        AppTranslator::trActionLabel("flip_h", lang),
+        AppTranslator::trActionDesc("flip_h", lang),
+        "konvert-scaling",
+        actionsWidget
+    ), 11, 1);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "flip_v",
+        AppTranslator::trActionLabel("flip_v", lang),
+        AppTranslator::trActionDesc("flip_v", lang),
+        "konvert-scaling",
+        actionsWidget
+    ), 12, 0);
 
     layout->addWidget(createCard(trKey("card_actions", lang), actionsWidget));
 
@@ -378,6 +426,22 @@ QWidget* MainWindow::createVideosTab() {
         "konvert-folder",
         actionsWidget
     ), 5, 1);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "to_3gp",
+        AppTranslator::trActionLabel("to_3gp", lang),
+        AppTranslator::trActionDesc("to_3gp", lang),
+        "konvert-video",
+        actionsWidget
+    ), 6, 0);
+
+    actionsGrid->addWidget(createActionCheckBox(
+        "remove_audio",
+        AppTranslator::trActionLabel("remove_audio", lang),
+        AppTranslator::trActionDesc("remove_audio", lang),
+        "konvert-video",
+        actionsWidget
+    ), 6, 1);
 
     layout->addWidget(createCard(trKey("card_actions", lang), actionsWidget));
 
@@ -561,6 +625,13 @@ QWidget* MainWindow::createMusicTab() {
         "konvert-video",
         actionsWidget
     ));
+    actionsLayout->addWidget(createActionCheckBox(
+        "normalize_audio",
+        AppTranslator::trActionLabel("normalize_audio", lang),
+        AppTranslator::trActionDesc("normalize_audio", lang),
+        "konvert-audio",
+        actionsWidget
+    ));
 
     layout->addWidget(createCard(trKey("card_actions", lang), actionsWidget));
 
@@ -652,6 +723,41 @@ QWidget* MainWindow::createDocumentsTab() {
         "docx_to_txt",
         AppTranslator::trActionLabel("docx_to_txt", lang),
         AppTranslator::trActionDesc("docx_to_txt", lang),
+        "konvert-document",
+        actionsWidget
+    ));
+    actionsLayout->addWidget(createActionCheckBox(
+        "split_pdf",
+        AppTranslator::trActionLabel("split_pdf", lang),
+        AppTranslator::trActionDesc("split_pdf", lang),
+        "konvert-document",
+        actionsWidget
+    ));
+    actionsLayout->addWidget(createActionCheckBox(
+        "merge_pdfs",
+        AppTranslator::trActionLabel("merge_pdfs", lang),
+        AppTranslator::trActionDesc("merge_pdfs", lang),
+        "konvert-layers",
+        actionsWidget
+    ));
+    actionsLayout->addWidget(createActionCheckBox(
+        "sub_to_txt",
+        AppTranslator::trActionLabel("sub_to_txt", lang),
+        AppTranslator::trActionDesc("sub_to_txt", lang),
+        "konvert-document",
+        actionsWidget
+    ));
+    actionsLayout->addWidget(createActionCheckBox(
+        "sub_to_srt",
+        AppTranslator::trActionLabel("sub_to_srt", lang),
+        AppTranslator::trActionDesc("sub_to_srt", lang),
+        "konvert-document",
+        actionsWidget
+    ));
+    actionsLayout->addWidget(createActionCheckBox(
+        "sub_to_vtt",
+        AppTranslator::trActionLabel("sub_to_vtt", lang),
+        AppTranslator::trActionDesc("sub_to_vtt", lang),
         "konvert-document",
         actionsWidget
     ));
