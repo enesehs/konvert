@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Description": "Convert, compress, rotate, and transform media and documents with Konvert",
+        "Description[de]": "Medien und Dokumente mit Konvert konvertieren, komprimieren, drehen und transformieren",
+        "Description[es]": "Convierte, comprime, rota y transforma archivos multimedia y documentos con Konvert",
+        "Description[fr]": "Convertir, compresser, pivoter et transformer des médias et documents avec Konvert",
+        "Description[ru]": "Конвертация, сжатие, поворот и обработка медиафайлов и документов в Konvert",
+        "Description[tr]": "Konvert ile medya ve belgeleri dönüştürün, sıkıştırın, döndürün ve düzenleyin",
+        "Icon": "konvert-symbolic",
+        "License": "GPL-3.0-or-later",
+        "MimeTypes": [
+            "application/octet-stream"
+        ],
+        "Name": "Konvert",
+        "Name[de]": "Konvert",
+        "Name[es]": "Konvert",
+        "Name[fr]": "Konvert",
+        "Name[ru]": "Konvert",
+        "Name[tr]": "Konvert"
+    },
+    "MimeType": "application/octet-stream;"
+}
