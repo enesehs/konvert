@@ -1,15 +1,24 @@
+# ── Rust build output ─────────────────────────────────────────────
 /target/
 debug/
+
+# ── Qt6 GUI / KDE Dolphin plugin build output ─────────────────────
 /gui/build/
-gui/build/
 /dolphin-plugin/build/
-dolphin-plugin/build/
+CMakeLists.txt.user*
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+*.autosave
 *.o
 *.a
 *.so
+
+# ── Packaging artifacts ───────────────────────────────────────────
 /build-deb-tmp
 /build-deb-ar
 /build-rpm-tmp
+/appimagetool
 /*.deb
 /*.rpm
 /*.AppImage
@@ -17,25 +26,51 @@ dolphin-plugin/build/
 /*.sha256
 /SHA256SUMS.txt
 /RELEASE_NOTES.md
-/appimagetool
 packaging/*.deb
 packaging/*.rpm
 packaging/*.AppImage
 packaging/*.sha256
 packaging/*.tar.gz
 packaging/*.tar.gz.sha256
+packaging/*.pkg.tar.*
+packaging/*.src.tar.*
 packaging/pkg/
 packaging/src/
-packaging/*.pkg.tar.*
+
+# ── Website (docs/ Next.js) ───────────────────────────────────────
 docs/node_modules
 docs/.next
 docs/out
 docs/*.tsbuildinfo
-todo.md
+docs/next-env.d.ts
+
+# ── Local-only working files (never published) ────────────────────
 /tests/
+todo.md
+.env
+.env.*
+
+# ── Python caches / virtualenvs (scripts/*.py) ────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ── Logs, temp and backup files ───────────────────────────────────
 *.log
 *.tmp
 *.bak
 *.part
-.DS_Store
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+
+# ── Editor / IDE / OS metadata ────────────────────────────────────
+.idea/
+.vscode/
 .directory
+.DS_Store
+Thumbs.db
+</Content>
