@@ -68,16 +68,15 @@ void ConfigManager::resetDefaults() {
     namingMode = "replace";
     deleteOriginal = false;
     skipSameExt = false;
-    skipIfLarger = false;
+    skipIfLarger = true;
     enabledActions = {
         "compress_photo", "web_opt", "strip_metadata", "resize_1080p", "merge_to_pdf",
-        "to_webp", "to_jpg", "to_png", "to_avif", "to_jxl",
+        "to_webp", "to_jpg", "to_png", "to_jxl",
         "rotate_90", "rotate_270", "rotate_180", "flip_h", "flip_v",
-        "compress_video", "discord_20mb_video", "email_25mb_video", "strip_metadata_video", "extract_audio",
-        "to_mp4", "to_av1", "to_webm", "to_mkv", "to_gif",
-        "to_mp3", "to_opus", "to_flac", "to_wav", "audio_to_video",
+        "compress_video", "strip_metadata_video", "extract_audio",
+        "to_mp4", "to_webm", "to_mkv", "to_gif",
+        "to_mp3", "to_opus", "to_flac", "to_wav",
         "compress_doc", "pdf_to_images", "split_pdf", "merge_pdfs",
-        "udf_to_pdf", "udf_to_txt",
         "docx_to_pdf", "docx_to_txt",
         "sub_to_txt"
     };

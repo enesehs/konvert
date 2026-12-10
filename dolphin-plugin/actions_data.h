@@ -187,7 +187,7 @@ inline constexpr std::array<ActionDef, 57> kAllActions = {{
         "Конвертировать в AVIF",
         "konvert-image",
         "-t avif",
-        true,
+        false,
         1u,
     },
     {
@@ -442,7 +442,7 @@ inline constexpr std::array<ActionDef, 57> kAllActions = {{
         "Сжать для Discord (20 МБ)",
         "konvert-mail",
         "-t discord_20mb",
-        true,
+        false,
         1u,
     },
     {
@@ -457,7 +457,7 @@ inline constexpr std::array<ActionDef, 57> kAllActions = {{
         "Сжать для эл. почты (25 МБ)",
         "konvert-mail",
         "-t email_25mb",
-        true,
+        false,
         1u,
     },
     {
@@ -517,7 +517,7 @@ inline constexpr std::array<ActionDef, 57> kAllActions = {{
         "Конвертировать в AV1",
         "konvert-video",
         "-t av1",
-        true,
+        false,
         1u,
     },
     {
@@ -727,7 +727,7 @@ inline constexpr std::array<ActionDef, 57> kAllActions = {{
         "Конвертировать в видео",
         "konvert-video",
         "-t audio-to-video",
-        true,
+        false,
         1u,
     },
     {
@@ -817,7 +817,7 @@ inline constexpr std::array<ActionDef, 57> kAllActions = {{
         "Конвертировать UDF в PDF",
         "konvert-document",
         "-t pdf",
-        true,
+        false,
         1u,
     },
     {
@@ -832,7 +832,7 @@ inline constexpr std::array<ActionDef, 57> kAllActions = {{
         "Конвертировать UDF в текст",
         "konvert-document",
         "-t txt",
-        true,
+        false,
         1u,
     },
     {

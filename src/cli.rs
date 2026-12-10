@@ -334,6 +334,10 @@ pub struct Cli {
     #[arg(long = "dump-config-json")]
     pub dump_config_json: bool,
 
+    /// Reset configuration to factory defaults and re-sync context menus
+    #[arg(long = "reset-config")]
+    pub reset_config: bool,
+
     /// Re-synchronize right-click context menu according to config
     #[arg(long = "sync-menu")]
     pub sync_menu: bool,

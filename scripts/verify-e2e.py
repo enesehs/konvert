@@ -1132,7 +1132,7 @@ class VerifyHarness:
             assert g["naming_mode"] == "replace", f"naming_mode={g['naming_mode']}"
             assert g["delete_original"] is False, f"delete_original={g['delete_original']}"
             assert g["skip_same_ext"] is False, f"skip_same_ext={g['skip_same_ext']}"
-            assert g["skip_if_larger"] is False, f"skip_if_larger={g['skip_if_larger']}"
+            assert g["skip_if_larger"] is True, f"skip_if_larger={g['skip_if_larger']}"
 
             assert cfg["audio"]["bitrate"] == "192k", f"audio.bitrate={cfg['audio']['bitrate']}"
             assert cfg["image"]["quality"] == 85, f"image.quality={cfg['image']['quality']}"
@@ -1219,15 +1219,34 @@ class VerifyHarness:
             assert cfg["video"]["preset"] == "medium"
             assert cfg["general"]["naming_mode"] == "replace"
             assert cfg["general"]["delete_original"] is False
-            assert cfg["general"]["skip_if_larger"] is False
+            assert cfg["general"]["skip_if_larger"] is True
             assert cfg["context_menu"]["dolphin_top_level"] is True
             assert cfg["document"]["pdf_dpi"] == 300
             assert "rotate_90" in cfg["context_menu"]["enabled_actions"]
             return "image.quality=72 + profiles.my_custom preserved; missing defaults filled"
 
+        def t_reset_config_cli() -> str:
+            env, dirs = self.make_isolated_env("defaults_reset_cli")
+            cfg_file = dirs.config / "konvert" / "config.toml"
+            cfg_file.parent.mkdir(parents=True, exist_ok=True)
+            cfg_file.write_text(
+                '[general]\nskip_if_larger = false\n\n[image]\nquality = 42\n\n[audio]\nbitrate = "320k"\n',
+                encoding="utf-8",
+            )
+            proc_reset = self.run_konvert(["--reset-config"], env)
+            self.assert_ok(proc_reset, "--reset-config")
+            proc_dump = self.run_konvert(["--dump-config-json"], env)
+            self.assert_ok(proc_dump, "--dump-config-json after --reset-config")
+            cfg = json.loads(proc_dump.stdout)
+            assert cfg["general"]["skip_if_larger"] is True
+            assert cfg["image"]["quality"] == 85
+            assert cfg["audio"]["bitrate"] == "192k"
+            return "--reset-config restored skip_if_larger=true, quality=85, bitrate=192k"
+
         self.run_test(sec, "clean_dump_config_json", t_clean_dump_config_json)
         self.run_test(sec, "rust_qt6_reset_defaults_parity", t_rust_qt6_reset_defaults_parity)
         self.run_test(sec, "config_upgrade_safety", t_config_upgrade_safety)
+        self.run_test(sec, "reset_config_cli", t_reset_config_cli)
 
     # -----------------------------------------------------------------------
     # Section 2: cli
@@ -1490,7 +1509,7 @@ class VerifyHarness:
             env, dirs = self.make_isolated_env("conv_img_jpg")
             src = dirs.work / "alpha.png"
             shutil.copy2(self.fixtures.rgba_png(), src)
-            proc = self.run_konvert(["-t", "jpg", "--no-notify", str(src)], env)
+            proc = self.run_konvert(["-t", "jpg", "--no-skip-if-larger", "--no-notify", str(src)], env)
             self.assert_ok(proc, "RGBA PNG -> JPG")
             out = dirs.work / "alpha.jpg"
             raw = out.read_bytes()
@@ -1507,7 +1526,7 @@ class VerifyHarness:
             raw_w, raw_h = read_image_dimensions(src)
             assert (raw_w, raw_h) == (200, 100), f"expected raw JPEG 200x100, got {(raw_w, raw_h)}"
 
-            proc = self.run_konvert(["-t", "png", "--no-notify", str(src)], env)
+            proc = self.run_konvert(["-t", "png", "--no-skip-if-larger", "--no-notify", str(src)], env)
             self.assert_ok(proc, "EXIF Orientation=6 JPG -> PNG")
             out = dirs.work / "orient6.png"
             assert out.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
@@ -1545,7 +1564,7 @@ class VerifyHarness:
             env, dirs = self.make_isolated_env("conv_img_ico")
             src = dirs.work / "icon.png"
             shutil.copy2(self.fixtures.rgba_png(), src)
-            proc = self.run_konvert(["-t", "ico", "--no-notify", str(src)], env)
+            proc = self.run_konvert(["-t", "ico", "--no-skip-if-larger", "--no-notify", str(src)], env)
             self.assert_ok(proc, "PNG -> ICO")
             out = dirs.work / "icon.ico"
             raw = out.read_bytes()
@@ -1825,7 +1844,7 @@ class VerifyHarness:
                 check=True,
                 capture_output=True,
             )
-            proc = self.run_konvert(["-t", "wav", "--no-notify", str(src_flac)], env)
+            proc = self.run_konvert(["-t", "wav", "--no-skip-if-larger", "--no-notify", str(src_flac)], env)
             self.assert_ok(proc, "Audio FLAC -> WAV")
             out = dirs.work / "source.wav"
             raw = out.read_bytes()
@@ -1852,7 +1871,7 @@ class VerifyHarness:
             env, dirs = self.make_isolated_env("conv_pdf_compress")
             src = dirs.work / "doc.pdf"
             shutil.copy2(self.fixtures.sample_pdf_2page(), src)
-            proc = self.run_konvert(["-t", "compress", "--no-notify", str(src)], env)
+            proc = self.run_konvert(["-t", "compress", "--no-skip-if-larger", "--no-notify", str(src)], env)
             self.assert_ok(proc, "PDF compress")
             out = dirs.work / "doc_compressed.pdf"
             assert out.read_bytes().startswith(b"%PDF-")
@@ -1988,7 +2007,7 @@ class VerifyHarness:
             env, dirs = self.make_isolated_env("conv_srt_vtt")
             src = dirs.work / "movie.srt"
             shutil.copy2(self.fixtures.sample_srt(), src)
-            proc = self.run_konvert(["-t", "vtt", "--no-notify", str(src)], env)
+            proc = self.run_konvert(["-t", "vtt", "--no-skip-if-larger", "--no-notify", str(src)], env)
             self.assert_ok(proc, "SRT -> VTT")
             out = dirs.work / "movie.vtt"
             body = out.read_text(encoding="utf-8")

@@ -189,6 +189,25 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    if cli.reset_config {
+        let cfg = Config::default();
+        cfg.save()?;
+        let menu_exec = cli.menu_exec.as_deref();
+        let dolphin_opts = desktop::dolphin::DolphinMenuOptions {
+            top_level: cfg.context_menu.dolphin_top_level,
+            flat_menu: cfg.context_menu.dolphin_flat_menu,
+            pinned_actions: cfg.context_menu.pinned_actions.clone(),
+        };
+        let _ = desktop::detector::sync_installed_menus_with_dolphin_opts(
+            &cfg.context_menu.enabled_actions,
+            menu_exec,
+            cli.menu_dir.clone(),
+            &dolphin_opts,
+        );
+        println!("Configuration reset to factory defaults.");
+        return Ok(());
+    }
+
     if let Some(key) = cli.config_get {
         if let Some(val) = config.get_key_value(&key) {
             println!("{}", val);

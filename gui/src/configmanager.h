@@ -24,7 +24,7 @@ public:
     QString namingMode = "replace"; // "replace" or "append"
     bool deleteOriginal = false;
     bool skipSameExt = false;
-    bool skipIfLarger = false;
+    bool skipIfLarger = true;
 
     // Context Menu Actions
     QStringList enabledActions;

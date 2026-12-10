@@ -450,8 +450,15 @@ fn is_comparable_single_output(action: &TargetAction, output_path: &Path) -> boo
         action,
         TargetAction::Frames
             | TargetAction::SplitPdf
+            | TargetAction::PdfPages(_)
             | TargetAction::DecodeQr
             | TargetAction::AudioToVideo
+            | TargetAction::Rotate(_)
+            | TargetAction::Flip(_)
+            | TargetAction::Resize(_)
+            | TargetAction::StripMetadata
+            | TargetAction::NormalizeAudio
+            | TargetAction::RemoveAudio
     ) && !output_path.is_dir()
 }
 

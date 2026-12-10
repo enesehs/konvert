@@ -456,6 +456,10 @@ void MainWindow::setupConfigWatcher() {
 
 void MainWindow::reloadConfigToUi() {
     m_config.load();
+    applyConfigToUi();
+}
+
+void MainWindow::applyConfigToUi() {
 
     if (m_photoQualitySlider) {
         const QSignalBlocker blocker(m_photoQualitySlider);

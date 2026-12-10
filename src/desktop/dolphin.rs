@@ -229,7 +229,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Конвертировать в AVIF",
         icon: "konvert-image",
         cmd_args: "-t avif %F",
-        default_enabled: true,
+        default_enabled: false,
         min_urls: None,
     },
     ActionDef {
@@ -504,7 +504,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Сжать для Discord (20 МБ)",
         icon: "konvert-mail",
         cmd_args: "-t discord_20mb %F",
-        default_enabled: true,
+        default_enabled: false,
         min_urls: None,
     },
     ActionDef {
@@ -520,7 +520,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Сжать для эл. почты (25 МБ)",
         icon: "konvert-mail",
         cmd_args: "-t email_25mb %F",
-        default_enabled: true,
+        default_enabled: false,
         min_urls: None,
     },
     ActionDef {
@@ -584,7 +584,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Конвертировать в AV1",
         icon: "konvert-video",
         cmd_args: "-t av1 %F",
-        default_enabled: true,
+        default_enabled: false,
         min_urls: None,
     },
     ActionDef {
@@ -809,7 +809,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Конвертировать в видео",
         icon: "konvert-video",
         cmd_args: "-t audio-to-video %F",
-        default_enabled: true,
+        default_enabled: false,
         min_urls: None,
     },
     ActionDef {
@@ -907,7 +907,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Конвертировать UDF в PDF",
         icon: "konvert-document",
         cmd_args: "-t pdf %F",
-        default_enabled: true,
+        default_enabled: false,
         min_urls: None,
     },
     ActionDef {
@@ -923,7 +923,7 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
         name_ru: "Конвертировать UDF в текст",
         icon: "konvert-document",
         cmd_args: "-t txt %F",
-        default_enabled: true,
+        default_enabled: false,
         min_urls: None,
     },
     // DOCUMENTS - WORD

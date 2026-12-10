@@ -87,7 +87,7 @@ impl Default for GeneralConfig {
             naming_mode: "replace".to_string(),
             delete_original: false,
             skip_same_ext: false,
-            skip_if_larger: false,
+            skip_if_larger: true,
         }
     }
 }
@@ -1215,14 +1215,14 @@ lossless = true
     #[test]
     fn test_config_v060_fields_defaults_set_get_and_json_update() {
         let cfg = Config::default();
-        assert!(!cfg.general.skip_if_larger);
+        assert!(cfg.general.skip_if_larger);
         assert!(cfg.context_menu.dolphin_top_level);
         assert!(!cfg.context_menu.dolphin_flat_menu);
         assert!(cfg.context_menu.pinned_actions.is_empty());
 
         // Legacy TOML omitting new fields must retain defaults (including dolphin_top_level = true)
         let parsed: Config = toml::from_str(&minimal_toml("")).unwrap();
-        assert!(!parsed.general.skip_if_larger);
+        assert!(parsed.general.skip_if_larger);
         assert!(parsed.context_menu.dolphin_top_level);
         assert!(!parsed.context_menu.dolphin_flat_menu);
         assert!(parsed.context_menu.pinned_actions.is_empty());

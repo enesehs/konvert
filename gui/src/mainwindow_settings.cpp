@@ -291,6 +291,46 @@ QWidget* MainWindow::createSettingsTab() {
     });
     genLayout->addWidget(m_skipIfLargerCheck);
 
+    auto *revertRow = new QHBoxLayout();
+    revertRow->addStretch();
+    auto *revertDefaultsBtn = new QPushButton(
+        QIcon::fromTheme("edit-undo-symbolic"),
+        trKey("btn_revert_defaults", lang),
+        genWidget
+    );
+    connect(revertDefaultsBtn, &QPushButton::clicked, this, [this]() {
+        const QString activeLang = currentLanguage();
+        auto reply = QMessageBox::question(
+            this,
+            trKey("btn_revert_defaults", activeLang),
+            trKey("msg_revert_defaults_confirm", activeLang),
+            QMessageBox::Yes | QMessageBox::No
+        );
+        if (reply != QMessageBox::Yes) {
+            return;
+        }
+        const QString prevLang = activeLang;
+        const int prevTab = m_rootTabWidget ? m_rootTabWidget->currentIndex() : 0;
+        m_config.resetDefaults();
+        saveSettingsNow();
+        applyConfigToUi();
+        if (currentLanguage() != prevLang) {
+            QTimer::singleShot(0, this, [this, prevTab]() {
+                setupUi();
+                if (m_rootTabWidget && prevTab >= 0 && prevTab < m_rootTabWidget->count()) {
+                    m_rootTabWidget->setCurrentIndex(prevTab);
+                }
+            });
+        }
+        QMessageBox::information(
+            this,
+            trKey("btn_revert_defaults", currentLanguage()),
+            trKey("msg_revert_defaults_ok", currentLanguage())
+        );
+    });
+    revertRow->addWidget(revertDefaultsBtn);
+    genLayout->addLayout(revertRow);
+
     layout->addWidget(createCard(trKey("card_general_settings", lang), genWidget));
 
     // --- Card 2: Active Process Monitor (P3-11) ---

@@ -55,6 +55,7 @@ private:
     void checkIntegrationStatusAsync();
     void updateIntegrationBanner();
     void setupConfigWatcher();
+    void applyConfigToUi();
     void reloadConfigToUi();
     void flushSettingsSync();
     void runKonvertCommandAsync(QPushButton *btn, const QStringList &args, std::function<void(bool, const QString &)> onDone);

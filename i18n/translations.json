@@ -1166,6 +1166,30 @@
         "en": "Reset",
         "ru": "Сбросить"
       },
+      "btn_revert_defaults": {
+        "tr": "Varsayılanlara Sıfırla",
+        "de": "Auf Standardwerte zurücksetzen",
+        "fr": "Rétablir les paramètres par défaut",
+        "es": "Restablecer valores predeterminados",
+        "en": "Revert to Defaults",
+        "ru": "Сбросить настройки по умолчанию"
+      },
+      "msg_revert_defaults_confirm": {
+        "tr": "Tüm ayarlar ve sağ tık menü eylemleri fabrika varsayılanlarına döndürülsün mü?",
+        "de": "Möchten Sie alle Einstellungen und Kontextmenü-Aktionen auf die Standardwerte zurücksetzen?",
+        "fr": "Rétablir tous les paramètres et actions du menu contextuel par défaut ?",
+        "es": "¿Restablecer toda la configuración y acciones del menú contextual a los valores predeterminados?",
+        "en": "Reset all settings and context menu actions to factory defaults?",
+        "ru": "Сбросить все настройки и действия контекстного меню к значениям по умолчанию?"
+      },
+      "msg_revert_defaults_ok": {
+        "tr": "Tüm ayarlar varsayılan değerlere sıfırlandı ve bağlam menüleri güncellendi.",
+        "de": "Alle Einstellungen wurden auf die Standardwerte zurückgesetzt und die Kontextmenüs aktualisiert.",
+        "fr": "Tous les paramètres ont été réinitialisés et les menus contextuels synchronisés.",
+        "es": "Se restablecieron los valores predeterminados y se sincronizaron los menús contextuales.",
+        "en": "All settings have been reverted to defaults and context menus synchronized.",
+        "ru": "Все настройки сброшены к значениям по умолчанию, контекстные меню обновлены."
+      },
       "btn_pause_process": {
         "tr": "Duraklat",
         "de": "Pausieren",
