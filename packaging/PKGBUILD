@@ -1,6 +1,6 @@
 # Maintainer: enesehs <enesehs@protonmail.com>
 pkgname=konvert
-pkgver=0.5.2
+pkgver=0.6.0
 pkgrel=1
 pkgdesc="Fast, lightweight, native right-click file converter and optimizer for Linux (Dolphin, Nautilus, Nemo, Thunar)"
 arch=('x86_64' 'aarch64')
@@ -19,6 +19,8 @@ optdepends=(
     'libreoffice-fresh: DOCX/UDF to PDF conversion (soffice)'
     'potrace: Vector tracing for SVG output'
     'oxipng: Lossless PNG optimization'
+    'qpdf: PDF page split and reorder'
+    'python-nautilus: Dynamic cascading context menus in GNOME Files'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')

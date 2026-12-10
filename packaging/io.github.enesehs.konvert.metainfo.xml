@@ -61,6 +61,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.6.0" date="2026-12-10">
+      <description>
+        <p>Feature release 0.6.0 adding hierarchical context menus across all four desktop file managers (Dolphin TopLevel placement with pinned root actions and KIO 6.29 flat-menu option, GNOME Files nautilus-python cascading menus with hierarchical script fallback, Nemo actions-tree.json, and Thunar nested submenus), a one-shot Convert with Options dialog (--quick-convert) and cross-directory Batch Queue (--batch-add/--batch-open), mixed multi-media batch routing (--target-image/video/audio/doc/subtitle), 3GP video and SRT/VTT subtitle support, image rotation/flipping, PDF split/reorder, offline QR code decoding, EBU R128 audio normalization, lossless video muting, --skip-if-larger output guard, Trash-safe filename restoration, optional foreground --watch mode, first-launch missing integration detection, and full Russian Qt6 Settings GUI localization.</p>
+      </description>
+    </release>
     <release version="0.5.2" date="2026-12-01">
       <description>
         <p>Hardening and community feedback release 0.5.2 fixing lossy JXL cjxl distance compatibility and lossless JXL filenames, adding replace/append output naming mode, Trash-safe original cleanup (--delete-original) and same-extension skipping (--skip-same-ext), exposing Opus/FLAC/OGG/AAC/M4A audio context menu actions, updating the Discord preset to 20 MB, adding automated RPM packaging, unifying Rust/Qt6 i18n under a single JSON source, replacing simulated progress with honest indeterminate reporting, removing global overwrite/backup state, modularizing large files, and expanding real E2E audio/video and parser tests.</p>

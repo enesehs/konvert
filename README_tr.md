@@ -182,7 +182,7 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/ben
 | <img src="assets/icons/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Atomik Veri Güvenliği** | Geçici `.part` dosyaları ile atomik yazma, çakışma koruması (`_2`, `_3`) ve isteğe bağlı `.bak` yedekleme (`--backup`). |
 | <img src="assets/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Yeni Nesil Görsel Formatları** | JPEG XL (`.jxl`), AVIF, QOI, WebP, HEIC, ICO, BMP, TIFF, GIF desteği ve `potrace` ile SVG vektörel izleme (yoksa otomatik bitmap gömme yedeği). |
 | <img src="assets/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Belge ve PDF Araçları** | Tablo ve başlıkları koruyan doğrudan UDF (UYAP) ve DOCX -> PDF/TXT dönüşümü ve çoklu görselden PDF birleştirme. |
-| <img src="assets/icons/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Çok Dilli (i18n) Destek** | Komut satırı, `--doctor` ve çekirdek hata mesajları 9 dilde yerelleştirilmiştir (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Ayarlar arayüzü 5 dilde yerelleştirilmiş olup 9 dil seçimi sunar. |
+| <img src="assets/icons/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Çok Dilli (i18n) Destek** | Komut satırı, `--doctor` ve çekirdek hata mesajları 9 dilde yerelleştirilmiştir (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Ayarlar arayüzü **6 dilde (EN, TR, DE, FR, ES, RU)** yerelleştirilmiş olup 9 dil seçimi sunar. |
 
 ---
 
@@ -298,25 +298,38 @@ konvert -t svg foto.png                        # Raster görseli SVG vektör kon
 konvert -t resize_50 foto.png                  # Çözünürlüğü %50 küçült
 konvert -t resize_1080p foto.jpg               # Full HD (1920x1080) sınırına sığdır
 konvert -t strip-metadata foto.jpg             # EXIF, GPS ve sensör meta verilerini temizle
+konvert --rotate 90 foto.jpg                   # Görseli saat yönünde döndür (90, 180 veya 270)
+konvert --flip horizontal foto.png             # Görseli yatay veya dikey çevir
+konvert --decode-qr bilet.png                  # QR kodu çevrimdışı çöz ve panoya kopyala
 
-# ── Belge ve PDF Araçları ──────────────────────────────────────────────
+# ── Belge, PDF ve Altyazı Araçları ─────────────────────────────────────
 konvert --merge-pdf s1.png s2.jpg s3.webp      # Birden çok görseli tek bir PDF olarak birleştir
+konvert --split-pdf rapor.pdf                  # PDF'i sayfa başına ayrı dosyalara böl (<ad>_pages/)
+konvert --pdf-pages 1-3,5,r1 rapor.pdf         # PDF sayfalarını ayıkla veya yeniden sırala
 konvert -t pdf belge.udf                       # UDF (UYAP) belgesini doğrudan PDF'e çevir
 konvert -t txt belge.docx                      # DOCX belgesinden biçimlendirilmiş metin ve tablo çıkar
+konvert -t txt altyazi.srt                     # SRT/VTT altyazılarını temiz düz metne dönüştür
 
 # ── Video ve Ses Araçları ──────────────────────────────────────────────
 konvert -t gif video.mp4                        # Yüksek kaliteli iki geçişli paletli GIF üret
+konvert -t 3gp video.mp4                        # Mobil uyumlu 3GP (H.264 baseline + AAC)
 konvert -t extract-audio video.mp4              # Ses akışını MP3 olarak dışa aktar
+konvert -t remove-audio video.mp4               # Videoyu kayıpsız sessize al (-c:v copy -an)
 konvert --extract-frames video.mp4              # Video karelerini klasöre PNG olarak çıkar
+konvert -t normalize podcast.mp3                # EBU R128 (-16 LUFS) ses yüksekliği normalleştirme
 konvert -t audio-to-video sarki.mp3             # Sesten dalga formu görselleştirmeli MP4 video üret
 
-# ── Toplu İşleme, Tanılama ve Canlı İş Kontrolü ─────────────────────────
+# ── Karışık Medya, Toplu Kuyruk, İzleme Modu ve İş Kontrolü ────────────
 konvert -t webp -j 4 *.png                     # 4 CPU çekirdeği ile paralel toplu dönüşüm
+konvert --target-image webp --target-video mp4 --ignore-unsupported *  # Karışık seçimi türe göre yönlendir
 konvert -t mp4 --hwaccel auto video.mkv        # GPU donanım hızlandırma (VA-API / NVENC)
 konvert -r -t webp ./fotograflar               # Klasörleri özyinelemeli tara ve dönüştür
 konvert --dry-run -t webp *.jpg                 # Çıktı yollarını ve çakışma planını önizle
 konvert --backup -f -t png foto.jpg            # Otomatik .bak yedeği ile güvenli üzerine yazma
-konvert -t webp --skip-same-ext --delete-original *  # Aynı uzantılıları atla, dönüştürülen orijinalleri Çöp Kutusu'na taşı
+konvert -t webp --skip-same-ext --skip-if-larger --delete-original *  # Eşleşen/büyük çıktıları atla; orijinalleri Çöp'e taşı
+konvert --quick-convert foto.png video.mp4     # Tek seferlik "Seçeneklerle Dönüştür..." Qt6 penceresini aç
+konvert --batch-add *.png && konvert --batch-open  # Farklı klasörlerden dosyaları Toplu Kuyruk'ta biriktir
+konvert --watch ~/İndirilenler/Dönüştür --watch-interval 1500 -t webp  # Ön plan izleme klasörü otomatik dönüşümü
 konvert --doctor                               # Araç zincirini, GPU kodlayıcılarını ve ortamı doğrula
 konvert --check-update                          # GitHub güncellemelerini denetle
 konvert --pause                                # Arka planda süren işlemi duraklat
@@ -325,16 +338,32 @@ konvert --cancel                                # Arka planda süren işlemi gü
 konvert                                        # Qt6 Ayarlar Arayüzünü Aç
 ```
 
+> [!NOTE]
+> **İsteğe Bağlı İzleme Modu (`--watch`):** Konvert varsayılan olarak **hiçbir arka plan servisi (daemon) çalıştırmaz**. `--watch <DİZİN>`, yalnızca kullanıcı çalıştırdığında ön planda çalışan (2 yoklamalı boyut/mtime kararlılık denetimi ve girdi/çıktı tekilleştirmesi kullanan) bir klasör izleme modudur. Oturum açılışında otomatik izleme isterseniz `~/.config/systemd/user/konvert-watch.service` dosyasını oluşturabilirsiniz:
+> ```ini
+> [Unit]
+> Description=Konvert Watch Folder
+>
+> [Service]
+> ExecStart=/usr/bin/konvert --watch %h/Downloads/Convert --watch-interval 1500 -t webp --skip-if-larger
+> Restart=on-failure
+>
+> [Install]
+> WantedBy=default.target
+> ```
+> Ardından `systemctl --user enable --now konvert-watch.service` komutuyla etkinleştirin.
+
 ---
 
 ## Desteklenen Formatlar
 
 | Kategori | Girdi Formatları | Hedef Formatlar | Motor Yetenekleri |
 |---|---|---|---|
-| <img src="assets/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Fotoğraflar** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Otomatik Yönlendirme, EXIF Temizleme, %50 ve 1080p Yeniden Boyutlandırma, Çoklu Görselden PDF, Potrace SVG Vektörleme |
-| <img src="assets/icons/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videolar** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V | MP4, MKV, WebM, AV1, GIF | Discord 20 MB, E-posta 25 MB, Özel Hedef Boyutlandırma, Kayıpsız Metadata Temizleme, Kare/Ses Ayıklama, İki Geçişli GIF |
-| <img src="assets/icons/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Müzik / Ses** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Yapılandırılabilir Bit Hızı (`128k` - `320k`), Kayıpsız Metadata Temizleme, Dalga Formu Videoları (MP4) Üretimi |
-| <img src="assets/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Belgeler** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Çoklu DPI Sayfa Çizimi (36-1200 DPI), Ghostscript Optimizasyonu, DOCX/UDF Tablo, Metin ve HTML Çıkarımı |
+| <img src="assets/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Fotoğraflar** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Otomatik Yönlendirme, EXIF Temizleme, Döndürme (90°/180°/270°) & Çevirme, %50 ve 1080p Yeniden Boyutlandırma, Çoklu Görselden PDF, Potrace SVG Vektörleme, Çevrimdışı QR Kod Çözme |
+| <img src="assets/icons/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videolar** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1, 3GP, GIF | Discord 20 MB, E-posta 25 MB, Özel Hedef Boyutlandırma, Kayıpsız Metadata Temizleme, Kayıpsız Ses Kaldırma (`remove-audio`), Kare/Ses Ayıklama, İki Geçişli GIF |
+| <img src="assets/icons/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Müzik / Ses** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Yapılandırılabilir Bit Hızı (`128k` - `320k`), EBU R128 (`-16 LUFS`) Normalleştirme, Kayıpsız Metadata Temizleme, Dalga Formu Videoları (MP4) Üretimi |
+| <img src="assets/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Belgeler** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Çoklu DPI Sayfa Çizimi (36-1200 DPI), Ghostscript Optimizasyonu, PDF Sayfa Bölme ve Sıralama (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Tablo, Metin ve HTML Çıkarımı |
+| <img src="assets/icons/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Altyazılar** | SRT, VTT | TXT, SRT, VTT | Saf Rust ile Altyazı Format Dönüşümü ve Temiz Düz Metin Çıkarımı (Sıra Numarası, Zaman Damgası ve Etiket Temizleme) |
 
 ---
 
@@ -367,7 +396,7 @@ Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarla
 
 ## Bilinen Sorunlar
 
-- **GNOME Files (Nautilus) Sağ Tık Menü Hiyerarşisi:** GNOME Files üzerinde sağ tık betiklerinin alt menü hiyerarşisi ve gruplaması henüz istenilen yapıda değildir; yeniden düzenlenecektir.
+- **KDE Frameworks KIO 6.29.0 (Hata 524239):** KDE Frameworks / KIO `6.29.0` sürümünü (`6.30` öncesi) kullanan sistemlerde Dolphin alt menü görünümü veya Çöp Kutusu işlemleri [KDE Bug 524239](https://bugs.kde.org/show_bug.cgi?id=524239) hatasından etkilenebilir. Menü için geçici çözüm olarak `config.toml` içinde `context_menu.dolphin_flat_menu = true` ayarını etkinleştirin (veya **Ayarlar -> Masaüstü Entegrasyonu** altından **Dolphin alt menüsünü düzleştir** seçeneğini açın) ve KDE Frameworks >= `6.30` sürümüne güncelleyin.
 
 ---
 
@@ -383,12 +412,18 @@ Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarla
 - [x] Video ve ses için gerçek E2E dönüştürme testleri ile `magic-byte`, XML, DOCX ve UDF ayrıştırıcıları için edge-case/bozuk girdi testleri eklemek.
 - [x] Büyüyen dosyaları (`gui/src/mainwindow*.cpp`, `src/converter/{paths,detect,video/}`, `src/dispatcher/`) modülerleştirip kod yorumlarını İngilizce standardında toplamak.
 
-### v0.6.0 (Özellikler)
-- [ ] GNOME Files (Nautilus) sağ tık menü hiyerarşisini ve betik gruplamasını düzeltmek.
-- [ ] CLI ve sağ tık menülerinde görsel döndürme ve çevirme eylemleri (`rotate` 90°/180°/270°, `flip`).
-- [ ] Dolphin, Nemo, Thunar ve Nautilus için hiyerarşik sağ tık alt menüleri (`Dönüştür`, `Sıkıştır`, `Döndür / Düzenle`, `Ayıkla`).
-- [ ] İlk GUI açılışında eksik masaüstü entegrasyonlarını algılayıp tek tıkla `--install-all` kurulumu sunmak.
-- [ ] PDF sayfa bölme/sıralama araçları ve isteğe bağlı izlenen klasör (watch folder) otomatik dönüştürme modu.
+### v0.6.0 (Özellikler ve Deneyim)
+- [x] GNOME Files (Nautilus) sağ tık menü hiyerarşisini düzeltmek (`nautilus-python` `NESTED` basamaklı alt menüleri + hiyerarşik betik yedeği).
+- [x] CLI ve sağ tık menülerinde görsel döndürme ve çevirme eylemleri (`--rotate` 90°/180°/270°, `--flip` yatay/dikey).
+- [x] Dolphin (`X-KDE-Priority=TopLevel` + sabitlenen eylemler), Nemo (`actions-tree.json`), Thunar (`<submenu>`) ve Nautilus için hiyerarşik sağ tık alt menüleri (`Dönüştür`, `Sıkıştır`, `Döndür / Düzenle`, `Ayıkla`, `Araçlar`).
+- [x] İlk GUI açılışında eksik masaüstü entegrasyonlarını algılayıp tek tıkla `--install-all` kurulumu sunmak.
+- [x] PDF sayfa bölme/sıralama araçları (`--split-pdf`, `--pdf-pages`), çevrimdışı QR çözme (`--decode-qr`), EBU R128 ses normalleştirme (`-t normalize`), kayıpsız video sessize alma (`-t remove-audio`), altyazı dönüşümü (`.srt`/`.vtt` <-> `.txt`), `3GP` desteği ve isteğe bağlı ön plan `--watch` klasör izleme modu.
+- [x] Tek seferlik "Seçeneklerle Dönüştür..." penceresi (`--quick-convert`), klasörler arası Toplu Kuyruk (`--batch-add`/`--batch-open`), karışık medya yönlendirmesi (`--target-*`), `--skip-if-larger`, Çöp Kutusu uyumlu dosya adı koruma ve Rusça Qt6 Ayarlar arayüzü yerelleştirmesi.
+
+### v0.7.0 (Planlanan)
+- [ ] Kalan seçici dilleri (`it`, `zh`, `ja`) için Qt6 Ayarlar arayüzü yerelleştirmesi.
+- [ ] `konvert-settings` içinde isteğe bağlı sürükle-bırak toplu hazırlık sekmesi ve profil düzenleyici.
+- [ ] Ek kayıpsız PDF sayfa döndürme/filigran araçları ve donanım hızlandırmalı `AV1` / `HEVC` profil iyileştirmeleri.
 
 ---
 

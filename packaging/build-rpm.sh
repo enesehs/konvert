@@ -9,7 +9,7 @@ RPM_TOPDIR="${ROOT_DIR}/build-rpm-tmp"
 if [ -f "${ROOT_DIR}/VERSION" ]; then
     VERSION="$(tr -d 'v' < "${ROOT_DIR}/VERSION" | tr -d ' \n\r')"
 else
-    VERSION="0.5.2"
+    VERSION="0.6.0"
 fi
 PKG_NAME="konvert"
 RPM_ARCH="${RPM_ARCH:-$(uname -m)}"

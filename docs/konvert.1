@@ -1,4 +1,4 @@
-.TH KONVERT 1 "2026-12-01" "konvert 0.5.2" "User Commands"
+.TH KONVERT 1 "2026-12-10" "konvert 0.6.0" "User Commands"
 .SH NAME
 konvert \- fast, offline file converter and optimizer for Linux
 .SH SYNOPSIS
@@ -13,7 +13,8 @@ GUI.
 .SH OPTIONS
 .TP
 .BR \-t ", " \-\-target " " \fIFORMAT\fR
-Target format (webp, png, jpg, jxl, avif, mp4, mkv, webm, gif, mp3, wav, pdf, txt, ...).
+Target format or action (\fBwebp\fR, \fBpng\fR, \fBjpg\fR, \fBjxl\fR, \fBavif\fR, \fBmp4\fR, \fBmkv\fR, \fBwebm\fR, \fB3gp\fR, \fBgif\fR, \fBmp3\fR, \fBopus\fR, \fBflac\fR, \fBwav\fR, \fBnormalize\fR, \fBremove\-audio\fR, \fBpdf\fR, \fBtxt\fR, \fBsrt\fR, \fBvtt\fR, ...).
+Note: \fB\-t normalize\fR applies EBU R128 (\-16 LUFS) loudness normalization to audio; \fB\-t remove\-audio\fR losslessly mutes video streams; subtitles (\fI.srt\fR, \fI.vtt\fR) convert between \fBsrt\fR, \fBvtt\fR, and plain \fBtxt\fR.
 .TP
 .BR \-q ", " \-\-quality " " \fI1\-100\fR
 Lossy quality for images.
@@ -35,6 +36,9 @@ Move original input files to the desktop Trash (FreeDesktop Trash specification)
 .TP
 .BR \-\-skip\-same\-ext
 Skip input files whose extension already matches the target format (e.g. skip \fI.jpg\fR/\fI.jpeg\fR when converting to \fIjpg\fR).
+.TP
+.BR \-\-skip\-if\-larger
+Skip and discard outputs whose file size is greater than or equal to the input file (applies across single-file conversions and compressions without moving originals to Trash).
 .TP
 .BR \-\-dry\-run
 Preview output destinations and planned conversions without modifying files.
@@ -74,6 +78,39 @@ Remove EXIF/GPS metadata (images, video, audio).
 .TP
 .BR \-\-resize " " \fISPEC\fR
 Resize images: \fB50%\fR, \fB30\fR, \fB1080p\fR, \fB720p\fR.
+.TP
+.BR \-\-rotate " " \fIDEGREES\fR
+Rotate images clockwise by \fB90\fR, \fB180\fR, or \fB270\fR degrees.
+.TP
+.BR \-\-flip " " \fIAXIS\fR
+Flip images along an axis: \fBhorizontal\fR (\fBh\fR) or \fBvertical\fR (\fBv\fR).
+.TP
+.BR \-\-split\-pdf
+Split each page of a PDF into individual PDF files inside \fI<name>_pages/\fR (uses \fBqpdf\fR, \fBpdfseparate\fR, or Ghostscript fallback).
+.TP
+.BR \-\-pdf\-pages " " \fISPEC\fR
+Extract or reorder PDF pages into \fI<name>_reordered.pdf\fR using page ranges/tokens (e.g. \fB1\-3,5,r1\fR).
+.TP
+.BR \-\-decode\-qr
+Decode QR codes from an image completely offline, print the payload to stdout, and copy it to the desktop clipboard (\fBwl\-copy\fR/\fBxclip\fR/\fBxsel\fR).
+.TP
+.BR \-\-target\-image " " \fIFMT\fR
+Target format/action for image files in a mixed multi-media batch.
+.TP
+.BR \-\-target\-video " " \fIFMT\fR
+Target format/action for video files in a mixed multi-media batch.
+.TP
+.BR \-\-target\-audio " " \fIFMT\fR
+Target format/action for audio files in a mixed multi-media batch.
+.TP
+.BR \-\-target\-doc " " \fIFMT\fR
+Target format/action for document files in a mixed multi-media batch.
+.TP
+.BR \-\-target\-subtitle " " \fIFMT\fR
+Target format for subtitle files (\fI.srt\fR, \fI.vtt\fR) in a mixed multi-media batch (\fBtxt\fR, \fBsrt\fR, \fBvtt\fR).
+.TP
+.BR \-\-ignore\-unsupported
+Skip unsupported or untargeted files cleanly during mixed batch conversion instead of failing.
 .TP
 .BR \-\-extract\-frames
 Extract one PNG frame per second into \fI<name>_frames/\fR.
@@ -168,12 +205,51 @@ Binary command written to desktop action \fIExec\fR entries (e.g. \fB/usr/bin/ko
 .TP
 .BR \-s ", " \-\-settings
 Open the Qt6 settings GUI.
+.TP
+.B \-\-quick\-convert
+Open the one-shot Qt6 "Convert with Options..." dialog for the given files without modifying saved defaults.
+.TP
+.B \-\-batch\-add
+Append the given files to the persistent cross-directory batch queue (\fI~/.cache/konvert/batch_queue.json\fR).
+.TP
+.B \-\-batch\-list
+Print files currently stored in the cross-directory batch queue.
+.TP
+.B \-\-batch\-list\-json
+Print files currently stored in the cross-directory batch queue as JSON.
+.TP
+.B \-\-batch\-clear
+Remove all entries from the cross-directory batch queue.
+.TP
+.B \-\-batch\-open
+Open the Qt6 batch queue dialog pre-populated with queued files.
+.TP
+.BR \-\-watch " " \fIDIR\fR
+Watch a directory in the foreground (no background daemon) and automatically convert newly added, stabilized files using the specified target/options.
+.TP
+.BR \-\-watch\-interval " " \fIMS\fR
+Poll interval in milliseconds for \fB\-\-watch\fR mode (default: \fB1500\fR).
+.TP
+.B \-\-integration\-status\-json
+Print detected desktop file manager integration status as JSON.
 .SH EXAMPLES
 .nf
 konvert \-t webp photo.png
-konvert \-t mp4 \-\-target\-size 8mb video.mov
+konvert \-t mp4 \-\-target\-size 20mb video.mov
+konvert \-t 3gp \-\-skip\-if\-larger clip.mp4
+konvert \-\-rotate 90 photo.jpg
+konvert \-\-flip horizontal photo.png
+konvert \-\-split\-pdf report.pdf
+konvert \-\-pdf\-pages 1\-3,5,r1 report.pdf
+konvert \-\-decode\-qr ticket.png
+konvert \-t normalize podcast.mp3
+konvert \-t remove\-audio clip.mp4
+konvert \-t txt subtitles.srt
+konvert \-\-target\-image webp \-\-target\-video mp4 \-\-ignore\-unsupported *
+konvert \-\-quick\-convert photo.png video.mp4
+konvert \-\-batch\-add *.png && konvert \-\-batch\-open
+konvert \-\-watch ~/Downloads/Convert \-\-watch\-interval 1500 \-t webp
 konvert \-\-merge\-pdf page1.png page2.png
-konvert \-t mp3 video.mp4
 cat photo.jpg | konvert \-t webp \- > photo.webp
 konvert \-\-check\-deps
 .fi
