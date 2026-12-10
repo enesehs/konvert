@@ -433,7 +433,7 @@ Konvert is engineered around a zero-telemetry, 100% offline security posture. Be
 
 ## Contributing
 
-Contributions are welcome and appreciated! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`todo.md`](todo.md) before submitting changes.
+Contributions are welcome and appreciated! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting changes.
 
 ### Contribution Rules
 

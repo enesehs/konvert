@@ -429,7 +429,7 @@ Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarla
 
 ## Katkıda Bulunma
 
-Katkılarınız memnuniyetle karşılanır! Değişiklik göndermeden önce [`CONTRIBUTING.md`](../CONTRIBUTING.md) ve [`todo.md`](../todo.md) dosyalarına göz atın.
+Katkılarınız memnuniyetle karşılanır! Değişiklik göndermeden önce [`CONTRIBUTING.md`](../CONTRIBUTING.md) dosyasına göz atın.
 
 ### Katkı Kuralları
 
