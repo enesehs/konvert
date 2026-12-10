@@ -35,6 +35,8 @@
 #include <QSignalBlocker>
 #include <QThreadPool>
 #include <QMetaObject>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <cmath>
 
 #ifndef KONVERT_APP_VERSION
@@ -279,6 +281,16 @@ QWidget* MainWindow::createSettingsTab() {
     });
     genLayout->addWidget(m_skipSameExtCheck);
 
+    // Skip if output file is larger than original (Issue #9)
+    m_skipIfLargerCheck = new QCheckBox(trKey("lbl_skip_if_larger", lang), genWidget);
+    m_skipIfLargerCheck->setToolTip(trKey("tip_skip_if_larger", lang));
+    m_skipIfLargerCheck->setChecked(m_config.skipIfLarger);
+    connect(m_skipIfLargerCheck, &QCheckBox::toggled, this, [this](bool checked) {
+        m_config.skipIfLarger = checked;
+        saveSettings();
+    });
+    genLayout->addWidget(m_skipIfLargerCheck);
+
     layout->addWidget(createCard(trKey("card_general_settings", lang), genWidget));
 
     // --- Card 2: Active Process Monitor (P3-11) ---
@@ -348,6 +360,8 @@ QWidget* MainWindow::createSettingsTab() {
         const QString lang = currentLanguage();
         runKonvertCommandAsync(installBtn, {"--install-all"}, [this, lang](bool ok, const QString &out) {
             if (ok) {
+                m_missingManagers.clear();
+                updateIntegrationBanner();
                 QString msg = out.isEmpty() ? trKey("msg_install_ok", lang) : out;
                 QMessageBox::information(this, trKey("btn_install_integration", lang), msg);
             } else {
@@ -394,6 +408,99 @@ QWidget* MainWindow::createSettingsTab() {
     btnRow->addWidget(checkDepsBtn);
     btnRow->addStretch();
     deskLayout->addLayout(btnRow);
+
+    // Dolphin Menu Placement & Pinning (v0.6.0)
+    auto *dolphinRow = new QHBoxLayout();
+    auto *dolphinLbl = new QLabel(QString("<b>%1</b>").arg(trKey("lbl_dolphin_placement", lang)), deskWidget);
+    dolphinLbl->setToolTip(trKey("tip_dolphin_placement", lang));
+    dolphinRow->addWidget(dolphinLbl);
+
+    m_dolphinTopLevelCombo = new QComboBox(deskWidget);
+    dolphinLbl->setBuddy(m_dolphinTopLevelCombo);
+    m_dolphinTopLevelCombo->addItem(trKey("opt_dolphin_top_level", lang), true);
+    m_dolphinTopLevelCombo->addItem(trKey("opt_dolphin_submenu", lang), false);
+    m_dolphinTopLevelCombo->setToolTip(trKey("tip_dolphin_placement", lang));
+    const int placementIdx = m_dolphinTopLevelCombo->findData(m_config.dolphinTopLevel);
+    m_dolphinTopLevelCombo->setCurrentIndex(placementIdx >= 0 ? placementIdx : 0);
+    connect(m_dolphinTopLevelCombo, &QComboBox::currentIndexChanged, this, [this](int idx) {
+        if (!m_dolphinTopLevelCombo || idx < 0) return;
+        m_config.dolphinTopLevel = m_dolphinTopLevelCombo->itemData(idx).toBool();
+        saveSettings();
+    });
+    dolphinRow->addWidget(m_dolphinTopLevelCombo);
+    dolphinRow->addStretch();
+    deskLayout->addLayout(dolphinRow);
+
+    m_dolphinFlatMenuCheck = new QCheckBox(trKey("lbl_dolphin_flat_menu", lang), deskWidget);
+    m_dolphinFlatMenuCheck->setToolTip(trKey("tip_dolphin_flat_menu", lang));
+    m_dolphinFlatMenuCheck->setChecked(m_config.dolphinFlatMenu);
+    connect(m_dolphinFlatMenuCheck, &QCheckBox::toggled, this, [this](bool checked) {
+        m_config.dolphinFlatMenu = checked;
+        saveSettings();
+    });
+    deskLayout->addWidget(m_dolphinFlatMenuCheck);
+
+    auto *pinRow = new QHBoxLayout();
+    auto *pinBtn = new QPushButton(
+        QIcon::fromTheme("pin-symbolic", QIcon::fromTheme("bookmark-new-symbolic")),
+        trKey("btn_pin_actions", lang),
+        deskWidget
+    );
+    connect(pinBtn, &QPushButton::clicked, this, [this]() {
+        const QString activeLang = currentLanguage();
+        QDialog dlg(this);
+        dlg.setWindowTitle(trKey("dlg_pin_actions_title", activeLang));
+        dlg.resize(440, 460);
+
+        auto *dlgLayout = new QVBoxLayout(&dlg);
+        auto *descLbl = new QLabel(trKey("dlg_pin_actions_desc", activeLang), &dlg);
+        descLbl->setWordWrap(true);
+        dlgLayout->addWidget(descLbl);
+
+        QList<QCheckBox*> pinChecks;
+        if (m_config.enabledActions.isEmpty()) {
+            auto *emptyLbl = new QLabel(trKey("dlg_pin_actions_empty", activeLang), &dlg);
+            emptyLbl->setWordWrap(true);
+            dlgLayout->addWidget(emptyLbl);
+        } else {
+            auto *pinScroll = new QScrollArea(&dlg);
+            pinScroll->setWidgetResizable(true);
+            auto *listWidget = new QWidget(pinScroll);
+            auto *listLayout = new QVBoxLayout(listWidget);
+            listLayout->setSpacing(6);
+
+            for (const QString &id : m_config.enabledActions) {
+                auto *cb = new QCheckBox(AppTranslator::trActionLabel(id, activeLang), listWidget);
+                cb->setProperty("actionId", id);
+                cb->setToolTip(AppTranslator::trActionDesc(id, activeLang));
+                cb->setChecked(m_config.pinnedActions.contains(id));
+                listLayout->addWidget(cb);
+                pinChecks.append(cb);
+            }
+            listLayout->addStretch();
+            pinScroll->setWidget(listWidget);
+            dlgLayout->addWidget(pinScroll, 1);
+        }
+
+        auto *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+        connect(buttonBox, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+        connect(buttonBox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+        dlgLayout->addWidget(buttonBox);
+
+        if (dlg.exec() == QDialog::Accepted && !pinChecks.isEmpty()) {
+            QStringList pinned;
+            for (QCheckBox *cb : pinChecks) {
+                if (cb->isChecked()) {
+                    pinned.append(cb->property("actionId").toString());
+                }
+            }
+            m_config.pinnedActions = pinned;
+            saveSettings();
+        }
+    });
+    pinRow->addWidget(pinBtn);
+    pinRow->addStretch();
+    deskLayout->addLayout(pinRow);
 
     m_depsStatusEdit = new QPlainTextEdit(deskWidget);
     m_depsStatusEdit->setReadOnly(true);
