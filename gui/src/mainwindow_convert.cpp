@@ -51,7 +51,8 @@ QWidget* MainWindow::createConvertTab() {
     layout->setSpacing(8);
 
     auto *catTabs = new QTabWidget(container);
-    catTabs->setStyleSheet("QTabWidget::pane { border: 1px solid palette(midlight); border-radius: 6px; }");
+    catTabs->setDocumentMode(true);
+    catTabs->setStyleSheet("QTabWidget::pane { border: none; }");
 
     catTabs->addTab(createPhotosTab(), trKey("cat_photos", lang));
     catTabs->addTab(createVideosTab(), trKey("cat_videos", lang));

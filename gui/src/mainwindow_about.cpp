@@ -87,7 +87,8 @@ QWidget* MainWindow::createAboutTab() {
 
     // 2. Authentic KDE About Sub-Tabs (KAboutApplicationDialog Style)
     auto *aboutTabs = new QTabWidget(container);
-    aboutTabs->setStyleSheet("QTabWidget::pane { border: 1px solid palette(midlight); border-radius: 6px; }");
+    aboutTabs->setDocumentMode(true);
+    aboutTabs->setStyleSheet("QTabWidget::pane { border: none; }");
 
     // --- SUB-TAB 1: ABOUT (HAKKINDA) ---
     auto *infoWidget = new QWidget();
@@ -135,14 +136,17 @@ QWidget* MainWindow::createAboutTab() {
     authorsLayout->setSpacing(12);
 
     auto *authorBox = new QFrame(authorsWidget);
-    authorBox->setFrameShape(QFrame::StyledPanel);
-    authorBox->setStyleSheet("QFrame { border: 1px solid palette(midlight); border-radius: 6px; background-color: palette(base); padding: 10px; }");
+    authorBox->setObjectName("authorBox");
+    authorBox->setFrameShape(QFrame::NoFrame);
+    authorBox->setStyleSheet("QFrame#authorBox { border: none; border-radius: 8px; background-color: palette(alternate-base); padding: 12px; }");
     auto *authorBoxLayout = new QVBoxLayout(authorBox);
-    authorBoxLayout->setSpacing(4);
+    authorBoxLayout->setSpacing(6);
     auto *lblAuthTitle = new QLabel(QString("<b>%1</b>").arg(trKey("about_author_title", lang)), authorBox);
     auto *lblAuthDetail = new QLabel(
         QString(
-            "<b>enesehs</b> &lt;<a href='https://enesehs.dev'>https://enesehs.dev</a>&gt;<br>"
+            "<b>Enes Hacısağır</b> (enesehs)<br>"
+            "<a href='https://enesehs.dev'>enesehs.dev</a> &bull; "
+            "<a href='https://github.com/enesehs'>github.com/enesehs</a><br>"
             "<span style='font-size: 0.92em; opacity: 0.8;'>%1</span>"
         ).arg(trKey("about_author_desc", lang)),
         authorBox
@@ -199,7 +203,7 @@ QWidget* MainWindow::createAboutTab() {
     licBrowser->setReadOnly(true);
     licBrowser->setOpenExternalLinks(true);
     licBrowser->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    licBrowser->setStyleSheet("QTextBrowser { border: 1px solid palette(midlight); border-radius: 6px; padding: 10px; background-color: palette(base); font-size: 0.88em; }");
+    licBrowser->setStyleSheet("QTextBrowser { border: none; border-radius: 6px; padding: 10px; background-color: palette(alternate-base); font-size: 0.88em; }");
     licBrowser->setPlainText(
         "GNU GENERAL PUBLIC LICENSE\n"
         "Version 3, 29 June 2007\n\n"

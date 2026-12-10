@@ -100,25 +100,29 @@ QWidget* MainWindow::createHistoryTab() {
 
     // File Preview & Location Panel
     m_previewPanel = new QWidget(container);
+    m_previewPanel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
+    m_previewPanel->setMaximumHeight(112);
     auto *previewLayout = new QHBoxLayout(m_previewPanel);
-    previewLayout->setContentsMargins(6, 6, 6, 6);
-    previewLayout->setSpacing(14);
+    previewLayout->setContentsMargins(4, 4, 4, 4);
+    previewLayout->setSpacing(12);
 
     m_previewThumbLabel = new QLabel(m_previewPanel);
-    m_previewThumbLabel->setFixedSize(80, 80);
+    m_previewThumbLabel->setFixedSize(72, 72);
     m_previewThumbLabel->setAlignment(Qt::AlignCenter);
-    m_previewThumbLabel->setStyleSheet("border: 1px solid palette(midlight); border-radius: 6px; background-color: palette(base);");
+    m_previewThumbLabel->setStyleSheet("border: none; border-radius: 6px; background-color: palette(base);");
     previewLayout->addWidget(m_previewThumbLabel);
 
     auto *infoLayout = new QVBoxLayout();
     infoLayout->setSpacing(4);
     m_previewTitleLabel = new QLabel(trKey("lbl_preview_select", lang), m_previewPanel);
-    m_previewTitleLabel->setWordWrap(true);
+    m_previewTitleLabel->setWordWrap(false);
+    m_previewTitleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     infoLayout->addWidget(m_previewTitleLabel);
 
     m_previewPathLabel = new QLabel("", m_previewPanel);
     m_previewPathLabel->setStyleSheet("color: palette(placeholder-text); font-size: 0.88em;");
-    m_previewPathLabel->setWordWrap(true);
+    m_previewPathLabel->setWordWrap(false);
+    m_previewPathLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     infoLayout->addWidget(m_previewPathLabel);
 
     auto *btnRow = new QHBoxLayout();
@@ -305,8 +309,13 @@ void MainWindow::onHistorySelectionChanged() {
                     ? trKey("lbl_preview_no_path", lang)
                     : trKey("lbl_preview_missing", lang)
             );
+            m_previewTitleLabel->setToolTip(QString());
         }
-        if (m_previewPathLabel) m_previewPathLabel->setText(m_selectedOutputPath);
+        if (m_previewPathLabel) {
+            const int maxW = qMax(240, m_previewPathLabel->width() > 0 ? m_previewPathLabel->width() : 460);
+            m_previewPathLabel->setText(QFontMetrics(m_previewPathLabel->font()).elidedText(m_selectedOutputPath, Qt::ElideMiddle, maxW));
+            m_previewPathLabel->setToolTip(m_selectedOutputPath);
+        }
         if (m_previewThumbLabel) m_previewThumbLabel->clear();
         if (m_previewOpenBtn) m_previewOpenBtn->setEnabled(false);
         if (m_previewDolphinBtn) m_previewDolphinBtn->setEnabled(false);
@@ -318,12 +327,17 @@ void MainWindow::onHistorySelectionChanged() {
     const QString sizeText = m_historyTable->item(row, 4) ? m_historyTable->item(row, 4)->text() : "";
 
     if (m_previewTitleLabel) {
+        const int maxTitleW = qMax(220, (m_previewTitleLabel->width() > 0 ? m_previewTitleLabel->width() : 420) - 90);
+        const QString elidedName = QFontMetrics(m_previewTitleLabel->font()).elidedText(fi.fileName(), Qt::ElideMiddle, maxTitleW);
         m_previewTitleLabel->setText(
-            QString("<b>%1</b> (%2)").arg(fi.fileName().toHtmlEscaped(), sizeText.toHtmlEscaped())
+            QString("<b>%1</b> (%2)").arg(elidedName.toHtmlEscaped(), sizeText.toHtmlEscaped())
         );
+        m_previewTitleLabel->setToolTip(fi.fileName());
     }
     if (m_previewPathLabel) {
-        m_previewPathLabel->setText(m_selectedOutputPath);
+        const int maxW = qMax(240, m_previewPathLabel->width() > 0 ? m_previewPathLabel->width() : 460);
+        m_previewPathLabel->setText(QFontMetrics(m_previewPathLabel->font()).elidedText(m_selectedOutputPath, Qt::ElideMiddle, maxW));
+        m_previewPathLabel->setToolTip(m_selectedOutputPath);
     }
 
     const quint64 reqId = ++m_previewRequestId;

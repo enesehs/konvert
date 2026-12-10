@@ -101,29 +101,25 @@ QString MainWindow::currentLanguage() const {
 QWidget* MainWindow::createCard(const QString &title, QWidget *contentWidget) {
     auto *frame = new QFrame(this);
     frame->setObjectName("konvertCard");
-    frame->setFrameShape(QFrame::StyledPanel);
+    frame->setFrameShape(QFrame::NoFrame);
     frame->setStyleSheet(
         "QFrame#konvertCard { "
-        "  border: 1px solid palette(midlight); "
+        "  border: none; "
         "  border-radius: 8px; "
         "  background-color: palette(alternate-base); "
-        "  margin-top: 4px; "
-        "  margin-bottom: 8px; "
+        "  margin-top: 2px; "
+        "  margin-bottom: 6px; "
         "}"
     );
 
     auto *layout = new QVBoxLayout(frame);
     layout->setContentsMargins(16, 14, 16, 14);
+    layout->setSpacing(8);
 
     if (!title.isEmpty()) {
         auto *lblTitle = new QLabel(QString("<b>%1</b>").arg(title.toHtmlEscaped()), frame);
-        lblTitle->setStyleSheet("font-size: 1.0em; border: none; background: transparent;");
+        lblTitle->setStyleSheet("font-size: 1.02em; border: none; background: transparent; margin-bottom: 2px;");
         layout->addWidget(lblTitle);
-
-        auto *sep = new QFrame(frame);
-        sep->setFrameShape(QFrame::HLine);
-        sep->setStyleSheet("background-color: palette(midlight); max-height: 1px; margin-bottom: 8px; border: none;");
-        layout->addWidget(sep);
     }
 
     layout->addWidget(contentWidget);
@@ -260,7 +256,8 @@ void MainWindow::setupUi() {
     updateIntegrationBanner();
 
     m_rootTabWidget = new QTabWidget(this);
-    m_rootTabWidget->setStyleSheet("QTabWidget::pane { border: 1px solid palette(midlight); border-radius: 6px; }");
+    m_rootTabWidget->setDocumentMode(true);
+    m_rootTabWidget->setStyleSheet("QTabWidget::pane { border: none; }");
 
     m_rootTabWidget->addTab(createConvertTab(), QIcon::fromTheme("document-edit-symbolic"), trKey("tab_convert", lang));
     const int historyTabIndex = m_rootTabWidget->addTab(createHistoryTab(), QIcon::fromTheme("view-history-symbolic"), trKey("tab_history", lang));

@@ -508,7 +508,7 @@ QWidget* MainWindow::createSettingsTab() {
     m_depsStatusEdit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     m_depsStatusEdit->setMinimumHeight(180);
     m_depsStatusEdit->setMaximumHeight(320);
-    m_depsStatusEdit->setStyleSheet("QPlainTextEdit { background: palette(base); border: 1px solid palette(midlight); border-radius: 4px; padding: 8px; }");
+    m_depsStatusEdit->setStyleSheet("QPlainTextEdit { background: palette(base); border: none; border-radius: 6px; padding: 8px; }");
     m_depsStatusEdit->setVisible(false);
     deskLayout->addWidget(m_depsStatusEdit);
 
