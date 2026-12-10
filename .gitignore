@@ -2,6 +2,8 @@
 debug/
 /gui/build/
 gui/build/
+/dolphin-plugin/build/
+dolphin-plugin/build/
 *.o
 *.a
 *.so
