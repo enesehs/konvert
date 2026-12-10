@@ -5,6 +5,37 @@ All notable changes to **Konvert** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-10
+
+### Added
+- **Russian Qt6 Settings GUI Localization & Localized History Status:** Completed full Russian (`ru`) translations across the Qt6 Settings GUI (`gui/src/translator.h`), action labels/descriptions, and localized History status tags under `i18n/translations.json` (expanding Qt6 GUI localization from 5 to 6 languages: EN, TR, DE, FR, ES, RU) (#3, thanks @cheack).
+- **One-Shot "Convert with Options..." Dialog (`--quick-convert`) & Cross-Directory Batch Queue (`--batch-add` / `--batch-open`):** Added a native Qt6 Breeze dialog for per-category target selection, one-shot quality/CRF/naming/Trash/skip overrides without altering saved defaults (#2, thanks @Nanainainai), and a `flock`-safe persistent JSON batch queue (`--batch-add`, `--batch-list`, `--batch-list-json`, `--batch-clear`, `--batch-open`) for collecting files across multiple directories (#5, thanks @Nanainainai).
+- **Mixed Multi-Media Selection & `3GP` Video Support:** Added per-category batch routing flags (`--target-image`, `--target-video`, `--target-audio`, `--target-doc`, `--target-subtitle`, `--ignore-unsupported`) plus `konvert_mixed.desktop` for multi-type selections, and full `3GP`/`3G2` detection and encoding (`libx264` baseline level 3.0 + AAC) (#4, thanks @Nanainainai).
+- **Skip Larger Outputs (`--skip-if-larger` / `general.skip_if_larger`):** Discards newly generated outputs that are larger than or equal to the input file across all single-file conversions and compressions (including `compress_pdf_with_options`), keeping the original intact without Trash removal (#9, thanks @Nanainainai).
+- **Hierarchical Menus Across All Four File Managers:**
+  - **KDE Dolphin:** Top-level right-click placement (`X-KDE-Priority=TopLevel`), configurable pinned root actions (`context_menu.pinned_actions`), `_SEPARATOR_` grouping (`Convert`, `Compress`, `Transform`, `Extract`, `Tools`), and `context_menu.dolphin_flat_menu` toggle for KDE Frameworks KIO 6.29 Bug 524239 (#7, thanks @sbstn87 and @Nanainainai).
+  - **GNOME Files (Nautilus):** Daemon-less `nautilus-python` `NESTED` cascading submenu extension (`konvert_nautilus.py`) reading `config.toml` live, plus a hierarchical `Konvert/{Convert,Compress,Transform,Extract,Tools}/` script fallback.
+  - **Cinnamon Nemo:** Structured `actions-tree.json` submenu management (`sync_nemo_actions_tree`) preserving non-Konvert user nodes with `.bak` backup and clean uninstall.
+  - **XFCE Thunar:** Nested `<submenu>Konvert/{Group}</submenu>` hierarchy in `uca.xml`.
+- **Image Rotation & Flipping:** Added `--rotate <90|180|270>` and `--flip <horizontal|vertical|h|v>` (plus `-t rotate-90|180|270`, `-t flip-h|flip-v`) using in-memory `image-rs` and ImageMagick fallback for SVG/HEIC/HEIF/JXL/AVIF.
+- **PDF Split & Page Reorder:** Added `--split-pdf` (`qpdf --split-pages=1` -> `pdfseparate` -> Ghostscript fallback) and `--pdf-pages <SPEC>` (`qpdf` -> Ghostscript fallback) with strict page-spec validation and optional `qpdf` detection in `--doctor`.
+- **Offline QR Code Decoder (`--decode-qr`):** Added offline QR decoding via `rqrr` that prints decoded payloads to stdout and copies them to the clipboard (`wl-copy` / `xclip` / `xsel`) without touching or trashing the source image.
+- **EBU R128 Audio Normalization & Lossless Video Mute:** Added `-t normalize` (`loudnorm=I=-16:TP=-1.5:LRA=11`) for audio and `-t remove-audio` (`-c:v copy -an`) for lossless video muting.
+- **Subtitle Conversion (`.srt` / `.vtt` <-> `.txt`):** Pure-Rust conversion between `.srt`, `.vtt`, and clean plain `.txt` (stripping cue indices, timestamps, `WEBVTT`/`NOTE` headers, and formatting tags).
+- **First-Launch Missing Integration Banner:** Added `--integration-status-json` and a non-intrusive Qt6 Settings banner that detects unconfigured file managers and offers one-click `--install-all` setup.
+- **Optional Foreground Watch Folder Mode (`--watch` / `--watch-interval`):** Opt-in foreground folder watcher with 2-poll size+mtime stability checks, hidden/temp file filtering, input/output deduplication, and `SIGINT`/`SIGTERM` handling (zero background daemon by default).
+
+### Changed
+- **Benchmark Fidelity & Precision Upgrade (`scripts/benchmark.py`):** Fixed the JXL lossless path, corrected size delta formatting (`fmt_delta_pct`), switched timings to millisecond precision with `files/s` and `MB/s` throughput, added pixel-exact `magick compare` / PCM SHA-256 lossless verification, expanded audio/video coverage, and added `--quick` / `--json` modes.
+- **Repository `tests/` Cleanup:** Relocated `tests/config_regression.rs` tests into `src/config.rs`, replaced the `orientation_6.jpg` binary fixture with a pure-Rust EXIF JPEG generator in `src/converter/image.rs`, and untracked the legacy `tests/` fixture files from Git.
+
+### Fixed
+- **Trash-Safe Filename Preservation (#8, thanks @Nanainainai):** Restores clean original filenames (e.g. `photo.jpg` instead of `photo_compressed.jpg` or `photo_rotated.jpg`) after `--delete-original` successfully moves the original file to the desktop Trash during in-place or suffixed conversions/compressions.
+- **Dolphin Top-Level Placement & KIO 6.29 Diagnostics (#7, thanks @sbstn87, @Nanainainai):** Moved Dolphin actions out of the nested `Actions` menu to top-level right-click placement by default, added root action pinning, and added a non-failing `konvert --doctor` warning for KDE Frameworks `6.29.*` KIO Bug 524239.
+
+### Community & Thanks
+Thanks to @cheack (#3), @sbstn87 (#7), and @Nanainainai (#2, #4, #5, #7, #8, #9) for bug reports, UX feedback, and localization contributions.
+
 ## [0.5.2] - 2026-12-01
 
 ### Added

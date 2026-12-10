@@ -186,7 +186,7 @@ Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.
 | <img src="assets/icons/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Atomic Data Safety** | All file writes use temporary `.part` files with atomic commits, collision avoidance (`_2`, `_3`), and optional `.bak` backups (`--backup`). |
 | <img src="assets/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Next-Gen Image Formats** | Native support for JPEG XL (`.jxl`), AVIF, QOI, WebP, HEIC, ICO, BMP, TIFF, GIF, and raster-to-SVG contour tracing via `potrace` (with automatic bitmap embed fallback). |
 | <img src="assets/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Document & PDF Tools** | Direct UDF (UYAP) and DOCX to PDF/TXT conversions with structural table and header extraction, plus multi-image PDF merge. |
-| <img src="assets/icons/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, and core engine errors localized in 9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Settings GUI localized in 5 languages with a 9-language selector. |
+| <img src="assets/icons/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, and core engine errors localized in 9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Settings GUI localized in **6 languages (EN, TR, DE, FR, ES, RU)** with a 9-language selector. |
 
 ---
 
@@ -302,25 +302,38 @@ konvert -t svg photo.png                       # Vectorize raster image to SVG c
 konvert -t resize_50 photo.png                 # Downscale resolution by 50%
 konvert -t resize_1080p photo.jpg              # Fit within Full HD (1920x1080) bounds
 konvert -t strip-metadata photo.jpg            # Strip EXIF, GPS, and sensor metadata
+konvert --rotate 90 photo.jpg                  # Rotate image clockwise (90, 180, or 270)
+konvert --flip horizontal photo.png            # Flip image horizontally or vertically
+konvert --decode-qr ticket.png                 # Decode QR code offline and copy to clipboard
 
-# ── Document & PDF Tools ───────────────────────────────────────────────
+# ── Document, PDF & Subtitle Tools ─────────────────────────────────────
 konvert --merge-pdf p1.png p2.jpg p3.webp     # Merge multiple images into a single PDF
+konvert --split-pdf report.pdf                 # Split PDF into per-page files (<name>_pages/)
+konvert --pdf-pages 1-3,5,r1 report.pdf        # Extract or reorder PDF pages
 konvert -t pdf document.udf                    # Convert UDF document directly to PDF
 konvert -t txt document.docx                   # Extract formatted text and tables from DOCX
+konvert -t txt subtitles.srt                   # Convert SRT/VTT subtitles to clean plain text
 
 # ── Video & Audio Utilities ────────────────────────────────────────────
 konvert -t gif video.mp4                       # High-quality two-pass palette GIF
+konvert -t 3gp video.mp4                       # Mobile-compatible 3GP (H.264 baseline + AAC)
 konvert -t extract-audio video.mp4             # Extract audio stream as MP3
+konvert -t remove-audio video.mp4              # Losslessly mute video stream (-c:v copy -an)
 konvert --extract-frames video.mp4             # Extract video frames into folder as PNGs
+konvert -t normalize podcast.mp3               # EBU R128 (-16 LUFS) audio loudness normalization
 konvert -t audio-to-video song.mp3             # Generate waveform MP4 video from audio
 
-# ── Batch Processing, Diagnostics & Live Job Control ──────────────────
+# ── Mixed Multi-Media, Batch Queue, Watch Mode & Job Control ───────────
 konvert -t webp -j 4 *.png                    # Parallel batch conversion with 4 CPU threads
+konvert --target-image webp --target-video mp4 --ignore-unsupported *  # Route mixed media by type
 konvert -t mp4 --hwaccel auto video.mkv        # GPU hardware acceleration (VA-API / NVENC)
 konvert -r -t webp ./photos                    # Recursively scan and convert directories
 konvert --dry-run -t webp *.jpg                # Preview output paths and collision plan
 konvert --backup -f -t png photo.jpg           # Overwrite safely with automatic .bak backup
-konvert -t webp --skip-same-ext --delete-original *  # Skip existing WebPs and move converted originals to Trash
+konvert -t webp --skip-same-ext --skip-if-larger --delete-original *  # Skip matching/larger outputs; Trash originals
+konvert --quick-convert photo.png video.mp4    # Open one-shot "Convert with Options..." Qt6 dialog
+konvert --batch-add *.png && konvert --batch-open  # Collect files across folders into Batch Queue
+konvert --watch ~/Downloads/Convert --watch-interval 1500 -t webp  # Foreground watch-folder auto-conversion
 konvert --doctor                               # Verify toolchains, GPU encoders, and environment
 konvert --check-update                         # Check GitHub releases for software updates
 konvert --pause                                # Pause ongoing background conversion
@@ -329,16 +342,32 @@ konvert --cancel                               # Safely cancel ongoing backgroun
 konvert                                        # Open Qt6 Settings GUI
 ```
 
+> [!NOTE]
+> **Opt-in Watch Mode (`--watch`):** Konvert runs **zero background daemon by default**. `--watch <DIR>` is an opt-in foreground watcher (with 2-poll size/mtime stability checks and input/output deduplication). If you want automatic background watching on login, create a user unit at `~/.config/systemd/user/konvert-watch.service`:
+> ```ini
+> [Unit]
+> Description=Konvert Watch Folder
+>
+> [Service]
+> ExecStart=/usr/bin/konvert --watch %h/Downloads/Convert --watch-interval 1500 -t webp --skip-if-larger
+> Restart=on-failure
+>
+> [Install]
+> WantedBy=default.target
+> ```
+> Then enable it with `systemctl --user enable --now konvert-watch.service`.
+
 ---
 
 ## Supported Formats
 
 | Category | Input Formats | Target Formats | Engine Capabilities |
 |---|---|---|---|
-| <img src="assets/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Photos** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Auto-Orientation, EXIF Stripping, 50% & 1080p Resizing, Multi-Image PDF Merge, Potrace SVG Vector Tracing |
-| <img src="assets/icons/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videos** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V | MP4, MKV, WebM, AV1, GIF | Discord 20 MB, Email 25 MB, Custom Target Sizing, Lossless Metadata Stripping, Frame & Audio Extraction, Two-Pass GIF |
-| <img src="assets/icons/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Audio** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Configurable Bitrates (`128k` to `320k`), Lossless Metadata Stripping, Waveform Video (MP4) Generation |
-| <img src="assets/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Documents** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Multi-DPI Page Rendering (36-1200 DPI), Ghostscript Optimization, DOCX/UDF Table, Text & HTML Extraction |
+| <img src="assets/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Photos** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Auto-Orientation, EXIF Stripping, Rotate (90°/180°/270°) & Flip, 50% & 1080p Resizing, Multi-Image PDF Merge, Potrace SVG Vector Tracing, Offline QR Code Decode |
+| <img src="assets/icons/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videos** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1, 3GP, GIF | Discord 20 MB, Email 25 MB, Custom Target Sizing, Lossless Metadata Stripping, Lossless Video Mute (`remove-audio`), Frame & Audio Extraction, Two-Pass GIF |
+| <img src="assets/icons/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Audio** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Configurable Bitrates (`128k` to `320k`), EBU R128 (`-16 LUFS`) Normalization, Lossless Metadata Stripping, Waveform Video (MP4) Generation |
+| <img src="assets/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Documents** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Multi-DPI Page Rendering (36-1200 DPI), Ghostscript Optimization, PDF Split & Page Reorder (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Table, Text & HTML Extraction |
+| <img src="assets/icons/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Subtitles** | SRT, VTT | TXT, SRT, VTT | Pure-Rust Subtitle Format Conversion and Clean Plain-Text Extraction (Cue, Timestamp & Tag Stripping) |
 
 ---
 
@@ -371,7 +400,7 @@ Konvert is engineered around a zero-telemetry, 100% offline security posture. Be
 
 ## Known Issues
 
-- **GNOME Files (Nautilus) Context Menu Hierarchy:** Right-click script grouping and submenu hierarchy in GNOME Files (Nautilus) is not yet structured as intended and is queued for redesign.
+- **KDE Frameworks KIO 6.29.0 (Bug 524239):** On systems running KDE Frameworks / KIO `6.29.0` (before `6.30`), Dolphin submenu rendering or Trash operations may trigger [KDE Bug 524239](https://bugs.kde.org/show_bug.cgi?id=524239). As a menu workaround, enable `context_menu.dolphin_flat_menu = true` in `config.toml` (or toggle **Flatten Dolphin submenu** in **Settings -> Desktop Integration**), and upgrade to KDE Frameworks >= `6.30` when available.
 
 ---
 
@@ -387,12 +416,18 @@ Konvert is engineered around a zero-telemetry, 100% offline security posture. Be
 - [x] Add real E2E audio/video transcode tests and malformed/edge-case parser tests for magic-byte, XML, DOCX, and UDF handling.
 - [x] Modularize large source files (`gui/src/mainwindow*.cpp`, `src/converter/{paths,detect,video/}`, `src/dispatcher/`) and standardize code comments in English.
 
-### v0.6.0 (Features)
-- [ ] Fix GNOME Files (Nautilus) right-click context menu hierarchy and script grouping.
-- [ ] Image rotation and transform actions (`rotate` 90°/180°/270°, `flip`) in CLI and context menus.
-- [ ] Hierarchical right-click submenus (`Convert`, `Compress`, `Transform`, `Extract`) for Dolphin, Nemo, Thunar, and Nautilus.
-- [ ] First-launch missing desktop integration detection in Qt6 GUI with one-click `--install-all` setup.
-- [ ] PDF page split/reorder tools and optional watch-folder background auto-conversion mode.
+### v0.6.0 (Features & UX)
+- [x] Fix GNOME Files (Nautilus) right-click context menu hierarchy (`nautilus-python` `NESTED` cascading submenus + hierarchical script fallback).
+- [x] Image rotation and transform actions (`--rotate` 90°/180°/270°, `--flip` horizontal/vertical) in CLI and context menus.
+- [x] Hierarchical right-click submenus (`Convert`, `Compress`, `Transform`, `Extract`, `Tools`) across Dolphin (`X-KDE-Priority=TopLevel` + pinned actions), Nemo (`actions-tree.json`), Thunar (`<submenu>`), and Nautilus.
+- [x] First-launch missing desktop integration detection in Qt6 GUI with one-click `--install-all` setup.
+- [x] PDF page split/reorder tools (`--split-pdf`, `--pdf-pages`), offline QR decode (`--decode-qr`), EBU R128 audio normalization (`-t normalize`), lossless video mute (`-t remove-audio`), subtitle conversion (`.srt`/`.vtt` <-> `.txt`), `3GP` support, and optional foreground `--watch` folder mode.
+- [x] One-shot "Convert with Options..." dialog (`--quick-convert`), cross-directory Batch Queue (`--batch-add`/`--batch-open`), mixed multi-media batch routing (`--target-*`), `--skip-if-larger`, Trash-safe filename preservation, and Russian Qt6 Settings GUI localization.
+
+### v0.7.0 (Planned)
+- [ ] Qt6 Settings GUI localization for remaining selector languages (`it`, `zh`, `ja`).
+- [ ] Optional drag-and-drop batch staging tab and preset editor in `konvert-settings`.
+- [ ] Additional lossless PDF page rotation/watermark utilities and hardware-accelerated `AV1` / `HEVC` preset tuning.
 
 ---
 

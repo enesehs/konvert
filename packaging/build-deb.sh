@@ -11,7 +11,7 @@ BUILD_DIR="${ROOT_DIR}/build-deb-tmp"
 if [ -f "${ROOT_DIR}/VERSION" ]; then
     VERSION="$(tr -d 'v' < "${ROOT_DIR}/VERSION" | tr -d ' \n\r')"
 else
-    VERSION="0.5.2"
+    VERSION="0.6.0"
 fi
 PKG_NAME="konvert"
 ARCH="${DEB_ARCH:-$(dpkg --print-architecture 2>/dev/null || echo amd64)}"
@@ -121,7 +121,7 @@ Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: enesehs <enesehs@protonmail.com>
 Depends: libc6, libqt6core6t64 | libqt6core6, libqt6gui6t64 | libqt6gui6, libqt6widgets6t64 | libqt6widgets6, libqt6network6t64 | libqt6network6, libqt6svg6, ffmpeg, imagemagick
-Recommends: poppler-utils, ghostscript, libreoffice, libjxl-tools, potrace
+Recommends: poppler-utils, ghostscript, libreoffice, libjxl-tools, potrace, qpdf, python3-nautilus
 Homepage: https://github.com/enesehs/konvert
 Description: Fast, lightweight file converter and optimizer for Linux and KDE Plasma
  Konvert is a fast, lightweight, offline, multi-threaded file conversion and optimization
