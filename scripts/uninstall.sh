@@ -32,6 +32,8 @@ rmdir "${REAL_HOME}/.local/lib/konvert" 2>/dev/null || true
 rm -f "${REAL_HOME}/.local/share/applications/io.github.enesehs.konvert.desktop"
 rm -f "${REAL_HOME}/.local/share/metainfo/io.github.enesehs.konvert.metainfo.xml"
 rm -f "${REAL_HOME}/.local/share/kio/servicemenus"/konvert*.desktop 2>/dev/null || true
+rm -f "${REAL_HOME}/.local/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so" 2>/dev/null || true
+rm -f "${REAL_HOME}/.local/lib64/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so" 2>/dev/null || true
 rm -f "${REAL_HOME}/.local/share/nemo/actions"/konvert*.nemo_action 2>/dev/null || true
 rm -rf "${REAL_HOME}/.local/share/nautilus/scripts/Konvert" 2>/dev/null || true
 rm -f "${REAL_HOME}/.local/share/mime/packages/konvert-mime.xml" 2>/dev/null || true

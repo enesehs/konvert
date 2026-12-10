@@ -21,6 +21,8 @@ pub struct DoctorReport {
     pub desktop: String,
     pub config_path: Option<String>,
     pub hwaccel: String,
+    pub dolphin_integration: String,
+    pub dolphin_native_plugin_active: bool,
     pub tools: Vec<ToolCheck>,
     pub all_required_installed: bool,
     pub missing_required: Vec<&'static str>,
@@ -239,16 +241,71 @@ pub fn diagnose() -> DoctorReport {
     let all_required_installed = missing_required.is_empty();
     let ffmpeg_installed = tools.iter().any(|t| t.command == "ffmpeg" && t.installed);
     let hwaccel = detect_hwaccel_summary(ffmpeg_installed);
+    let dolphin_native_path = crate::desktop::dolphin::find_dolphin_native_plugin_path();
+    let dolphin_native_plugin_active = dolphin_native_path.is_some();
+    let dolphin_service_dir = crate::desktop::dolphin::get_service_menus_dir().ok();
+    let dolphin_inactive_user_plugin =
+        crate::desktop::dolphin::find_inactive_user_dolphin_plugin_path();
+    let dolphin_integration = format_dolphin_integration_summary(
+        dolphin_native_path.as_deref(),
+        crate::desktop::dolphin::has_legacy_system_service_menus(),
+        crate::desktop::dolphin::has_user_service_menu_files(),
+        dolphin_service_dir.as_deref(),
+        dolphin_inactive_user_plugin.as_deref(),
+        crate::deps::command_exists("dolphin"),
+    );
 
     DoctorReport {
         os,
         desktop,
         config_path,
         hwaccel,
+        dolphin_integration,
+        dolphin_native_plugin_active,
         tools,
         all_required_installed,
         missing_required,
         missing_optional,
+    }
+}
+
+fn format_dolphin_integration_summary(
+    native_plugin_path: Option<&std::path::Path>,
+    has_legacy_system_menus: bool,
+    user_service_menus_installed: bool,
+    service_menus_dir: Option<&std::path::Path>,
+    inactive_user_plugin_path: Option<&std::path::Path>,
+    dolphin_detected: bool,
+) -> String {
+    if let Some(plugin_path) = native_plugin_path {
+        let mut summary = format!("Native KF6 nested plugin ({})", plugin_path.display());
+        if has_legacy_system_menus {
+            summary.push_str(
+                " [Note: legacy /usr/share/kio/servicemenus/konvert_*.desktop also present; remove to avoid duplicates]",
+            );
+        }
+        summary
+    } else if user_service_menus_installed {
+        let dir_str = service_menus_dir
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "installed".to_string());
+        if let Some(inactive_so) = inactive_user_plugin_path {
+            format!(
+                ".desktop ServiceMenu ({dir_str}; native plugin at {} inactive because QT_PLUGIN_PATH does not include its qt6/plugins dir)",
+                inactive_so.display()
+            )
+        } else {
+            format!(".desktop ServiceMenu ({dir_str})")
+        }
+    } else if let Some(inactive_so) = inactive_user_plugin_path {
+        format!(
+            "Not active (native plugin at {} requires QT_PLUGIN_PATH; run `konvert --sync-menu` for .desktop ServiceMenu fallback)",
+            inactive_so.display()
+        )
+    } else if dolphin_detected {
+        "Not installed (Dolphin detected; run `konvert --install-dolphin`)".to_string()
+    } else {
+        "Not detected".to_string()
     }
 }
 
@@ -301,6 +358,7 @@ pub fn print_doctor_report(report: &DoctorReport) {
     println!("{} {}", t("doctor_os"), report.os);
     println!("{} {}", t("doctor_desktop"), report.desktop);
     println!("{} {}", t("doctor_hwaccel"), report.hwaccel);
+    println!("Dolphin Menu:        {}", report.dolphin_integration);
     if let Some(cfg) = &report.config_path {
         println!("{} {}", t("doctor_config"), cfg);
     }
@@ -376,11 +434,11 @@ pub fn print_doctor_report(report: &DoctorReport) {
     }
 
     if let Some(kf_ver) = detect_kf6_version()
-        && is_kio_629_bug_affected(&kf_ver)
+        && should_warn_kio_629(&kf_ver, report.dolphin_native_plugin_active)
     {
         println!();
         println!(
-            "[WARNING] KDE Frameworks {} detected (KIO 6.29.* may be affected by KDE Bug 524239 affecting Trash/file operations; upgrade to KF >= 6.30 if Trash fails).",
+            "[WARNING] KDE Frameworks {} detected (KIO 6.29.* may be affected by KDE Bug 524239 affecting .desktop ServiceMenu submenus; upgrade to KF >= 6.30 or use the native KF6 Dolphin plugin).",
             kf_ver
         );
     }
@@ -408,6 +466,10 @@ fn is_kio_629_bug_affected(kf_version: &str) -> bool {
     trimmed == "6.29" || trimmed.starts_with("6.29.")
 }
 
+fn should_warn_kio_629(kf_version: &str, native_plugin_active: bool) -> bool {
+    !native_plugin_active && is_kio_629_bug_affected(kf_version)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,6 +480,7 @@ mod tests {
         assert!(!report.tools.is_empty());
         assert_eq!(report.tools.len(), DIAGNOSTIC_TOOLS.len());
         assert!(!report.hwaccel.is_empty());
+        assert!(!report.dolphin_integration.is_empty());
     }
 
     #[test]
@@ -443,5 +506,48 @@ mod tests {
         assert!(is_kio_629_bug_affected("6.29.1"));
         assert!(!is_kio_629_bug_affected("6.30.0"));
         assert!(!is_kio_629_bug_affected("6.28.0"));
+
+        assert!(should_warn_kio_629("6.29.0", false));
+        assert!(!should_warn_kio_629("6.29.0", true));
+        assert!(!should_warn_kio_629("6.30.0", false));
+    }
+
+    #[test]
+    fn test_format_dolphin_integration_summary_modes() {
+        let plugin = std::path::Path::new(
+            "/usr/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+        );
+        let native =
+            format_dolphin_integration_summary(Some(plugin), false, false, None, None, true);
+        assert!(native.contains("Native KF6 nested plugin"));
+        assert!(native.contains("konvertfileitemaction.so"));
+
+        let fallback = format_dolphin_integration_summary(
+            None,
+            false,
+            true,
+            Some(std::path::Path::new(
+                "/home/alice/.local/share/kio/servicemenus",
+            )),
+            None,
+            true,
+        );
+        assert!(fallback.contains(".desktop ServiceMenu"));
+        assert!(fallback.contains("/home/alice/.local/share/kio/servicemenus"));
+
+        let inactive_hint = format_dolphin_integration_summary(
+            None,
+            false,
+            true,
+            Some(std::path::Path::new(
+                "/home/alice/.local/share/kio/servicemenus",
+            )),
+            Some(std::path::Path::new(
+                "/home/alice/.local/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+            )),
+            true,
+        );
+        assert!(inactive_hint.contains(".desktop ServiceMenu"));
+        assert!(inactive_hint.contains("QT_PLUGIN_PATH"));
     }
 }

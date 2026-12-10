@@ -319,6 +319,7 @@ mod tests {
             "docx_to_pdf".to_string(),
             "sub_to_txt".to_string(),
             "rotate_90".to_string(),
+            "resize_1080p".to_string(),
             "merge_pdfs".to_string(),
         ];
         let xml = generate_thunar_actions("/opt/My Apps/konvert", &ids);
@@ -327,6 +328,7 @@ mod tests {
         assert!(xml.contains("<unique-id>konvert-batch-add</unique-id>"));
         assert!(xml.contains("<submenu>Konvert/Compress</submenu>"));
         assert!(xml.contains("<submenu>Konvert/Convert</submenu>"));
+        assert!(xml.contains("<submenu>Konvert/Rotate &amp; Flip</submenu>"));
         assert!(xml.contains("<submenu>Konvert/Transform</submenu>"));
         assert!(xml.contains("<submenu>Konvert/Extract</submenu>"));
         assert!(xml.contains("<submenu>Konvert/Tools</submenu>"));

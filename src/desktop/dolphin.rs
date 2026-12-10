@@ -1020,13 +1020,137 @@ pub fn find_action(id: &str) -> Option<&'static ActionDef> {
     ALL_ACTIONS.iter().find(|action| action.id == id)
 }
 
+const DOLPHIN_PLUGIN_FILENAME: &str = "konvertfileitemaction.so";
+
+const SYSTEM_DOLPHIN_PLUGIN_PATHS: &[&str] = &[
+    "/usr/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+    "/usr/lib64/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+    "/usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+    "/usr/lib/aarch64-linux-gnu/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+];
+
+const SYSTEM_LEGACY_SERVICE_MENU_SENTINEL: &str =
+    "/usr/share/kio/servicemenus/konvert_photos.desktop";
+
+fn is_konvert_desktop_file(name: &str) -> bool {
+    (name.starts_with("konvert_") || name.starts_with("konvert-") || name == "konvert.desktop")
+        && name.ends_with(".desktop")
+}
+
+fn user_dolphin_plugin_candidates() -> Vec<(PathBuf, PathBuf)> {
+    let Some(base_dirs) = BaseDirs::new() else {
+        return Vec::new();
+    };
+    let home = base_dirs.home_dir();
+    ["lib", "lib64"]
+        .into_iter()
+        .map(|lib_dir| {
+            let plugin_root = home
+                .join(".local")
+                .join(lib_dir)
+                .join("qt6")
+                .join("plugins");
+            let plugin_so = plugin_root
+                .join("kf6")
+                .join("kfileitemaction")
+                .join(DOLPHIN_PLUGIN_FILENAME);
+            (plugin_root, plugin_so)
+        })
+        .collect()
+}
+
+pub(crate) fn is_plugin_dir_in_qt_plugin_path(plugin_dir: &Path, qt_plugin_path: &str) -> bool {
+    let canonical_target = fs::canonicalize(plugin_dir).ok();
+    for entry in qt_plugin_path.split(':') {
+        if entry.is_empty() {
+            continue;
+        }
+        let candidate = Path::new(entry);
+        if candidate == plugin_dir {
+            return true;
+        }
+        if let (Some(target), Ok(cand_canon)) = (&canonical_target, fs::canonicalize(candidate))
+            && cand_canon == *target
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn resolve_dolphin_native_plugin_path(
+    system_paths: &[&Path],
+    user_candidates: &[(PathBuf, PathBuf)],
+    qt_plugin_path: Option<&str>,
+) -> Option<PathBuf> {
+    for candidate in system_paths {
+        if candidate.is_file() {
+            return Some((*candidate).to_path_buf());
+        }
+    }
+
+    let qt_path = qt_plugin_path?;
+    for (plugin_root, plugin_so) in user_candidates {
+        if plugin_so.is_file() && is_plugin_dir_in_qt_plugin_path(plugin_root, qt_path) {
+            return Some(plugin_so.clone());
+        }
+    }
+
+    None
+}
+
+/// Returns the active native KDE Plasma 6 Dolphin KF6 plugin path if installed and loadable by Qt6.
+///
+/// System plugin directories are always considered active when present. User-local plugin paths
+/// (`~/.local/lib{,64}/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so`) are only
+/// considered active when `QT_PLUGIN_PATH` includes their parent `.../qt6/plugins` directory.
+pub fn find_dolphin_native_plugin_path() -> Option<PathBuf> {
+    let sys_paths: Vec<&Path> = SYSTEM_DOLPHIN_PLUGIN_PATHS.iter().map(Path::new).collect();
+    let user_candidates = user_dolphin_plugin_candidates();
+    let qt_plugin_path = std::env::var("QT_PLUGIN_PATH").ok();
+    resolve_dolphin_native_plugin_path(&sys_paths, &user_candidates, qt_plugin_path.as_deref())
+}
+
+pub fn is_dolphin_native_plugin_active() -> bool {
+    find_dolphin_native_plugin_path().is_some()
+}
+
+pub(crate) fn find_inactive_user_dolphin_plugin_path() -> Option<PathBuf> {
+    if is_dolphin_native_plugin_active() {
+        return None;
+    }
+    user_dolphin_plugin_candidates()
+        .into_iter()
+        .map(|(_, plugin_so)| plugin_so)
+        .find(|plugin_so| plugin_so.is_file())
+}
+
+pub(crate) fn has_legacy_system_service_menus() -> bool {
+    Path::new(SYSTEM_LEGACY_SERVICE_MENU_SENTINEL).exists()
+}
+
+fn remove_konvert_desktop_files_in_dir(dir: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    let mut removed = false;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let s = name.to_string_lossy();
+        if is_konvert_desktop_file(&s) && fs::remove_file(entry.path()).is_ok() {
+            removed = true;
+        }
+    }
+    removed
+}
+
 pub fn get_service_menus_dir() -> Result<PathBuf> {
     let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
     let path = base_dirs.data_local_dir().join("kio").join("servicemenus");
     Ok(path)
 }
 
-pub fn is_dolphin_installed() -> bool {
+pub(crate) fn has_user_service_menu_files() -> bool {
     let Ok(dir) = get_service_menus_dir() else {
         return false;
     };
@@ -1036,8 +1160,12 @@ pub fn is_dolphin_installed() -> bool {
     entries.flatten().any(|e| {
         let name = e.file_name();
         let s = name.to_string_lossy();
-        s.starts_with("konvert_") && s.ends_with(".desktop")
+        is_konvert_desktop_file(&s)
     })
+}
+
+pub fn is_dolphin_installed() -> bool {
+    is_dolphin_native_plugin_active() || has_user_service_menu_files()
 }
 
 struct CategoryInfo {
@@ -1286,6 +1414,17 @@ pub fn install_dolphin_service_with_menu_options(
     custom_exec: Option<&str>,
     custom_dir: Option<PathBuf>,
 ) -> Result<PathBuf> {
+    if custom_dir.is_none()
+        && let Some(plugin_path) = find_dolphin_native_plugin_path()
+    {
+        if let Ok(service_dir) = get_service_menus_dir()
+            && service_dir.exists()
+        {
+            let _ = remove_konvert_desktop_files_in_dir(&service_dir);
+        }
+        return Ok(plugin_path);
+    }
+
     let dir = match custom_dir {
         Some(d) => d,
         None => get_service_menus_dir()?,
@@ -1460,9 +1599,7 @@ pub fn install_dolphin_service_with_menu_options(
         for entry in entries.flatten() {
             let name = entry.file_name();
             let s = name.to_string_lossy();
-            let is_konvert_desktop =
-                (s.starts_with("konvert_") || s == "konvert.desktop") && s.ends_with(".desktop");
-            if is_konvert_desktop && !generated_files.contains(s.as_ref()) {
+            if is_konvert_desktop_file(&s) && !generated_files.contains(s.as_ref()) {
                 let _ = fs::remove_file(entry.path());
             }
         }
@@ -1480,22 +1617,18 @@ fn dirs_bin() -> PathBuf {
 }
 
 pub fn uninstall_dolphin_service() -> Result<bool> {
-    let dir = get_service_menus_dir()?;
-    if !dir.exists() {
-        return Ok(false);
-    }
     let mut removed = false;
 
-    if let Ok(entries) = fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let s = name.to_string_lossy();
-            if (s.starts_with("konvert_") || s == "konvert.desktop")
-                && s.ends_with(".desktop")
-                && fs::remove_file(entry.path()).is_ok()
-            {
-                removed = true;
-            }
+    let dir = get_service_menus_dir()?;
+    if dir.exists() && remove_konvert_desktop_files_in_dir(&dir) {
+        removed = true;
+    }
+
+    for (_, plugin_so) in user_dolphin_plugin_candidates() {
+        if (plugin_so.exists() || fs::symlink_metadata(&plugin_so).is_ok())
+            && fs::remove_file(&plugin_so).is_ok()
+        {
+            removed = true;
         }
     }
 
@@ -1678,5 +1811,161 @@ mod tests {
             quote_desktop_exec("/opt/100%/konvert"),
             "/opt/100%%/konvert"
         );
+    }
+
+    #[test]
+    fn test_rotate_flip_menu_group_and_default_actions() {
+        assert_eq!(MenuGroup::RotateFlip.label(), "Rotate & Flip");
+        assert_eq!(MenuGroup::RotateFlip.slug(), "rotate-flip");
+        assert!(MenuGroup::ALL.contains(&MenuGroup::RotateFlip));
+
+        let expected = ["rotate_90", "rotate_270", "rotate_180", "flip_h", "flip_v"];
+        for id in expected {
+            let act = find_action(id).unwrap_or_else(|| panic!("missing action {id}"));
+            assert_eq!(
+                act.group,
+                MenuGroup::RotateFlip,
+                "action {id} must belong to MenuGroup::RotateFlip"
+            );
+            assert!(
+                act.default_enabled,
+                "action {id} must be enabled by default"
+            );
+        }
+
+        let actual: Vec<&str> = ALL_ACTIONS
+            .iter()
+            .filter(|a| a.group == MenuGroup::RotateFlip)
+            .map(|a| a.id)
+            .collect();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_is_plugin_dir_in_qt_plugin_path_variants() {
+        let target = Path::new("/home/alice/.local/lib/qt6/plugins");
+
+        assert!(!is_plugin_dir_in_qt_plugin_path(target, ""));
+        assert!(!is_plugin_dir_in_qt_plugin_path(target, ":::"));
+        assert!(!is_plugin_dir_in_qt_plugin_path(
+            target,
+            "/usr/lib/qt6/plugins:/opt/qt6/plugins"
+        ));
+        assert!(!is_plugin_dir_in_qt_plugin_path(
+            target,
+            "/home/alice/.local/lib/qt6/plugins2"
+        ));
+        assert!(!is_plugin_dir_in_qt_plugin_path(
+            target,
+            "/home/alice/.local/lib/qt6/plugins/kf6"
+        ));
+
+        assert!(is_plugin_dir_in_qt_plugin_path(
+            target,
+            "/home/alice/.local/lib/qt6/plugins"
+        ));
+        assert!(is_plugin_dir_in_qt_plugin_path(
+            target,
+            "/home/alice/.local/lib/qt6/plugins/"
+        ));
+        assert!(is_plugin_dir_in_qt_plugin_path(
+            target,
+            "/home/alice/.local/lib/qt6/plugins///"
+        ));
+        assert!(is_plugin_dir_in_qt_plugin_path(
+            target,
+            "/usr/lib/qt6/plugins:/home/alice/.local/lib/qt6/plugins:/opt/qt6/plugins"
+        ));
+        assert!(is_plugin_dir_in_qt_plugin_path(
+            target,
+            ":/usr/lib/qt6/plugins::/home/alice/.local/lib/qt6/plugins/:"
+        ));
+    }
+
+    #[test]
+    fn test_resolve_dolphin_native_plugin_path_priority_and_env_gate() {
+        let base = std::env::temp_dir().join(format!(
+            "konvert_test_dolphin_native_plugin_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+
+        let sys_so = base.join("sys/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so");
+        let user_root = base.join("user/.local/lib/qt6/plugins");
+        let user_so = user_root.join("kf6/kfileitemaction/konvertfileitemaction.so");
+
+        let sys_paths = [sys_so.as_path()];
+        let user_candidates = vec![(user_root.clone(), user_so.clone())];
+
+        // Neither plugin exists
+        assert_eq!(
+            resolve_dolphin_native_plugin_path(
+                &sys_paths,
+                &user_candidates,
+                Some(&user_root.to_string_lossy()),
+            ),
+            None
+        );
+
+        // User plugin exists, but QT_PLUGIN_PATH is absent or does not include user_root
+        fs::create_dir_all(user_so.parent().unwrap()).unwrap();
+        fs::write(&user_so, b"fake-so").unwrap();
+        assert_eq!(
+            resolve_dolphin_native_plugin_path(&sys_paths, &user_candidates, None),
+            None
+        );
+        assert_eq!(
+            resolve_dolphin_native_plugin_path(
+                &sys_paths,
+                &user_candidates,
+                Some("/usr/lib/qt6/plugins"),
+            ),
+            None
+        );
+
+        // User plugin active when QT_PLUGIN_PATH includes user_root (even with trailing slash)
+        let qt_env = format!("/usr/lib/qt6/plugins:{}/", user_root.display());
+        assert_eq!(
+            resolve_dolphin_native_plugin_path(&sys_paths, &user_candidates, Some(&qt_env)),
+            Some(user_so.clone())
+        );
+
+        // System plugin takes priority regardless of QT_PLUGIN_PATH
+        fs::create_dir_all(sys_so.parent().unwrap()).unwrap();
+        fs::write(&sys_so, b"fake-sys-so").unwrap();
+        assert_eq!(
+            resolve_dolphin_native_plugin_path(&sys_paths, &user_candidates, None),
+            Some(sys_so.clone())
+        );
+        assert_eq!(
+            resolve_dolphin_native_plugin_path(&sys_paths, &user_candidates, Some(&qt_env)),
+            Some(sys_so)
+        );
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_remove_konvert_desktop_files_in_dir_preserves_other_menus() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_test_dolphin_cleanup_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        fs::write(dir.join("konvert.desktop"), b"legacy").unwrap();
+        fs::write(dir.join("konvert_photos.desktop"), b"photos").unwrap();
+        fs::write(dir.join("konvert_mixed.desktop"), b"mixed").unwrap();
+        fs::write(dir.join("ark_extract.desktop"), b"keep").unwrap();
+
+        assert!(remove_konvert_desktop_files_in_dir(&dir));
+        assert!(!dir.join("konvert.desktop").exists());
+        assert!(!dir.join("konvert_photos.desktop").exists());
+        assert!(!dir.join("konvert_mixed.desktop").exists());
+        assert!(dir.join("ark_extract.desktop").exists());
+        assert!(!remove_konvert_desktop_files_in_dir(&dir));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

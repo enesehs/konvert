@@ -1727,12 +1727,12 @@
         "ru": "Кодирование x264 RGB с CRF 0 без артефактов сжатия с потерями."
       },
       "tip_audio_bitrate": {
-        "en": "Target audio bitrate for MP3 and AAC encoding. 320k provides transparent CD quality.",
-        "tr": "MP3 ve AAC kodlama için hedef ses bit hızı. 320k şeffaf stüdyo kalitesi sunar.",
-        "de": "Ziel-Audiobitrate für MP3 und AAC. 320k bietet transparente CD-Qualität.",
-        "fr": "Débit audio cible pour MP3 et AAC. 320k offre une qualité CD transparente.",
-        "es": "Tasa de bits de audio objetivo para MP3 y AAC. 320k ofrece calidad CD.",
-        "ru": "Целевой битрейт аудио для кодирования MP3 и AAC. 320k даёт прозрачное качество CD."
+        "en": "Target audio bitrate for Opus, AAC, and MP3 encoding. 192k is the balanced default (transparent for most listeners); use 320k for archival or studio quality.",
+        "tr": "Opus, AAC ve MP3 kodlama için hedef ses bit hızı. 192k dengeli varsayılandır (çoğu dinleyici için şeffaf); arşiv veya stüdyo kalitesi için 320k seçin.",
+        "de": "Ziel-Audiobitrate für Opus, AAC und MP3. 192k ist der ausgewogene Standard (für die meisten Hörer transparent); wählen Sie 320k für Archiv- oder Studioqualität.",
+        "fr": "Débit audio cible pour Opus, AAC et MP3. 192k est le réglage équilibré par défaut (transparent pour la plupart des auditeurs) ; utilisez 320k pour une qualité archive ou studio.",
+        "es": "Tasa de bits de audio objetivo para Opus, AAC y MP3. 192k es el valor equilibrado predeterminado (transparente para la mayoría); usa 320k para calidad de archivo o estudio.",
+        "ru": "Целевой битрейт аудио для Opus, AAC и MP3. 192k — сбалансированное значение по умолчанию (прозрачное звучание); используйте 320k для архивного или студийного качества."
       },
       "tip_pdf_dpi": {
         "en": "DPI resolution when rendering PDF pages to images. 300 DPI is standard print quality.",

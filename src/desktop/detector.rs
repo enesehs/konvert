@@ -36,18 +36,48 @@ pub struct IntegrationStatus {
     pub any_missing: bool,
 }
 
-pub fn check_integration_status() -> IntegrationStatus {
-    let dolphin_detected = crate::deps::command_exists("dolphin");
-    let dolphin_installed = super::dolphin::is_dolphin_installed();
-    let dolphin_detail = if dolphin_installed {
-        super::dolphin::get_service_menus_dir()
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| "Installed".to_string())
-    } else if dolphin_detected {
+fn format_dolphin_detail(
+    native_plugin_path: Option<&std::path::Path>,
+    has_legacy_system_menus: bool,
+    installed: bool,
+    detected: bool,
+    service_menus_dir: Option<&std::path::Path>,
+) -> String {
+    if let Some(plugin_path) = native_plugin_path {
+        let mut detail = format!(
+            "Native KF6 plugin (nested menus) — {}",
+            plugin_path.display()
+        );
+        if has_legacy_system_menus {
+            detail.push_str(
+                " (Note: legacy /usr/share/kio/servicemenus/konvert_*.desktop also present; remove legacy system .desktop menus to avoid duplicate entries)",
+            );
+        }
+        detail
+    } else if installed {
+        service_menus_dir
+            .map(|p| format!(".desktop ServiceMenu — {}", p.display()))
+            .unwrap_or_else(|| "Installed (.desktop ServiceMenu)".to_string())
+    } else if detected {
         "Service menus not installed".to_string()
     } else {
         "Not detected".to_string()
-    };
+    }
+}
+
+pub fn check_integration_status() -> IntegrationStatus {
+    let dolphin_detected = crate::deps::command_exists("dolphin");
+    let dolphin_native_path = super::dolphin::find_dolphin_native_plugin_path();
+    let dolphin_installed =
+        dolphin_native_path.is_some() || super::dolphin::has_user_service_menu_files();
+    let dolphin_service_dir = super::dolphin::get_service_menus_dir().ok();
+    let dolphin_detail = format_dolphin_detail(
+        dolphin_native_path.as_deref(),
+        super::dolphin::has_legacy_system_service_menus(),
+        dolphin_installed,
+        dolphin_detected,
+        dolphin_service_dir.as_deref(),
+    );
 
     let nautilus_detected = crate::deps::command_exists("nautilus");
     let nautilus_installed = super::nautilus::is_nautilus_installed();
@@ -408,5 +438,43 @@ mod tests {
         assert!(temp_dir.join("konvert_pinned_photos.desktop").exists());
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_format_dolphin_detail_native_plugin_and_legacy_warning() {
+        let plugin = std::path::Path::new(
+            "/usr/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+        );
+        let clean = format_dolphin_detail(Some(plugin), false, true, true, None);
+        assert_eq!(
+            clean,
+            "Native KF6 plugin (nested menus) — /usr/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so"
+        );
+
+        let with_legacy = format_dolphin_detail(Some(plugin), true, true, true, None);
+        assert!(with_legacy.starts_with("Native KF6 plugin (nested menus) — "));
+        assert!(with_legacy.contains("/usr/share/kio/servicemenus"));
+        assert!(with_legacy.contains("duplicate"));
+
+        let fallback = format_dolphin_detail(
+            None,
+            false,
+            true,
+            true,
+            Some(std::path::Path::new(
+                "/home/alice/.local/share/kio/servicemenus",
+            )),
+        );
+        assert!(fallback.contains(".desktop ServiceMenu"));
+        assert!(fallback.contains("/home/alice/.local/share/kio/servicemenus"));
+
+        assert_eq!(
+            format_dolphin_detail(None, false, false, true, None),
+            "Service menus not installed"
+        );
+        assert_eq!(
+            format_dolphin_detail(None, false, false, false, None),
+            "Not detected"
+        );
     }
 }

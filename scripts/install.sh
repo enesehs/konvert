@@ -31,10 +31,33 @@ fi
 
 run_as_real_user() {
   if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
-    sudo -u "${REAL_USER}" env HOME="${REAL_HOME}" PATH="${REAL_HOME}/.cargo/bin:${PATH}" "$@"
+    if [ -n "${QT_PLUGIN_PATH:-}" ]; then
+      sudo -u "${REAL_USER}" env HOME="${REAL_HOME}" PATH="${REAL_HOME}/.cargo/bin:${PATH}" QT_PLUGIN_PATH="${QT_PLUGIN_PATH}" "$@"
+    else
+      sudo -u "${REAL_USER}" env HOME="${REAL_HOME}" PATH="${REAL_HOME}/.cargo/bin:${PATH}" "$@"
+    fi
   else
     "$@"
   fi
+}
+
+qt_plugin_path_contains() {
+  local target="${1%/}"
+  local rest="${2:-}"
+  local entry
+  while [ -n "${rest}" ]; do
+    if [[ "${rest}" == *:* ]]; then
+      entry="${rest%%:*}"
+      rest="${rest#*:}"
+    else
+      entry="${rest}"
+      rest=""
+    fi
+    if [ -n "${entry}" ] && [ "${entry%/}" = "${target}" ]; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 if [ "${PREBUILT}" -eq 1 ]; then
@@ -50,6 +73,21 @@ else
   else
     echo "Warning: cmake not found; the settings GUI will not be installed." >&2
   fi
+
+  if [ -f "${ROOT_DIR}/dolphin-plugin/CMakeLists.txt" ] && command -v cmake >/dev/null 2>&1; then
+    echo "==> 3. Building optional KDE Dolphin native KF6 plugin (konvertfileitemaction.so)..."
+    if run_as_real_user cmake -B dolphin-plugin/build -S dolphin-plugin -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1; then
+      if run_as_real_user cmake --build dolphin-plugin/build; then
+        echo "[OK] Built native Dolphin KF6 plugin."
+      else
+        echo "[WARN] Optional Dolphin KF6 plugin build failed; using .desktop ServiceMenus fallback for Dolphin." >&2
+        rm -rf dolphin-plugin/build 2>/dev/null || true
+      fi
+    else
+      echo "[INFO] KDE KF6 KIO headers not found; using .desktop ServiceMenus fallback for Dolphin."
+      rm -rf dolphin-plugin/build 2>/dev/null || true
+    fi
+  fi
 fi
 
 INSTALL_DIR="${REAL_HOME}/.local/bin"
@@ -57,6 +95,9 @@ ICON_DIR="${REAL_HOME}/.local/share/icons/hicolor"
 DESKTOP_DIR="${REAL_HOME}/.local/share/applications"
 METAINFO_DIR="${REAL_HOME}/.local/share/metainfo"
 SERVICEMENU_DIR="${REAL_HOME}/.local/share/kio/servicemenus"
+DOLPHIN_PLUGIN_ROOT="${REAL_HOME}/.local/lib/qt6/plugins"
+DOLPHIN_PLUGIN_DIR="${DOLPHIN_PLUGIN_ROOT}/kf6/kfileitemaction"
+DOLPHIN_PLUGIN_INSTALLED=0
 
 mkdir -p "${INSTALL_DIR}"
 mkdir -p "${DESKTOP_DIR}"
@@ -78,6 +119,23 @@ else
     rm -f "${INSTALL_DIR}/konvert-settings" 2>/dev/null || sudo rm -f "${INSTALL_DIR}/konvert-settings" 2>/dev/null || true
     install -m 755 gui/build/konvert-settings "${INSTALL_DIR}/konvert-settings"
   fi
+fi
+
+DOLPHIN_PLUGIN_SRC=""
+if [ "${PREBUILT}" -eq 1 ] && [ -f "${SCRIPT_DIR}/konvertfileitemaction.so" ]; then
+  DOLPHIN_PLUGIN_SRC="${SCRIPT_DIR}/konvertfileitemaction.so"
+elif [ -f "${ROOT_DIR}/dolphin-plugin/build/konvertfileitemaction.so" ]; then
+  DOLPHIN_PLUGIN_SRC="${ROOT_DIR}/dolphin-plugin/build/konvertfileitemaction.so"
+elif [ -f "${SCRIPT_DIR}/konvertfileitemaction.so" ]; then
+  DOLPHIN_PLUGIN_SRC="${SCRIPT_DIR}/konvertfileitemaction.so"
+fi
+
+if [ -n "${DOLPHIN_PLUGIN_SRC}" ]; then
+  echo "==> Installing optional KDE Dolphin native KF6 plugin to ${DOLPHIN_PLUGIN_DIR}..."
+  mkdir -p "${DOLPHIN_PLUGIN_DIR}"
+  rm -f "${DOLPHIN_PLUGIN_DIR}/konvertfileitemaction.so" 2>/dev/null || sudo rm -f "${DOLPHIN_PLUGIN_DIR}/konvertfileitemaction.so" 2>/dev/null || true
+  install -m 755 "${DOLPHIN_PLUGIN_SRC}" "${DOLPHIN_PLUGIN_DIR}/konvertfileitemaction.so"
+  DOLPHIN_PLUGIN_INSTALLED=1
 fi
 
 echo "==> Installing system icons (KDE & Hicolor) & Lucide action icons..."
@@ -133,8 +191,21 @@ chmod 644 "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop" 2>/dev/null || true
 echo "==> Synchronizing desktop file manager context menus..."
 rm -f "${SERVICEMENU_DIR}/konvert.desktop" 2>/dev/null || true
 run_as_real_user "${INSTALL_DIR}/konvert" --install-all >/dev/null 2>&1 || true
-run_as_real_user "${INSTALL_DIR}/konvert" --sync-menu --menu-dir "${SERVICEMENU_DIR}" || true
-chmod -f 755 "${SERVICEMENU_DIR}"/konvert_*.desktop 2>/dev/null || true
+run_as_real_user "${INSTALL_DIR}/konvert" --sync-menu || true
+if compgen -G "${SERVICEMENU_DIR}/konvert_*.desktop" >/dev/null; then
+  chmod -f 755 "${SERVICEMENU_DIR}"/konvert_*.desktop 2>/dev/null || true
+fi
+
+if [ "${DOLPHIN_PLUGIN_INSTALLED}" -eq 1 ] && [ -f "${DOLPHIN_PLUGIN_DIR}/konvertfileitemaction.so" ]; then
+  if ! qt_plugin_path_contains "${DOLPHIN_PLUGIN_ROOT}" "${QT_PLUGIN_PATH:-}"; then
+    echo "[INFO] Native Dolphin KF6 plugin installed to ${DOLPHIN_PLUGIN_DIR}/konvertfileitemaction.so,"
+    echo "       but QT_PLUGIN_PATH does not currently include ${DOLPHIN_PLUGIN_ROOT}."
+    echo "       .desktop ServiceMenus fallback stays active automatically until QT_PLUGIN_PATH is configured."
+    echo "       To activate nested native menus in Plasma 6, create ~/.config/environment.d/konvert-qt-plugins.conf with:"
+    echo "         QT_PLUGIN_PATH=${DOLPHIN_PLUGIN_ROOT}:\${QT_PLUGIN_PATH}"
+    echo "       Then log out and back in, and run: konvert --sync-menu"
+  fi
+fi
 
 # Verify Qt6 runtime shared libraries for konvert-settings
 if [ -f "${INSTALL_DIR}/konvert-settings" ] && command -v ldd >/dev/null 2>&1; then
@@ -199,6 +270,9 @@ if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
   [ -f "${INSTALL_DIR}/konvert-settings" ] && chown -R "${REAL_USER}:" "${INSTALL_DIR}/konvert-settings" 2>/dev/null || true
   chown -R "${REAL_USER}:" "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop" "${METAINFO_DIR}/io.github.enesehs.konvert.metainfo.xml" 2>/dev/null || true
   chown -R "${REAL_USER}:" "${SERVICEMENU_DIR}" 2>/dev/null || true
+  if [ "${DOLPHIN_PLUGIN_INSTALLED}" -eq 1 ]; then
+    chown -R "${REAL_USER}:" "${REAL_HOME}/.local/lib/qt6" 2>/dev/null || true
+  fi
   chown -R "${REAL_USER}:" "${ICON_DIR}" "${REAL_HOME}/.local/share/mime" 2>/dev/null || true
   chown -R "${REAL_USER}:" "${MAN_DIR}" "${BASH_COMP_DIR}" "${FISH_COMP_DIR}" "${ZSH_COMP_DIR}" 2>/dev/null || true
 fi
