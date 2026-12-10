@@ -1,5 +1,8 @@
 use anyhow::Result;
+use serde::Serialize;
 use std::path::PathBuf;
+
+use super::dolphin::DolphinMenuOptions;
 
 /// Masaüstü entegrasyon kurulum/kaldırma sonucu.
 ///
@@ -16,6 +19,115 @@ pub enum FileManager {
     Nautilus,
     Nemo,
     Thunar,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FileManagerStatus {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub detected: bool,
+    pub installed: bool,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct IntegrationStatus {
+    pub managers: Vec<FileManagerStatus>,
+    pub any_missing: bool,
+}
+
+pub fn check_integration_status() -> IntegrationStatus {
+    let dolphin_detected = crate::deps::command_exists("dolphin");
+    let dolphin_installed = super::dolphin::is_dolphin_installed();
+    let dolphin_detail = if dolphin_installed {
+        super::dolphin::get_service_menus_dir()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| "Installed".to_string())
+    } else if dolphin_detected {
+        "Service menus not installed".to_string()
+    } else {
+        "Not detected".to_string()
+    };
+
+    let nautilus_detected = crate::deps::command_exists("nautilus");
+    let nautilus_installed = super::nautilus::is_nautilus_installed();
+    let nautilus_py = super::nautilus::is_nautilus_python_available();
+    let nautilus_detail = if nautilus_installed {
+        if nautilus_py {
+            "nautilus-python extension".to_string()
+        } else {
+            "Nautilus scripts fallback".to_string()
+        }
+    } else if nautilus_detected {
+        if nautilus_py {
+            "Not installed (nautilus-python available)".to_string()
+        } else {
+            "Not installed (scripts fallback)".to_string()
+        }
+    } else {
+        "Not detected".to_string()
+    };
+
+    let nemo_detected = crate::deps::command_exists("nemo");
+    let nemo_installed = super::nemo::is_nemo_installed();
+    let nemo_detail = if nemo_installed {
+        super::nemo::get_nemo_actions_dir()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| "Installed".to_string())
+    } else if nemo_detected {
+        "Nemo actions not installed".to_string()
+    } else {
+        "Not detected".to_string()
+    };
+
+    let thunar_detected = crate::deps::command_exists("thunar");
+    let thunar_installed = super::thunar::is_thunar_installed();
+    let thunar_detail = if thunar_installed {
+        super::thunar::get_thunar_uca_path()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| "Installed".to_string())
+    } else if thunar_detected {
+        "Thunar UCA actions not installed".to_string()
+    } else {
+        "Not detected".to_string()
+    };
+
+    let managers = vec![
+        FileManagerStatus {
+            id: "dolphin",
+            name: "KDE Dolphin",
+            detected: dolphin_detected,
+            installed: dolphin_installed,
+            detail: dolphin_detail,
+        },
+        FileManagerStatus {
+            id: "nautilus",
+            name: "GNOME Nautilus",
+            detected: nautilus_detected,
+            installed: nautilus_installed,
+            detail: nautilus_detail,
+        },
+        FileManagerStatus {
+            id: "nemo",
+            name: "Cinnamon Nemo",
+            detected: nemo_detected,
+            installed: nemo_installed,
+            detail: nemo_detail,
+        },
+        FileManagerStatus {
+            id: "thunar",
+            name: "XFCE Thunar",
+            detected: thunar_detected,
+            installed: thunar_installed,
+            detail: thunar_detail,
+        },
+    ];
+
+    let any_missing = managers.iter().any(|m| m.detected && !m.installed);
+    IntegrationStatus {
+        managers,
+        any_missing,
+    }
 }
 
 pub fn detect_installed_file_managers() -> Vec<FileManager> {
@@ -40,9 +152,24 @@ pub fn sync_installed_menus(
     menu_exec: Option<&str>,
     menu_dir: Option<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
+    sync_installed_menus_with_dolphin_opts(
+        enabled_actions,
+        menu_exec,
+        menu_dir,
+        &DolphinMenuOptions::default(),
+    )
+}
+
+pub fn sync_installed_menus_with_dolphin_opts(
+    enabled_actions: &[String],
+    menu_exec: Option<&str>,
+    menu_dir: Option<PathBuf>,
+    dolphin_opts: &DolphinMenuOptions,
+) -> Result<Vec<PathBuf>> {
     if let Some(dir) = menu_dir {
-        let p = super::dolphin::install_dolphin_service_with_options(
+        let p = super::dolphin::install_dolphin_service_with_menu_options(
             enabled_actions,
+            dolphin_opts,
             menu_exec,
             Some(dir),
         )?;
@@ -71,8 +198,9 @@ pub fn sync_installed_menus(
 
     for fm in targets {
         let res = match fm {
-            FileManager::Dolphin => super::dolphin::install_dolphin_service_with_options(
+            FileManager::Dolphin => super::dolphin::install_dolphin_service_with_menu_options(
                 enabled_actions,
+                dolphin_opts,
                 menu_exec,
                 None,
             ),
@@ -107,6 +235,13 @@ pub fn install_all() -> IntegrationReport {
 }
 
 pub fn install_all_with_config(enabled_actions: &[String]) -> IntegrationReport {
+    install_all_with_dolphin_opts(enabled_actions, &DolphinMenuOptions::default())
+}
+
+pub fn install_all_with_dolphin_opts(
+    enabled_actions: &[String],
+    dolphin_opts: &DolphinMenuOptions,
+) -> IntegrationReport {
     let mut report = IntegrationReport {
         affected: Vec::new(),
         failed: Vec::new(),
@@ -120,8 +255,9 @@ pub fn install_all_with_config(enabled_actions: &[String]) -> IntegrationReport 
     for fm in managers {
         match fm {
             FileManager::Dolphin => {
-                match super::dolphin::install_dolphin_service_with_options(
+                match super::dolphin::install_dolphin_service_with_menu_options(
                     enabled_actions,
+                    dolphin_opts,
                     None,
                     None,
                 ) {
@@ -226,4 +362,51 @@ pub fn uninstall_all() -> IntegrationReport {
     }
 
     report
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_check_integration_status_returns_all_four_managers() {
+        let status = check_integration_status();
+        let ids: Vec<&str> = status.managers.iter().map(|m| m.id).collect();
+        assert_eq!(ids, vec!["dolphin", "nautilus", "nemo", "thunar"]);
+        assert_eq!(
+            status.any_missing,
+            status.managers.iter().any(|m| m.detected && !m.installed)
+        );
+        let serialized = serde_json::to_value(&status).unwrap();
+        assert!(serialized["managers"].is_array());
+        assert!(serialized["any_missing"].is_boolean());
+    }
+
+    #[test]
+    fn test_sync_installed_menus_with_dolphin_opts_uses_custom_dir() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("konvert_test_detector_sync_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+
+        let enabled = vec!["to_webp".to_string()];
+        let opts = DolphinMenuOptions {
+            top_level: false,
+            flat_menu: true,
+            pinned_actions: vec!["to_webp".to_string()],
+        };
+        let synced = sync_installed_menus_with_dolphin_opts(
+            &enabled,
+            Some("/usr/bin/konvert"),
+            Some(temp_dir.clone()),
+            &opts,
+        )
+        .unwrap();
+
+        assert_eq!(synced, vec![temp_dir.clone()]);
+        let photos = std::fs::read_to_string(temp_dir.join("konvert_photos.desktop")).unwrap();
+        assert!(!photos.contains("X-KDE-Submenu="));
+        assert!(temp_dir.join("konvert_pinned_photos.desktop").exists());
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
 }

@@ -46,6 +46,20 @@ fn generate_thunar_actions(exec: &str, enabled_action_ids: &[String]) -> String 
 
     let escaped_exec = xml_escape(&quote_exec_for_shell(exec));
     let mut out = String::new();
+
+    let all_file_types =
+        "    <image-files/>\n    <video-files/>\n    <audio-files/>\n    <other-files/>\n";
+    out.push_str(&format!(
+        "  <action>\n    <icon>konvert-symbolic</icon>\n    <name>Convert with Options...</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-quick-convert</unique-id>\n    <command>{exec} --quick-convert %F</command>\n    <description>Konvert: Convert with Options</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
+        exec = escaped_exec,
+        file_types = all_file_types,
+    ));
+    out.push_str(&format!(
+        "  <action>\n    <icon>konvert-layers</icon>\n    <name>Add to Batch Queue</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-batch-add</unique-id>\n    <command>{exec} --batch-add %F</command>\n    <description>Konvert: Add to Batch Queue</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
+        exec = escaped_exec,
+        file_types = all_file_types,
+    ));
+
     for action in ALL_ACTIONS {
         if !enabled_action_ids.iter().any(|id| id == action.id) {
             continue;
@@ -57,13 +71,16 @@ fn generate_thunar_actions(exec: &str, enabled_action_ids: &[String]) -> String 
             "pdf" => ("*.pdf;*.PDF", "    <other-files/>\n"),
             "udf" => ("*.udf;*.UDF", "    <other-files/>\n"),
             "word" => ("*.docx;*.DOCX;*.doc;*.DOC", "    <other-files/>\n"),
+            "subtitles" => ("*.srt;*.SRT;*.vtt;*.VTT", "    <other-files/>\n"),
             _ => ("*", "    <other-files/>\n"),
         };
         let name = xml_escape(action.name_en);
+        let group = action.group.label();
         out.push_str(&format!(
-            "  <action>\n    <icon>{icon}</icon>\n    <name>{name}</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-{id}</unique-id>\n    <command>{exec} {args}</command>\n    <description>Konvert: {name}</description>\n    <patterns>{patterns}</patterns>\n{file_type}  </action>\n",
+            "  <action>\n    <icon>{icon}</icon>\n    <name>{name}</name>\n    <submenu>Konvert/{group}</submenu>\n    <unique-id>konvert-{id}</unique-id>\n    <command>{exec} {args}</command>\n    <description>Konvert: {name}</description>\n    <patterns>{patterns}</patterns>\n{file_type}  </action>\n",
             icon = action.icon,
             name = name,
+            group = group,
             id = action.id,
             exec = escaped_exec,
             args = action.cmd_args,
@@ -300,12 +317,23 @@ mod tests {
             "compress_doc".to_string(),
             "udf_to_pdf".to_string(),
             "docx_to_pdf".to_string(),
+            "sub_to_txt".to_string(),
+            "rotate_90".to_string(),
+            "merge_pdfs".to_string(),
         ];
         let xml = generate_thunar_actions("/opt/My Apps/konvert", &ids);
         assert!(xml.contains("&apos;/opt/My Apps/konvert&apos;"));
+        assert!(xml.contains("<unique-id>konvert-quick-convert</unique-id>"));
+        assert!(xml.contains("<unique-id>konvert-batch-add</unique-id>"));
+        assert!(xml.contains("<submenu>Konvert/Compress</submenu>"));
+        assert!(xml.contains("<submenu>Konvert/Convert</submenu>"));
+        assert!(xml.contains("<submenu>Konvert/Transform</submenu>"));
+        assert!(xml.contains("<submenu>Konvert/Extract</submenu>"));
+        assert!(xml.contains("<submenu>Konvert/Tools</submenu>"));
         assert!(xml.contains("<patterns>*.pdf;*.PDF</patterns>\n    <other-files/>"));
         assert!(xml.contains("<patterns>*.udf;*.UDF</patterns>\n    <other-files/>"));
         assert!(xml.contains("<patterns>*.docx;*.DOCX;*.doc;*.DOC</patterns>\n    <other-files/>"));
+        assert!(xml.contains("<patterns>*.srt;*.SRT;*.vtt;*.VTT</patterns>\n    <other-files/>"));
     }
 
     #[test]
