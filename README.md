@@ -22,6 +22,7 @@
   [![AUR](https://img.shields.io/aur/version/konvert-bin?style=for-the-badge&logo=archlinux&color=1793d1)](https://aur.archlinux.org/packages/konvert-bin)
   [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-2ecc71?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.html)
   [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=badge)
+  [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/enesehs/konvert)
 
   <br>
 
@@ -192,6 +193,8 @@ Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.
 ---
 
 ## Installation
+
+[![Packaging status](https://repology.org/badge/vertical-allrepos/konvert.svg)](https://repology.org/project/konvert/versions)
 
 ### Method 1: Arch Linux / AUR (Recommended)
 
@@ -398,6 +401,7 @@ Konvert is engineered around a zero-telemetry, 100% offline security posture. Be
 * **Input Sanitization & Injection Prevention:** Konvert does not execute commands through a shell interpreter (`sh -c`). All external processes are invoked via direct POSIX `exec` arrays with strictly validated file paths, preventing command injection vulnerabilities.
 * **Denial of Service (DoS) Guards:** XML document extraction (UDF, DOCX) enforces a strict 50 MB decompression limit to prevent zip-bomb attacks.
 * **System Diagnostics:** Run `konvert --doctor` at any time to verify the status, path, and version of all external delegate binaries.
+* **Vulnerability Reporting:** See [`SECURITY.md`](SECURITY.md) for our supported versions and private vulnerability reporting process.
 
 ---
 
@@ -455,6 +459,22 @@ Contributions are welcome and appreciated! Please read [`CONTRIBUTING.md`](CONTR
 3. Commit your changes using Conventional Commits (`git commit -m 'feat: add amazing feature'`).
 4. Run the checks above and ensure everything passes.
 5. Push to your branch (`git push origin feat/amazing-feature`) and open a **Pull Request**.
+
+### Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=enesehs/konvert)](https://github.com/enesehs/konvert/graphs/contributors)
+
+---
+
+## Star History
+
+<a href="https://www.star-history.com/#enesehs/konvert&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date" />
+ </picture>
+</a>
 
 ---
 

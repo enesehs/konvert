@@ -22,6 +22,7 @@
   [![AUR](https://img.shields.io/aur/version/konvert-bin?style=for-the-badge&logo=archlinux&color=1793d1)](https://aur.archlinux.org/packages/konvert-bin)
   [![Lisans](https://img.shields.io/badge/Lisans-GPL--3.0--or--later-2ecc71?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.html)
   [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=badge)
+  [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/enesehs/konvert)
 
   <br>
 
@@ -188,6 +189,8 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/ben
 ---
 
 ## Kurulum
+
+[![Paketleme durumu](https://repology.org/badge/vertical-allrepos/konvert.svg)](https://repology.org/project/konvert/versions)
 
 ### Yöntem 1: Arch Linux / AUR (Önerilen)
 
@@ -394,6 +397,7 @@ Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarla
 * **Girdi Sanitizasyonu ve Enjeksiyon Koruması:** Konvert hiçbir harici komutu kabuk (`sh -c`) üzerinden çalıştırmaz. Tüm alt süreçler doğrudan POSIX `exec` dizi argümanlarıyla çağrılır ve dosya yolları katı bir sanitizasyondan geçirilir.
 * **Hizmet Engelleme (DoS / Zip-Bomb) Koruması:** UDF ve DOCX XML ayrıştırmalarında zip-bomb saldırılarını önlemek için 50 MB'lık katı bir dekompresyon sınırı uygulanır.
 * **Sistem Teşhisi:** Kurulu delegatörlerin durumunu, yollarını ve sürümlerini denetlemek için dilediğiniz zaman `konvert --doctor` komutunu çalıştırabilirsiniz.
+* **Güvenlik Açığı Bildirimi:** Desteklenen sürümler ve özel güvenlik bildirimi süreci için [`SECURITY.md`](../SECURITY.md) dosyasına göz atın.
 
 ---
 
@@ -451,6 +455,22 @@ Katkılarınız memnuniyetle karşılanır! Değişiklik göndermeden önce [`CO
 3. Değişikliklerinizi Conventional Commits biçiminde işleyin (`git commit -m 'feat: harika ozellik ekle'`).
 4. Yukarıdaki kontrolleri çalıştırıp her şeyin geçtiğinden emin olun.
 5. Dalınıza gönderin (`git push origin feat/harika-ozellik`) ve bir **Pull Request** açın.
+
+### Katkıda Bulunanlar
+
+[![Katkıda Bulunanlar](https://contrib.rocks/image?repo=enesehs/konvert)](https://github.com/enesehs/konvert/graphs/contributors)
+
+---
+
+## Yıldız Geçmişi
+
+<a href="https://www.star-history.com/#enesehs/konvert&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date" />
+ </picture>
+</a>
 
 ---
 
