@@ -35,6 +35,7 @@
     <a href="#ekran-görüntüleri">Ekran Görüntüleri</a> •
     <a href="#özellikler">Özellikler</a> •
     <a href="#kurulum">Kurulum</a> •
+    <a href="#bağımlılıklar">Bağımlılıklar</a> •
     <a href="#cli-kullanımı">CLI Kullanımı</a> •
     <a href="#desteklenen-formatlar">Formatlar</a> •
     <a href="#mimari">Mimari</a> •
@@ -64,14 +65,14 @@ konvert
 
 ## Neden Konvert?
 
-Gizli dosyalarınızı çevrimiçi dönüştürücü sitelerine yüklemekten, tarayıcı sekmeleriyle uğraşmaktan veya hantal Electron uygulamalarının açılmasını beklemekten sıkıldınız mı?
+Çevrimiçi dönüştürücüler, tek amaçlı Dolphin servis menüleri, yalnızca arayüz odaklı Converseen gibi araçlar veya kişisel `ffmpeg`/`magick` kabuk betikleri arasında bölünmek yerine tek bir tutarlı sağ tık ve CLI akışı isteyen Linux kullanıcıları için tasarlandı:
 
-* <img src="icons/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Sıfır Telemetri & %100 Gizlilik:** Her bir bayt yalnızca yerel donanımınızda işlenir; tüm dönüştürmeler sıfır telemetri ile %100 çevrimdışı çalışır (ağ bağlantısı yalnızca kullanıcı açıkça `--check-update` çalıştırırsa kurulur).
-* <img src="icons/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Yerel Sağ Tık Menüleri:** **KDE Dolphin**, **Cinnamon Nemo**, **XFCE Thunar** ve **GNOME Nautilus** üzerinde doğrudan sağ tıklayarak dönüştürün.
-* <img src="icons/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Yerel Paralel Orkestratör:** Boşta 0 MB arka plan servisi ve ~25 MB taban RSS ile çok çekirdekli Rust + Rayon toplu işleme (`--jobs`).
-* <img src="icons/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Matematiksel Hedef Boyutlandırma:** Videoları (iki geçişli H.264/AAC `.mp4`) ve görselleri ikili MiB sınırlarına (Discord 20 MiB, E-posta 25 MiB veya özel `--target-size`) otomatik sığdırın.
-* <img src="icons/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Canlı D-Bus İlerleme Bildirimleri:** Masaüstü bildirim merkezinizde dinamik animasyonlu ilerleme çubuğu ve anlık kalan süre (ETA) tahmini.
-* <img src="icons/konvert-scaling.svg" width="16" height="16" align="absmiddle" /> **Görsel Geçmiş ve Tasarruf Takibi:** Toplam disk alanı tasarrufunu izleyin, 80×80 küçük resim önizlemelerine bakın ve dosyaları tek tıkla açın.
+* <img src="icons/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Çevrimdışı ve Sıfır Telemetri:** Tüm dönüşümler %100 yerel donanımınızda çalışır; ağ erişimi yalnızca açıkça `--check-update` çalıştırdığınızda gerçekleşir.
+* <img src="icons/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dört Dosya Yöneticisi, Tek Yapılandırma:** **KDE Dolphin** (isteğe bağlı yerel KF6 eklentisi dahil), **Cinnamon Nemo**, **XFCE Thunar** ve **GNOME Nautilus** için ortak sağ tık entegrasyonu.
+* <img src="icons/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Varsayılan Olarak Paralel ve Atomik:** Rust + Rayon toplu işleme (`--jobs`), geçici `.part` atomik yazma, çakışma koruması (`_2`, `_3`), yalnızca Çöp Kutusu'na taşıyan `--delete-original` ve boşta sıfır arka plan servisi.
+* <img src="icons/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Hedef Boyut Sıkıştırma:** İki geçişli H.264/AAC `.mp4` ve görsel sıkıştırma (Discord 20 MiB, E-posta 25 MiB veya özel `--target-size`) ve varsayılan olarak açık `--skip-if-larger`.
+* <img src="icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Yerel UDF (UYAP) ve Belge Araçları:** Linux'ta UYAP `.udf` ve `.docx` dosyaları için doğrudan destek (saf Rust ile metin/tablo/HTML çıkarımı, LibreOffice ile PDF dışa aktarımı) ve PDF birleştirme/bölme/sıralama.
+* <img src="icons/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Masaüstüne Yerel Deneyim:** Canlı D-Bus ilerleme bildirimleri, disk tasarrufu takibine sahip görsel geçmiş ve hafif Qt6 & Breeze ayarlar paneli.
 
 <img src="icons/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Kapsamlı etkileşimli karşılaştırma ve detaylar için: [enesehs.dev/konvert](https://enesehs.dev/konvert).*
 
@@ -92,29 +93,6 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/ben
 
 - **Doğrudan Yerel Orkestrasyon:** JPEG çıktıları harici süreç açmadan bellekte Rust `image-rs` (`JpegEncoder`) ile işlenir. WebP, JXL, video, ses ve belgelerde kabuk sarmalayıcı olmadan POSIX `exec` ile yerel araçlar (`magick`, `cjxl`, `ffmpeg`, `gs`) çağrılır. 50 dosyada Rayon (`-j 8`), tek iş parçacıklı kodlayıcılarda ~6.2–6.5× hızlanma sağlar (`cjxl` dahili çoklu iş parçacığı kullanır).
 - **Düşük Bellek İzi:** Rust çekirdek süreci için ~24–28 MB taban RSS (Electron/JVM yok). 4K video veya büyük PDF işlemlerindeki tepe bellek kullanımını FFmpeg ve Ghostscript alt süreçleri belirler.
-
-### Kalite ve Sadakat (1080p Referans Medya)
-
-#### Görsel Kalite
-
-| Format / Profil | Çıktı Boyutu | Disk Tasarrufu | Süre | PSNR (dB) | SSIM |
-|---|---|---|---|---|---|
-| **WebP (`-q 85`)** | 70.6 KB | **%97.3** | 128.8 ms | 37.67 dB | **0.9985** |
-| **JPEG XL (`.jxl`)** | 72.7 KB | **%97.3** | 140.8 ms | 40.14 dB | **0.9984** |
-| **AVIF (`-q 80`)** | 35.4 KB | **%98.7** | 1106.6 ms | 42.31 dB | **0.9983** |
-| **JPEG (`-q 90`)** | 212.2 KB | **%92.0** | 54.9 ms | 42.67 dB | **0.9989** |
-| **WebP (`--lossless`)** | 820.5 KB | **%69.1** | 49.7 ms | 61.59 dB | **1.0000** |
-
-#### Video, Ses ve Belge Sadakati
-
-| Hedef / Profil | Referans | Çıktı Boyutu | Disk Tasarrufu | Kalite Metriği |
-|---|---|---|---|---|
-| **Discord 8MB Profili** | 1080p MP4 (20.6 MB) | 6.98 MB | **%66.1** | **40.05 dB PSNR** / **0.9906 SSIM** |
-| **MP3 (320 kbps)** | 48 kHz WAV (375 KB) | 158.5 KB | **%57.7** | **74.18 dB SNR** |
-| **MP3 (192 kbps)** | 48 kHz WAV (375 KB) | 95.1 KB | **%74.6** | **30.46 dB SNR** |
-| **FLAC Ses** | 48 kHz WAV (375 KB) | 97.2 KB | **%74.1** | **Kayıpsız (Tam Eşleşme)** |
-| **DOCX -> TXT** | `source_doc.docx` | 682 B | — | **%100 Kelime / Karakter Doğruluğu** |
-| **UDF (UYAP) -> TXT** | `source_court.udf` | 519 B | — | **%100 Kelime / Karakter Doğruluğu** |
 
 *Hız ölçümlerini yerel ortamınızda dilediğiniz an `python3 scripts/benchmark.py` ile tekrarlayabilirsiniz.*
 
@@ -248,7 +226,7 @@ chmod +x Konvert-*.AppImage
 ./packaging/build-appimage.sh
 ```
 
-### Yöntem 5: Flatpak (Flathub Manifesti)
+### Yöntem 5: Flatpak (Yerel Manifestten Derleme)
 
 ```bash
 flatpak-builder --user --install --force-clean build-dir packaging/io.github.enesehs.konvert.json
@@ -264,7 +242,7 @@ cd konvert
 
 ### Alternatif: Betik Kurucu (Çalıştırmadan Önce Denetleyin)
 
-Yukarıdaki paket formatlarının uygun olmadığı dağıtımlar için kurulum betiğini indirip inceleyebilir ve SHA-256 özetini doğruladıktan sonra çalıştırabilirsiniz. `enesehs.dev/konvert/install.sh` adresindeki betik doğrudan bu repodaki [`docs/public/install.sh`](../docs/public/install.sh) dosyasından yayınlanır (GitHub Release arşivini doğrular ve [`scripts/install.sh`](../scripts/install.sh) ile aynı kurulum adımlarını uygular):
+Yukarıdaki paket formatlarının uygun olmadığı dağıtımlar için kurulum betiğini indirip inceleyebilir ve SHA-256 özetini doğruladıktan sonra çalıştırabilirsiniz. `enesehs.dev/konvert/install.sh` adresindeki betik doğrudan bu repodaki [`docs/public/install.sh`](../docs/public/install.sh) dosyasından yayınlanır (SHA-256 özetli GitHub Release arşivini indirir ve [`scripts/install.sh`](../scripts/install.sh) ile aynı kurulum adımlarını uygular):
 
 ```bash
 curl -fsSL https://enesehs.dev/konvert/install.sh -o /tmp/install.sh
@@ -276,70 +254,42 @@ bash /tmp/install.sh
 
 ---
 
+## Bağımlılıklar
+
+Konvert; JPEG kodlamayı (`image-rs`), `.srt`/`.vtt` altyazılarını, `.udf`/`.docx` → `.txt`/`.html` çıkarımını ve QR çözmeyi saf Rust içinde yapar; diğer formatları standart sistem araçlarına devreder. Sisteminizdeki araçları görmek için `konvert --doctor` çalıştırabilirsiniz.
+
+| Araç / Paket | Durum | Kullanım Alanı |
+|---|---|---|
+| `ffmpeg` / `ffprobe` | **Zorunlu** | Video/ses dönüştürme, hedef boyut sıkıştırma, GIF, ses normalleştirme |
+| `imagemagick` (`magick`) | **Zorunlu** | Görsel dönüştürme, döndürme/çevirme, boyutlandırma, EXIF temizleme |
+| `qt6-base`, `qt6-svg` | **Zorunlu (GUI)** | Yerel Qt6 & Breeze Ayarlar / Hızlı Dönüştür / Toplu Kuyruk arayüzü |
+| `ghostscript` (`gs`), `poppler` (`pdftoppm`), `qpdf` | İsteğe bağlı | PDF sıkıştırma, sayfa çizimi, bölme/sıralama (Ubuntu'nun kısıtlı ImageMagick PDF politikasından etkilenmez) |
+| `libreoffice` (`soffice`) | İsteğe bağlı | `.docx` ve `.udf` (UYAP) → `.pdf` dışa aktarımı |
+| `libjxl` (`cjxl`/`djxl`) | İsteğe bağlı | JPEG XL kodlama ve çözme |
+| `potrace`, `oxipng` | İsteğe bağlı | Raster → SVG vektörleştirme ve kayıpsız PNG optimizasyonu |
+| `python-nautilus` | İsteğe bağlı | GNOME Files (Nautilus) içinde dinamik alt menüler |
+| `kio`, `kcoreaddons` (KF6) | İsteğe bağlı | Yerel KDE Plasma 6 Dolphin iç içe alt menü eklentisi (`dolphin-plugin/`) |
+
+---
+
 ## CLI Kullanımı
 
-Konvert, tam bayrak doğrulama ve korumaya sahip temiz ve öngörülebilir bir komut satırı arayüzü sunar:
+Temel örnekler (tüm bayraklar için `konvert --help` veya `man konvert` çalıştırın):
 
 ```bash
-# ── Hazır Profiller ve Boru Hattı ──────────────────────────────────────
-konvert --profile web -t webp foto.png        # Web profilini uygula (%80 kalite, 150 DPI)
-konvert --profile archive -t jpg foto.png      # Arşiv profili (%95 kalite, 600 DPI)
-konvert --profile lossless -t webp foto.png   # Kayıpsız kodlama modu
-konvert --list-profiles                        # Kullanılabilir hazır ve kullanıcı profillerini listele
-cat foto.png | konvert -t webp - > cikti.webp # Stdin/stdout boru hattı üzerinden dönüştür
-
-# ── Akıllı Hedef Boyut Sıkıştırma ──────────────────────────────────────
-konvert -t discord_20mb video.mp4              # Videoyu matematiksel olarak 20 MB altına sıkıştır
-konvert -t email_25mb video.mp4                # Videoyu 25 MB e-posta sınırına sıkıştır
-konvert --target-size 15MB video.mp4           # Özel hedef boyut sınırı belirle
-
-# ── Görsel Dönüştürme ve Optimizasyon ──────────────────────────────────
-konvert -t webp -q 90 foto.png                 # Belirli kalite ayarı ile WebP dönüşümü
-konvert -t jxl --lossless foto.png             # Kayıpsız JPEG XL dönüşümü
-konvert -t jxl --naming append foto.png        # Orijinal uzantıyı koru (foto.png.jxl)
-konvert -t avif foto.png                       # AVIF yeni nesil dönüşüm
-konvert -t svg foto.png                        # Raster görseli SVG vektör konturlarına dönüştür
-konvert -t resize_50 foto.png                  # Çözünürlüğü %50 küçült
-konvert -t resize_1080p foto.jpg               # Full HD (1920x1080) sınırına sığdır
-konvert -t strip-metadata foto.jpg             # EXIF, GPS ve sensör meta verilerini temizle
-konvert --rotate 90 foto.jpg                   # Görseli saat yönünde döndür (90, 180 veya 270)
-konvert --flip horizontal foto.png             # Görseli yatay veya dikey çevir
-konvert --decode-qr bilet.png                  # QR kodu çevrimdışı çöz ve panoya kopyala
-
-# ── Belge, PDF ve Altyazı Araçları ─────────────────────────────────────
-konvert --merge-pdf s1.png s2.jpg s3.webp      # Birden çok görseli tek bir PDF olarak birleştir
-konvert --split-pdf rapor.pdf                  # PDF'i sayfa başına ayrı dosyalara böl (<ad>_pages/)
-konvert --pdf-pages 1-3,5,r1 rapor.pdf         # PDF sayfalarını ayıkla veya yeniden sırala
-konvert -t pdf belge.udf                       # UDF (UYAP) belgesini doğrudan PDF'e çevir
-konvert -t txt belge.docx                      # DOCX belgesinden biçimlendirilmiş metin ve tablo çıkar
-konvert -t txt altyazi.srt                     # SRT/VTT altyazılarını temiz düz metne dönüştür
-
-# ── Video ve Ses Araçları ──────────────────────────────────────────────
-konvert -t gif video.mp4                        # Yüksek kaliteli iki geçişli paletli GIF üret
-konvert -t 3gp video.mp4                        # Mobil uyumlu 3GP (H.264 baseline + AAC)
-konvert -t extract-audio video.mp4              # Ses akışını MP3 olarak dışa aktar
-konvert -t remove-audio video.mp4               # Videoyu kayıpsız sessize al (-c:v copy -an)
-konvert --extract-frames video.mp4              # Video karelerini klasöre PNG olarak çıkar
-konvert -t normalize podcast.mp3                # EBU R128 (-16 LUFS) ses yüksekliği normalleştirme
-konvert -t audio-to-video sarki.mp3             # Sesten dalga formu görselleştirmeli MP4 video üret
-
-# ── Karışık Medya, Toplu Kuyruk, İzleme Modu ve İş Kontrolü ────────────
-konvert -t webp -j 4 *.png                     # 4 CPU çekirdeği ile paralel toplu dönüşüm
-konvert --target-image webp --target-video mp4 --ignore-unsupported *  # Karışık seçimi türe göre yönlendir
-konvert -t mp4 --hwaccel auto video.mkv        # GPU donanım hızlandırma (VA-API / NVENC)
-konvert -r -t webp ./fotograflar               # Klasörleri özyinelemeli tara ve dönüştür
-konvert --dry-run -t webp *.jpg                 # Çıktı yollarını ve çakışma planını önizle
-konvert --backup -f -t png foto.jpg            # Otomatik .bak yedeği ile güvenli üzerine yazma
-konvert -t webp --skip-same-ext --skip-if-larger --delete-original *  # Eşleşen/büyük çıktıları atla; orijinalleri Çöp'e taşı
-konvert --quick-convert foto.png video.mp4     # Tek seferlik "Seçeneklerle Dönüştür..." Qt6 penceresini aç
-konvert --batch-add *.png && konvert --batch-open  # Farklı klasörlerden dosyaları Toplu Kuyruk'ta biriktir
-konvert --watch ~/İndirilenler/Dönüştür --watch-interval 1500 -t webp  # Ön plan izleme klasörü otomatik dönüşümü
-konvert --doctor                               # Araç zincirini, GPU kodlayıcılarını ve ortamı doğrula
-konvert --check-update                          # GitHub güncellemelerini denetle
-konvert --pause                                # Arka planda süren işlemi duraklat
-konvert --resume                               # Duraklatılan işlemi devam ettir
-konvert --cancel                                # Arka planda süren işlemi güvenle iptal et
-konvert                                        # Qt6 Ayarlar Arayüzünü Aç
+konvert -t webp -q 85 foto.png                    # Belirli kaliteyle görsel dönüştür
+konvert -t jxl --lossless foto.png                # Kayıpsız JPEG XL
+konvert -t discord_20mb video.mp4                 # Videoyu iki geçişte 20 MiB altına sıkıştır
+konvert --target-size 15MB video.mp4              # Özel hedef boyut
+konvert --rotate 90 foto.jpg                      # Döndür (90/180/270) veya --flip horizontal|vertical
+konvert --merge-pdf s1.png s2.jpg                 # Görselleri PDF birleştir (--split-pdf / --pdf-pages destekli)
+konvert -t pdf belge.udf                          # UYAP UDF (veya DOCX) -> PDF (saf Rust metin için -t txt)
+konvert -t webp -j 4 --skip-if-larger *.png       # Paralel toplu işlem; çıktı büyüyecekse atla
+konvert --target-image webp --target-video mp4 *  # Karışık medya türlerini tek komutta yönlendir
+cat foto.png | konvert -t webp - > cikti.webp     # Unix stdin/stdout boru hattı
+konvert --quick-convert foto.png video.mp4        # Tek seferlik "Seçeneklerle Dönüştür..." penceresi
+konvert --doctor                                  # Harici araçları, GPU kodlayıcılarını ve menüleri doğrula
+konvert                                           # Qt6 Ayarlar arayüzünü aç
 ```
 
 > [!NOTE]
@@ -375,14 +325,7 @@ konvert                                        # Qt6 Ayarlar Arayüzünü Aç
 
 [![Architecture diagram of enesehs/konvert](https://gitdiagram.com/enesehs/konvert/diagram.png)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=picture)
 
-```mermaid
-flowchart TD
-    FM["Masaüstü Dosya Yöneticileri ve Kabuk Boru Hatları<br><b>(KDE Dolphin • Cinnamon Nemo • XFCE Thunar • GNOME Nautilus)</b>"] --> CORE["<b>Rust 2024 Yerel Orkestratörü (konvert)</b><br>• Rayon Paralel Toplu İş Parçacığı Havuzu (--jobs)<br>• FFmpeg, ImageMagick, cjxl ve Ghostscript İşlem Hatları<br>• D-Bus Dinamik Bildirim ve İlerleme Entegrasyonu (JobViewV2)<br>• Atomik G/Ç ve Güvenli Yedekleme (.part / .bak)"]
-    FM -.->|"konvert"| GUI["<b>Qt6 & Breeze Ayarlar Arayüzü</b><br>• Kalite, Profil ve Format Yapılandırması<br>• Toplam Disk Tasarrufu ve Görsel Geçmiş<br>• Canlı Süreç İzleyici"]
-    CORE <--> GUI
-```
-
-**Neden Rust + Qt6/Breeze?** CLI ve dosya yöneticisi orkestratörü hızlı açılış, sıfır boşta bellek tüketimi, güvenli süreç/sinyal yönetimi ve atomik G/Ç için Rust ile yazılmıştır. İsteğe bağlı ayarlar/geçmiş arayüzü ise Electron veya tarayıcı motoru paketlemeden KDE Plasma'nın Breeze temasını, renk paletini ve HiDPI ölçeklemesini doğrudan devralmak için yerel Qt6 Widgets kullanır.
+**Neden Rust + Qt6/Breeze?** CLI ve dosya yöneticisi orkestratörü hızlı açılış, sıfır boşta bellek tüketimi, güvenli süreç/sinyal yönetimi ve atomik G/Ç için Rust ile yazılmıştır. İsteğe bağlı ayarlar/geçmiş arayüzü ise Electron veya tarayıcı motoru paketlemeden KDE Plasma'nın Breeze temasını, renk paletini ve HiDPI ölçeklemesini doğrudan devralmak için yerel Qt6 Widgets kullanır. KDE Plasma 6 üzerinde isteğe bağlı yerel `KAbstractFileItemActionPlugin` (`dolphin-plugin/`) canlı iç içe alt menüler (`Konvert ▸ Döndür ve Çevir ▸ ...`) sunar; diğer ortamlarda `.desktop` ServiceMenu yedeği otomatik devreye girer.
 
 > [!NOTE]
 > **Hedef Boyut Birimleri ve Kapsayıcı Davranışı:** Boyut bayrakları (`--target-size`, `discord_20mb`, `email_25mb`) platform yükleme sınırlarıyla uyumlu olacak şekilde ikili 1024 tabanlı birimleri (`KB/KiB = 1024`, `MB/MiB = 1024^2`, `GB/GiB = 1024^3`) kullanır. Hedef boyutlu video sıkıştırma, Discord, e-posta istemcileri ve tarayıcılarda evrensel oynatılabilirlik için H.264 + AAC kodlamalı `.mp4` (`+faststart`) çıktısı üretir.
@@ -409,26 +352,11 @@ Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarla
 
 ## Yol Haritası
 
-### v0.5.2 (Sertleştirme ve Hata Düzeltmeleri)
-- [x] `src/dispatcher/` içindeki sahte ilerleme eğrisini (`15 + 6t`) belirsiz/geçen süre gösterimine çekmek ve tekli/birleştirme `recv_timeout` döngüsünü tek yardımcıya indirmek.
-- [x] Kalan sabit metinleri (`dispatcher`, `doctor`, `update`, `main`, `converter`) `i18n` kapsamına almak ve Rust (`src/i18n_generated.rs`) + Qt6 (`gui/src/translator.h`) çevirilerini `i18n/translations.json` tek kaynağında birleştirmek (`scripts/gen-i18n.py --check`).
-- [x] `FORCE_OVERWRITE` ve `CREATE_BACKUP` global static'lerini `ConvertOptions` / `OutputPolicy` yapısına taşıyarak `GLOBAL_FLAG_TEST_LOCK` bağımlılığını kaldırmak.
-- [x] Kayıplı JXL için `cjxl -q` yerine `-d` (distance) ve stderr aktarımı, kayıpsız JXL için `dosya.jxl` varsayılan adı, `--naming replace|append` seçeneği ve dosya yöneticilerine Opus/FLAC/OGG/AAC/M4A ses hedeflerini eklemek (Issue #1).
-- [x] Doğrulanan dönüşüm sonrası orijinal dosyaları kalıcı silmeden Çöp Kutusu'na taşıyan `--delete-original` ve hedef uzantıyla eşleşenleri atlayan `--skip-same-ext` seçeneklerini CLI, `config.toml` ve Qt6 Ayarlar'a eklemek (Issue #2).
-- [x] `scripts/uninstall.sh` ve `docs/public/uninstall.sh` kopyalarını tek kaynakta birleştirip CI senkronizasyon kontrolü eklemek (`scripts/sync-public-scripts.sh --check`).
-- [x] Video ve ses için gerçek E2E dönüştürme testleri ile `magic-byte`, XML, DOCX ve UDF ayrıştırıcıları için edge-case/bozuk girdi testleri eklemek.
-- [x] Büyüyen dosyaları (`gui/src/mainwindow*.cpp`, `src/converter/{paths,detect,video/}`, `src/dispatcher/`) modülerleştirip kod yorumlarını İngilizce standardında toplamak.
-
-### v0.6.0 (Özellikler ve Deneyim)
-- [x] GNOME Files (Nautilus) sağ tık menü hiyerarşisini düzeltmek (`nautilus-python` `NESTED` basamaklı alt menüleri + hiyerarşik betik yedeği).
-- [x] CLI ve sağ tık menülerinde görsel döndürme ve çevirme eylemleri (`--rotate` 90°/180°/270°, `--flip` yatay/dikey).
-- [x] Dolphin (`X-KDE-Priority=TopLevel` + sabitlenen eylemler), Nemo (`actions-tree.json`), Thunar (`<submenu>`) ve Nautilus için hiyerarşik sağ tık alt menüleri (`Dönüştür`, `Sıkıştır`, `Döndür / Düzenle`, `Ayıkla`, `Araçlar`).
-- [x] İlk GUI açılışında eksik masaüstü entegrasyonlarını algılayıp tek tıkla `--install-all` kurulumu sunmak.
-- [x] PDF sayfa bölme/sıralama araçları (`--split-pdf`, `--pdf-pages`), çevrimdışı QR çözme (`--decode-qr`), EBU R128 ses normalleştirme (`-t normalize`), kayıpsız video sessize alma (`-t remove-audio`), altyazı dönüşümü (`.srt`/`.vtt` <-> `.txt`), `3GP` desteği ve isteğe bağlı ön plan `--watch` klasör izleme modu.
-- [x] Tek seferlik "Seçeneklerle Dönüştür..." penceresi (`--quick-convert`), klasörler arası Toplu Kuyruk (`--batch-add`/`--batch-open`), karışık medya yönlendirmesi (`--target-*`), `--skip-if-larger`, Çöp Kutusu uyumlu dosya adı koruma ve Rusça Qt6 Ayarlar arayüzü yerelleştirmesi.
+Tamamlanan sürümler ve ayrıntılı sürüm notları [`CHANGELOG.md`](../CHANGELOG.md) dosyasında tutulmaktadır.
 
 ### v0.7.0 (Planlanan)
 - [ ] Kalan seçici dilleri (`it`, `zh`, `ja`) için Qt6 Ayarlar arayüzü yerelleştirmesi.
+- [ ] `config.toml` üzerinden yapılandırılabilir Discord hedef boyut sınırı ve ek `ffmpeg` yol/protokol sertleştirmesi.
 - [ ] `konvert-settings` içinde isteğe bağlı sürükle-bırak toplu hazırlık sekmesi ve profil düzenleyici.
 - [ ] Ek kayıpsız PDF sayfa döndürme/filigran araçları ve donanım hızlandırmalı `AV1` / `HEVC` profil iyileştirmeleri.
 
@@ -462,18 +390,6 @@ Katkılarınız memnuniyetle karşılanır! Değişiklik göndermeden önce [`CO
 
 ---
 
-## Yıldız Geçmişi
-
-<a href="https://www.star-history.com/#enesehs/konvert&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=enesehs/konvert&type=Date" />
- </picture>
-</a>
-
----
-
 ## Lisans
 
 Bu proje **GNU Genel Kamu Lisansı v3.0 veya üstü (GPL-3.0-or-later)** ile lisanslanmıştır. Detaylar için [LICENSE](../LICENSE) dosyasına göz atabilirsiniz.
@@ -482,6 +398,5 @@ Bu proje **GNU Genel Kamu Lisansı v3.0 veya üstü (GPL-3.0-or-later)** ile lis
 
 <div align="center">
   <b>Geliştirici:</b> <a href="https://github.com/enesehs">enesehs</a> &bull;
-  <b>Web Sitesi:</b> <a href="https://enesehs.dev">https://enesehs.dev</a><br>
-  <sub>Linux ve Açık Kaynak Topluluğu için tutkuyla geliştirildi.</sub>
+  <b>Web Sitesi:</b> <a href="https://enesehs.dev">https://enesehs.dev</a>
 </div>
