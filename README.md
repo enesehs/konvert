@@ -1,7 +1,7 @@
 <div align="center">
 
   <a href="https://enesehs.dev/konvert">
-    <img src="assets/hero_compressed.webp" alt="Konvert Banner" width="100%" />
+    <img src="assets/hero.webp" alt="Konvert Banner" width="100%" />
   </a>
 
   <h1>Konvert</h1>
@@ -11,18 +11,13 @@
     Works in Dolphin, Nemo, Thunar and Nautilus, and from the terminal.
   </p>
 
-  <a href="https://enesehs.dev/konvert">
-    <img src="https://img.shields.io/badge/Try_the_Interactive_Demo_%26_FAQ-enesehs.dev%2Fkonvert-007ebf?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=1a1a2e" alt="Interactive demo and FAQ" />
-  </a>
-
   <br><br>
 
   [![CI](https://img.shields.io/github/actions/workflow/status/enesehs/konvert/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/enesehs/konvert/actions/workflows/build.yml)
   [![GitHub Release](https://img.shields.io/github/v/release/enesehs/konvert?style=for-the-badge&logo=github&color=3daee9)](https://github.com/enesehs/konvert/releases)
+  [![Downloads](https://img.shields.io/github/downloads/enesehs/konvert/total?style=for-the-badge&logo=github&color=3daee9&label=Downloads)](https://github.com/enesehs/konvert/releases)
   [![AUR](https://img.shields.io/aur/version/konvert-bin?style=for-the-badge&logo=archlinux&color=1793d1)](https://aur.archlinux.org/packages/konvert-bin)
   [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-2ecc71?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.html)
-  [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=badge)
-  [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/enesehs/konvert)
 
   <br>
 
@@ -31,15 +26,18 @@
   <p align="center">
     <a href="#quick-start">Quick Start</a> •
     <a href="#why-konvert">Why Konvert?</a> •
-    <a href="#benchmarks">Benchmarks</a> •
     <a href="#screenshots">Screenshots</a> •
     <a href="#features">Features</a> •
+    <a href="#supported-formats">Formats</a> •
+    <a href="#cli-usage">CLI Usage</a> •
     <a href="#installation">Installation</a> •
     <a href="#dependencies">Dependencies</a> •
-    <a href="#cli-usage">CLI Usage</a> •
-    <a href="#supported-formats">Formats</a> •
+    <a href="#benchmarks">Benchmarks</a> •
     <a href="#architecture">Architecture</a> •
-    <a href="#security">Security</a>
+    <a href="#security">Security</a> •
+    <a href="#known-issues">Known Issues</a> •
+    <a href="#roadmap">Roadmap</a> •
+    <a href="#contributing">Contributing</a>
   </p>
 
 </div>
@@ -52,16 +50,21 @@ https://github.com/user-attachments/assets/e20f2247-27bd-4273-85a9-958fb530db70
 
 ## Quick Start
 
-Get up and running in seconds:
+Install via your distro's package manager (see [Installation](#installation) for AppImage, Flatpak, and source builds), verify your tools & right-click menus, and convert:
 
 ```bash
-# 1. Install (Arch AUR, or download .deb / .rpm / AppImage from GitHub Releases)
-yay -S konvert-bin
+# 1. Install
+yay -S konvert-bin                   # Arch Linux / AUR
+# sudo apt install ./konvert_*.deb   # Debian / Ubuntu (from GitHub Releases)
+# sudo dnf install ./konvert-*.rpm   # Fedora / openSUSE (from GitHub Releases)
 
-# 2. Convert or optimize any file instantly (CLI or right-click in file manager)
+# 2. Verify external tools & file-manager right-click integration (or run: konvert --install-all)
+konvert --doctor
+
+# 3. Convert from the terminal or right-click any file in Dolphin / Nemo / Thunar / Nautilus
 konvert -t webp photo.png
 
-# 3. Open the native Qt6 & Breeze settings panel
+# 4. Open the native Qt6 & Breeze settings panel
 konvert
 ```
 
@@ -71,87 +74,48 @@ konvert
 
 Built for Linux users who want one consistent right-click and CLI workflow instead of juggling online converters, single-purpose Dolphin service menus, GUI-only batch tools like Converseen, or ad-hoc `ffmpeg`/`magick` shell scripts:
 
-* <img src="readme/icons/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Offline & Zero Telemetry:** Conversions run 100% locally with zero telemetry (network access occurs only if you explicitly run `--check-update`).
-* <img src="readme/icons/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Four File Managers, One Config:** Consistent right-click integration for **KDE Dolphin** (including an optional native KF6 plugin), **Cinnamon Nemo**, **XFCE Thunar**, and **GNOME Nautilus**.
-* <img src="readme/icons/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Parallel & Atomic by Default:** Rust + Rayon batch execution (`--jobs`), temporary `.part` atomic commits, collision avoidance (`_2`, `_3`), Trash-only `--delete-original`, and zero idle background daemon.
-* <img src="readme/icons/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Target-Size Compression:** Two-pass H.264/AAC `.mp4` and image compression for upload limits (Discord 20 MiB, Email 25 MiB, or custom `--target-size`), plus `--skip-if-larger` enabled by default.
-* <img src="readme/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Native UDF (UYAP) & Document Tools:** Direct Linux support for Turkish UYAP `.udf` and `.docx` files (pure-Rust text/table/HTML extraction, plus PDF export via LibreOffice) alongside PDF merge/split/reorder.
-* <img src="readme/icons/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Desktop-Native UX:** Live D-Bus progress notifications, visual conversion history with disk-savings tracking, and a lightweight Qt6 & Breeze settings panel.
+* <img src="assets/icons_readme/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Offline & Zero Telemetry:** Conversions run 100% locally with zero telemetry (network access occurs only if you explicitly run `--check-update`).
+* <img src="assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Four File Managers, One Config:** Consistent right-click integration for **KDE Dolphin** (including an optional native KF6 plugin), **Cinnamon Nemo**, **XFCE Thunar**, and **GNOME Nautilus**.
+* <img src="assets/icons_readme/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Parallel & Atomic by Default:** Rust + Rayon batch execution (`--jobs`), temporary `.part` atomic commits, collision avoidance (`_2`, `_3`), Trash-only `--delete-original`, and zero idle background daemon.
+* <img src="assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Target-Size Compression:** Two-pass H.264/AAC `.mp4` and image compression for upload limits (Discord 20 MiB, Email 25 MiB, or custom `--target-size`), plus `--skip-if-larger` enabled by default.
+* <img src="assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Native UDF (UYAP) & Document Tools:** Direct Linux support for Turkish UYAP `.udf` and `.docx` files (pure-Rust text/table/HTML extraction, plus PDF export via LibreOffice) alongside PDF merge/split/reorder.
+* <img src="assets/icons_readme/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Desktop-Native UX:** Live D-Bus progress notifications, visual conversion history with disk-savings tracking, and a lightweight Qt6 & Breeze settings panel.
 
-<img src="readme/icons/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Explore full interactive comparison and feature deep-dives at [enesehs.dev/konvert](https://enesehs.dev/konvert).*
-
----
-
-## Benchmarks
-
-Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.py`](scripts/benchmark.py).
-
-### Batch Processing & Speedup (12.7 MB 4K `3840x2160` PNG)
-
-| Operation | Mode | Output Size | Disk Saved | Bare Tool (Single) | Konvert (Single) | Konvert (Rayon `-j 8` ×50) |
-|---|---|---|---|---|---|---|
-| **JPEG XL (`.jxl`)** | `--lossless` | 12.4 MB | **2.4%** | 1.02 s (`cjxl`) | 1.02 s | **43.89 s** (~1.2× vs serial `cjxl`) |
-| **WebP (`.webp`)** | `-q 85` | 849.2 KB | **93.5%** | 604 ms (`magick`) | 600 ms | **4.62 s** (~6.5× vs serial `magick`) |
-| **JPEG (`.jpg`)** | `-q 90` | 2.2 MB | **82.3%** | 194 ms (`magick`) | **187 ms** (`image-rs`) | **1.52 s** (~6.2× vs serial) |
-| **Unix Pipe (`-`)** | Stdin -> Stdout (1080p) | Stream | — | — | **152 ms** latency | — |
-
-- **Direct Native Orchestration:** JPEG encoding runs in-memory via Rust's `image-rs` (`JpegEncoder`). WebP, JXL, video, audio, and documents invoke native tools directly (`magick`, `cjxl`, `ffmpeg`, `gs`) via POSIX `exec` without shell wrappers. Across 50 files, Rayon (`-j 8`) delivers ~6.2–6.5× batch throughput on single-threaded encoders (`cjxl` already parallelizes internally).
-- **Low Footprint:** ~24–28 MB base RSS for the Rust core (zero Electron/JVM). Peak memory during 4K video transcoding or heavy PDF jobs is governed by FFmpeg and Ghostscript subprocesses.
-
-*Reproduce throughput measurements locally anytime with `python3 scripts/benchmark.py`.*
+<img src="assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Explore full interactive comparison and feature deep-dives at [enesehs.dev/konvert](https://enesehs.dev/konvert).*
 
 ---
 
 ## Screenshots
 
-<div align="center">
+<p align="center">
   <sub><b>Desktop Right-Click Context Menu Integration</b></sub><br>
   <a href="assets/screenshots/screenshot_context_menu_compressed.webp">
     <img src="assets/screenshots/screenshot_context_menu_compressed.webp" alt="Desktop Context Menu Integration" width="90%" />
   </a>
-</div>
+</p>
 
-<br>
+<p align="center">
+  <a href="assets/screenshots/screenshot_conver_image_compressed.webp" title="Image Conversion & Profiles">
+    <img src="assets/screenshots/screenshot_conver_image_compressed.webp" alt="Image Conversion & Profiles" width="280" />
+  </a>
+  <a href="assets/screenshots/screenshot_convert_video_compressed.webp" title="Video Conversion & Presets">
+    <img src="assets/screenshots/screenshot_convert_video_compressed.webp" alt="Video Conversion & Presets" width="280" />
+  </a>
+  <a href="assets/screenshots/screenshot_settings_compressed.webp" title="Qt6 & Breeze Settings">
+    <img src="assets/screenshots/screenshot_settings_compressed.webp" alt="Qt6 & Breeze Settings" width="280" />
+  </a>
+  <br>
+  <a href="assets/screenshots/screenshot_history_compressed.webp" title="Conversion History & Disk Savings">
+    <img src="assets/screenshots/screenshot_history_compressed.webp" alt="Conversion History & Disk Savings" width="280" />
+  </a>
+  <a href="assets/screenshots/screenshot_about_compressed.webp" title="KDE Developer About Dialog">
+    <img src="assets/screenshots/screenshot_about_compressed.webp" alt="KDE Developer About Dialog" width="280" />
+  </a>
+</p>
 
-<table align="center" width="100%">
-  <tr>
-    <td width="33.3%" align="center" valign="top">
-      <sub><b>Image Conversion & Profiles</b></sub><br>
-      <a href="assets/screenshots/screenshot_conver_image_compressed.webp">
-        <img src="assets/screenshots/screenshot_conver_image_compressed.webp" alt="Image Conversion UI" width="100%" />
-      </a>
-    </td>
-    <td width="33.3%" align="center" valign="top">
-      <sub><b>Video Conversion & Presets</b></sub><br>
-      <a href="assets/screenshots/screenshot_convert_video_compressed.webp">
-        <img src="assets/screenshots/screenshot_convert_video_compressed.webp" alt="Video Conversion UI" width="100%" />
-      </a>
-    </td>
-    <td width="33.3%" align="center" valign="top">
-      <sub><b>Qt6 & Breeze Settings</b></sub><br>
-      <a href="assets/screenshots/screenshot_settings_compressed.webp">
-        <img src="assets/screenshots/screenshot_settings_compressed.webp" alt="Settings UI" width="100%" />
-      </a>
-    </td>
-  </tr>
-</table>
-
-<table align="center" width="100%">
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <sub><b>Conversion History & Disk Savings</b></sub><br>
-      <a href="assets/screenshots/screenshot_history_compressed.webp">
-        <img src="assets/screenshots/screenshot_history_compressed.webp" alt="History & Previews" width="100%" />
-      </a>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <sub><b>KDE Developer About Dialog</b></sub><br>
-      <a href="assets/screenshots/screenshot_about_compressed.webp">
-        <img src="assets/screenshots/screenshot_about_compressed.webp" alt="About Dialog" width="100%" />
-      </a>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <sub><i>Click any screenshot to view full size: Image Profiles • Video Presets • Qt6 Settings • Conversion History • About Dialog</i></sub>
+</p>
 
 ---
 
@@ -159,14 +123,60 @@ Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.
 
 | Feature | Description |
 |---|---|
-| <img src="readme/icons/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Multi-Desktop Integration** | Separated context actions for Photos, Videos, Audio, and Documents without MIME-type pollution across Dolphin, Nemo, Thunar, and Nautilus. |
-| <img src="readme/icons/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Parallel Native Orchestrator** | Rust + Rayon multi-threaded batch scheduling (`--jobs`), direct POSIX `exec` pipelines, and LTO-optimized release binaries. |
-| <img src="readme/icons/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Preset Profiles** | Built-in presets (`web`, `balanced`, `archive`, `lossless`) plus custom profile creation (`--save-profile <name>`) saved in `config.toml`. |
-| <img src="readme/icons/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Pipeline (`-`)** | Direct stdin/stdout streaming with automatic magic-byte format identification for shell pipelines. |
-| <img src="readme/icons/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Atomic Data Safety** | All file writes use temporary `.part` files with atomic commits, collision avoidance (`_2`, `_3`), and optional `.bak` backups (`--backup`). |
-| <img src="readme/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Next-Gen Image Formats** | Native support for JPEG XL (`.jxl`), AVIF, QOI, WebP, HEIC, ICO, BMP, TIFF, GIF, and raster-to-SVG contour tracing via `potrace` (with automatic bitmap embed fallback). |
-| <img src="readme/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Document & PDF Tools** | Direct UDF (UYAP) and DOCX to PDF/TXT conversions with structural table and header extraction, plus multi-image PDF merge. |
-| <img src="readme/icons/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, and core engine errors localized in 9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Settings GUI localized in **6 languages (EN, TR, DE, FR, ES, RU)** with a 9-language selector. |
+| <img src="assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Preset Profiles** | Built-in presets (`web`, `balanced`, `archive`, `lossless`) plus custom profile creation (`--save-profile <name>`) saved in `config.toml`. |
+| <img src="assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Pipeline (`-`)** | Direct stdin/stdout streaming with automatic magic-byte format identification for shell pipelines. |
+| <img src="assets/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Next-Gen Image Formats** | Native support for JPEG XL (`.jxl`), AVIF, QOI, WebP, HEIC, ICO, BMP, TIFF, GIF, and raster-to-SVG contour tracing via `potrace` (with automatic bitmap embed fallback). |
+| <img src="assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Document & PDF Tools** | UDF (UYAP) and DOCX to TXT/HTML (pure Rust) and PDF (via LibreOffice) with structural table and header extraction, plus multi-image PDF merge, split, and reorder. |
+| <img src="assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, and core engine errors localized in 9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Settings GUI localized in **6 languages (EN, TR, DE, FR, ES, RU)** with a 9-language selector. |
+
+---
+
+## Supported Formats
+
+| Category | Input Formats | Target Formats | Engine Capabilities |
+|---|---|---|---|
+| <img src="assets/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Photos** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Auto-Orientation, EXIF Stripping, Rotate (90°/180°/270°) & Flip, 50% & 1080p Resizing, Multi-Image PDF Merge, Potrace SVG Vector Tracing, Offline QR Code Decode |
+| <img src="assets/icons_readme/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videos** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1 (SVT-AV1), 3GP, GIF | Discord 20 MiB, Email 25 MiB, Custom Target Sizing, Lossless Metadata Stripping, Lossless Video Mute (`remove-audio`), Frame & Audio Extraction, Two-Pass GIF |
+| <img src="assets/icons_readme/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Audio** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Configurable Bitrates (`128k` to `320k`), EBU R128 (`-16 LUFS`) Normalization, Lossless Metadata Stripping, Waveform Video (MP4) Generation |
+| <img src="assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Documents** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Multi-DPI Page Rendering (36-1200 DPI), Ghostscript Optimization, PDF Split & Page Reorder (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Table, Text & HTML Extraction |
+| <img src="assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Subtitles** | SRT, VTT | TXT, SRT, VTT | Pure-Rust Subtitle Format Conversion and Clean Plain-Text Extraction (Cue, Timestamp & Tag Stripping) |
+
+---
+
+## CLI Usage
+
+Common examples (run `konvert --help` or `man konvert` for the complete flag reference):
+
+```bash
+konvert -t webp -q 85 photo.png                      # Convert image with explicit quality
+konvert -t jxl --lossless photo.png                  # Lossless JPEG XL
+konvert -t discord_20mb video.mp4                    # Two-pass compress video to fit 20 MiB
+konvert --target-size 15MB video.mp4                 # Custom target size
+konvert --rotate 90 photo.jpg                        # Rotate (90/180/270) or --flip horizontal|vertical
+konvert --merge-pdf p1.png p2.jpg                    # Merge images into a PDF (--split-pdf / --pdf-pages also supported)
+konvert -t pdf document.udf                          # Convert UYAP UDF (or DOCX) to PDF (-t txt for pure-Rust text)
+konvert -t webp -j 4 --no-skip-if-larger *.png       # Parallel batch; force write even if output is larger (--skip-if-larger is on by default)
+konvert --target-image webp --target-video mp4 -- *  # Route mixed media types safely in one batch
+cat photo.png | konvert -t webp - > out.webp         # Unix stdin/stdout pipe
+konvert --quick-convert photo.png video.mp4          # Open one-shot "Convert with Options..." Qt6 dialog
+konvert --doctor                                     # Verify external tools, GPU encoders, and desktop integration
+konvert                                              # Open Qt6 Settings GUI
+```
+
+> [!NOTE]
+> **Opt-in Watch Mode (`--watch`):** Konvert runs **zero background daemon by default**. `--watch <DIR>` is an opt-in foreground watcher (with 2-poll size/mtime stability checks and input/output deduplication). If you want automatic background watching on login, create a user unit at `~/.config/systemd/user/konvert-watch.service`:
+> ```ini
+> [Unit]
+> Description=Konvert Watch Folder
+>
+> [Service]
+> ExecStart=/usr/bin/konvert --watch %h/Downloads/Convert --watch-interval 1500 -t webp --skip-if-larger
+> Restart=on-failure
+>
+> [Install]
+> WantedBy=default.target
+> ```
+> Then enable it with `systemctl --user enable --now konvert-watch.service`.
 
 ---
 
@@ -195,9 +205,8 @@ makepkg -si
 Download the `.deb` release package from [GitHub Releases](https://github.com/enesehs/konvert/releases/latest) or build it locally:
 
 ```bash
-# Install downloaded package:
-sudo dpkg -i konvert_*.deb
-sudo apt-get install -f
+# Install downloaded package (automatically resolves dependencies):
+sudo apt install ./konvert_*.deb
 
 # Or build from repository:
 ./packaging/build-deb.sh
@@ -218,9 +227,15 @@ sudo zypper install ./konvert-*.rpm
 ./packaging/build-rpm.sh
 ```
 
-### Method 4: Portable AppImage
+> [!TIP]
+> **Post-install verification:** Native packages register file-manager context menus automatically. Run `konvert --doctor` to verify detected tools and menus, or `konvert --install-all` to register/refresh right-click actions for your desktop environment.
 
-Download the latest `.AppImage` from the [Releases page](https://github.com/enesehs/konvert/releases/latest), then make it executable and run it:
+<details>
+<summary><b>More installation methods (AppImage, Flatpak, Build from Source, Script Installer)</b></summary>
+
+#### Method 4: Portable AppImage
+
+Download the latest `.AppImage` from the [Releases page](https://github.com/enesehs/konvert/releases/latest), make it executable, and run it (note: portable AppImage runs standalone; use a native package or `konvert --install-all` for system-wide right-click menus):
 
 ```bash
 chmod +x Konvert-*.AppImage
@@ -230,13 +245,13 @@ chmod +x Konvert-*.AppImage
 ./packaging/build-appimage.sh
 ```
 
-### Method 5: Flatpak (Local Build from Manifest)
+#### Method 5: Flatpak (Local Build from Manifest)
 
 ```bash
 flatpak-builder --user --install --force-clean build-dir packaging/io.github.enesehs.konvert.json
 ```
 
-### Method 6: Local Build from Source
+#### Method 6: Local Build from Source
 
 ```bash
 git clone https://github.com/enesehs/konvert.git
@@ -244,17 +259,21 @@ cd konvert
 ./scripts/install.sh
 ```
 
-### Alternative: Script Installer (Inspect Before Running)
+#### Alternative: Script Installer (Inspect Before Running)
 
-For distros without a native package above, you can download, inspect, and verify the script before running it. The script hosted at `enesehs.dev/konvert/install.sh` is published directly from [`docs/public/install.sh`](docs/public/install.sh) in this repository (which fetches the SHA-256 checksummed release tarball and runs the same installation steps as [`scripts/install.sh`](scripts/install.sh)):
+For distros without a native package above, download and verify the SHA-256 checksum first. The script hosted at `enesehs.dev/konvert/install.sh` is published directly from [`docs/public/install.sh`](docs/public/install.sh) (fetches the SHA-256 checksummed release tarball and runs the same steps as [`scripts/install.sh`](scripts/install.sh)):
 
 ```bash
+# 1. Download and verify checksum
 curl -fsSL https://enesehs.dev/konvert/install.sh -o /tmp/install.sh
 curl -fsSL https://enesehs.dev/konvert/install.sh.sha256 -o /tmp/install.sh.sha256
 (cd /tmp && sha256sum -c install.sh.sha256)
-less /tmp/install.sh
+
+# 2. Inspect before running (optional: less /tmp/install.sh), then install
 bash /tmp/install.sh
 ```
+
+</details>
 
 ---
 
@@ -264,8 +283,8 @@ Konvert handles JPEG encoding (`image-rs`), `.srt`/`.vtt` subtitles, `.udf`/`.do
 
 | Tool / Package | Status | Used For |
 |---|---|---|
-| `ffmpeg` / `ffprobe` | **Required** | Video & audio transcoding, target-size compression, GIF, audio normalization |
-| `imagemagick` (`magick`) | **Required** | Image conversions, rotate/flip, resize, EXIF strip |
+| `ffmpeg` / `ffprobe` | **Required (Video & Audio)** | Video & audio transcoding, target-size compression, GIF, audio normalization |
+| `imagemagick` (`magick`) | **Required (Images, except JPEG)** | Image conversions, rotate/flip, resize, EXIF strip |
 | `qt6-base`, `qt6-svg` | **Required (GUI)** | Native Qt6 & Breeze Settings / Quick Convert / Batch Queue UI |
 | `ghostscript` (`gs`), `poppler` (`pdftoppm`), `qpdf` | Optional | PDF compression, page rendering, split & reorder (bypasses Ubuntu's restricted ImageMagick PDF policy) |
 | `libreoffice` (`soffice`) | Optional | `.docx` and `.udf` (UYAP) → `.pdf` rendering |
@@ -276,63 +295,273 @@ Konvert handles JPEG encoding (`image-rs`), `.srt`/`.vtt` subtitles, `.udf`/`.do
 
 ---
 
-## CLI Usage
+## Benchmarks
 
-Common examples (run `konvert --help` or `man konvert` for the complete flag reference):
+Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.py`](scripts/benchmark.py) (batch column passes `-j 8` explicitly; default `--jobs` is `4`).
 
-```bash
-konvert -t webp -q 85 photo.png                   # Convert image with explicit quality
-konvert -t jxl --lossless photo.png               # Lossless JPEG XL
-konvert -t discord_20mb video.mp4                 # Two-pass compress video to fit 20 MiB
-konvert --target-size 15MB video.mp4              # Custom target size
-konvert --rotate 90 photo.jpg                     # Rotate (90/180/270) or --flip horizontal|vertical
-konvert --merge-pdf p1.png p2.jpg                 # Merge images into a PDF (--split-pdf / --pdf-pages also supported)
-konvert -t pdf document.udf                       # Convert UYAP UDF (or DOCX) to PDF (-t txt for pure-Rust text)
-konvert -t webp -j 4 --skip-if-larger *.png       # Parallel batch; skip if output is not smaller
-konvert --target-image webp --target-video mp4 *  # Route mixed media types in one batch
-cat photo.png | konvert -t webp - > out.webp      # Unix stdin/stdout pipe
-konvert --quick-convert photo.png video.mp4       # Open one-shot "Convert with Options..." Qt6 dialog
-konvert --doctor                                  # Verify external tools, GPU encoders, and desktop integration
-konvert                                           # Open Qt6 Settings GUI
-```
+| Operation | Mode | Output Size | Disk Saved | Bare Tool (Single) | Konvert (Single) | Konvert (Rayon `-j 8` ×50) |
+|---|---|---|---|---|---|---|
+| **JPEG XL (`.jxl`)** | `--lossless` | 12.4 MB | **2.4%** | 1.02 s (`cjxl`) | 1.02 s | **43.89 s** (~1.2× vs serial `cjxl`) |
+| **WebP (`.webp`)** | `-q 85` | 849.2 KB | **93.5%** | 604 ms (`magick`) | 600 ms | **4.62 s** (~6.5× vs serial `magick`) |
+| **JPEG (`.jpg`)** | `-q 90` | 2.2 MB | **82.3%** | 194 ms (`magick`) | **187 ms** (`image-rs`) | **1.52 s** (~6.2× vs serial) |
+| **Unix Pipe (`-`)** | Stdin -> Stdout (1080p) | Stream | — | — | **152 ms** latency | — |
 
-> [!NOTE]
-> **Opt-in Watch Mode (`--watch`):** Konvert runs **zero background daemon by default**. `--watch <DIR>` is an opt-in foreground watcher (with 2-poll size/mtime stability checks and input/output deduplication). If you want automatic background watching on login, create a user unit at `~/.config/systemd/user/konvert-watch.service`:
-> ```ini
-> [Unit]
-> Description=Konvert Watch Folder
->
-> [Service]
-> ExecStart=/usr/bin/konvert --watch %h/Downloads/Convert --watch-interval 1500 -t webp --skip-if-larger
-> Restart=on-failure
->
-> [Install]
-> WantedBy=default.target
-> ```
-> Then enable it with `systemctl --user enable --now konvert-watch.service`.
+- **Direct Native Orchestration:** JPEG encoding runs in-memory via Rust's `image-rs` (`JpegEncoder`). WebP, JXL, video, audio, and documents invoke native tools directly (`magick`, `cjxl`, `ffmpeg`, `gs`) via POSIX `exec` without shell wrappers. Across 50 4K PNGs (`12.7 MB` `3840x2160`), Rayon (`-j 8`) delivers ~6.2–6.5× throughput on single-threaded encoders (`cjxl` already parallelizes internally).
+- **Low Footprint:** ~24–28 MB base RSS for the Rust core (zero Electron/JVM). Peak memory during 4K video transcoding or heavy PDF jobs is governed by FFmpeg and Ghostscript subprocesses.
 
----
-
-## Supported Formats
-
-| Category | Input Formats | Target Formats | Engine Capabilities |
-|---|---|---|---|
-| <img src="readme/icons/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Photos** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Auto-Orientation, EXIF Stripping, Rotate (90°/180°/270°) & Flip, 50% & 1080p Resizing, Multi-Image PDF Merge, Potrace SVG Vector Tracing, Offline QR Code Decode |
-| <img src="readme/icons/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videos** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1, 3GP, GIF | Discord 20 MB, Email 25 MB, Custom Target Sizing, Lossless Metadata Stripping, Lossless Video Mute (`remove-audio`), Frame & Audio Extraction, Two-Pass GIF |
-| <img src="readme/icons/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Audio** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Configurable Bitrates (`128k` to `320k`), EBU R128 (`-16 LUFS`) Normalization, Lossless Metadata Stripping, Waveform Video (MP4) Generation |
-| <img src="readme/icons/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Documents** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Multi-DPI Page Rendering (36-1200 DPI), Ghostscript Optimization, PDF Split & Page Reorder (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Table, Text & HTML Extraction |
-| <img src="readme/icons/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Subtitles** | SRT, VTT | TXT, SRT, VTT | Pure-Rust Subtitle Format Conversion and Clean Plain-Text Extraction (Cue, Timestamp & Tag Stripping) |
+*Reproduce throughput measurements locally anytime with `python3 scripts/benchmark.py`.*
 
 ---
 
 ## Architecture
 
-[![Architecture diagram of enesehs/konvert](https://gitdiagram.com/enesehs/konvert/diagram.png)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=picture)
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/enesehs/konvert?utm_source=readme&utm_medium=badge)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/enesehs/konvert)
 
-**Why Rust + Qt6/Breeze?** The CLI and file-manager orchestrator are written in Rust for fast startup, zero idle memory, safe process/signal management, and atomic I/O. The optional settings/history UI uses native Qt6 Widgets so it inherits KDE Plasma's Breeze theme, palette, HiDPI scaling, and desktop feel without bundling Electron or a web runtime. On KDE Plasma 6, an optional native `KAbstractFileItemActionPlugin` (`dolphin-plugin/`) provides live nested hover submenus (`Konvert ▸ Rotate & Flip ▸ ...`) with automatic `.desktop` ServiceMenu fallback on other setups.
+```mermaid
+flowchart TD
+    DESK["<b>Desktop Integration</b><br>• Desktop detector<br>• Dolphin, Nemo, Thunar, Nautilus installers<br>• Native KF6 Dolphin plugin"]
+    FM["<b>Desktop File Managers and Shell Pipelines</b><br>KDE Dolphin • Cinnamon Nemo<br>XFCE Thunar • GNOME Nautilus"]
+    ENTRY["<b>Entry and Dispatch</b><br>• CLI parser, batch queue, stdin pipe<br>• Job dispatcher (parallel batches)<br>• Integration commands"]
+    CORE["<b>Conversion Core</b><br>• Image, video, audio, document converters<br>• Format detection and output paths"]
+    GUI["<b>Qt6 and Breeze Settings GUI</b><br>• Quick Convert dialog, main window<br>• Quality, profile and format config"]
+    PLAT["<b>Platform Support</b><br>• Config, history, i18n, logger<br>• D-Bus progress notifications<br>• Tracked process runner, doctor, watcher"]
+    EXT["<b>System Tools</b><br>ffmpeg • magick • cjxl • gs • qpdf<br>LibreOffice • potrace"]
+ 
+    DESK -->|"installs right-click menus"| FM
+    DESK -.->|"Dolphin plugin launches"| ENTRY
+    FM -->|"right-click, CLI, pipe"| ENTRY
+    ENTRY -->|"delegates to"| CORE
+    ENTRY -->|"history, progress, processes"| PLAT
+    CORE -->|"runs tools via"| PLAT
+    GUI -.->|"syncs config to"| PLAT
+    PLAT -.->|"executes"| EXT
+    ENTRY ~~~ GUI
+ 
+    classDef desktop fill:#d3f9d8,stroke:#37b24d,color:#1a1a2e
+    classDef neutral fill:#e7f5ff,stroke:#339af0,color:#1a1a2e
+    classDef entry fill:#dbe4ff,stroke:#5c7cfa,color:#1a1a2e
+    classDef core fill:#ffe8cc,stroke:#f08c00,color:#1a1a2e
+    classDef gui fill:#ffdeeb,stroke:#e64980,color:#1a1a2e
+    classDef platform fill:#e5dbff,stroke:#7950f2,color:#1a1a2e
+    classDef ext fill:#f1f3f5,stroke:#868e96,color:#1a1a2e
+ 
+    class DESK desktop
+    class FM neutral
+    class ENTRY entry
+    class CORE core
+    class GUI gui
+    class PLAT platform
+    class EXT ext
+```
+ 
+Open a section below for the module-level view. Dashed grey boxes are modules that belong to another section, shown only for context.
+ 
+<details>
+<summary><b>1. Entry and dispatch</b> — how a request gets in and is routed</summary>
+ 
+```mermaid
+flowchart LR
+    USER(["Linux User"])
+    DPLUG["<b>Dolphin Plugin</b><br><i>konvertfileitemaction</i>"]
+    MAIN["<b>Rust Entry Point</b><br><i>main.rs</i>"]
+    DISP["<b>Job Dispatcher</b><br><i>dispatcher/mod.rs</i>"]
+    STDIN["<b>Stdin Conversion</b><br><i>stdin.rs</i>"]
+    INTEG["<b>Integration Commands</b><br><i>integrations.rs</i>"]
+    CLI["<b>CLI Parser, Batch Queue</b><br><i>cli.rs • batch_queue.rs</i>"]
+ 
+    ENGINE["Converter Engine"]
+    HIST["Conversion History"]
+    PROC["Tracked Process Runner"]
+    NOTIF["Desktop Notifications"]
+    DDET["Desktop Detector"]
+ 
+    USER -.->|invokes| MAIN
+    DPLUG -.->|launches| MAIN
+    MAIN -.->|dispatches to| DISP
+    DISP -->|delegates to| ENGINE
+    STDIN -->|delegates to| ENGINE
+    DISP -->|records in| HIST
+    DISP -->|uses| PROC
+    DISP -->|reports via| NOTIF
+    INTEG -->|configures| DDET
+ 
+    classDef entry fill:#dbe4ff,stroke:#5c7cfa,color:#1a1a2e
+    classDef desktop fill:#d3f9d8,stroke:#37b24d,color:#1a1a2e
+    classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
+    classDef actor fill:#fff3bf,stroke:#f59f00,color:#1a1a2e
+ 
+    class MAIN,CLI,DISP,STDIN,INTEG entry
+    class DPLUG desktop
+    class ENGINE,HIST,PROC,NOTIF,DDET ref
+    class USER actor
+```
+ 
+Blue boxes are the entry layer. The CLI parser and batch queue have no outgoing links in the generated map, so they are shown as a standalone box.
+ 
+</details>
+ 
+<details>
+<summary><b>2. Conversion core</b> — converters, format detection and output paths</summary>
+ 
+```mermaid
+flowchart TD
+    DISPREF["Job Dispatcher<br>Stdin Conversion"]
+    DOCTOR["Diagnostics Doctor"]
+    DEPS["Tool Dependency Checker"]
+    PROC["Tracked Process Runner"]
+ 
+    subgraph CORE["Conversion Core"]
+        ENGINE["<b>Converter Engine</b><br><i>converter/mod.rs</i>"]
+        IMG["<b>Image Converter</b><br><i>image.rs</i>"]
+        VID["<b>Video Converter</b><br><i>video/mod.rs</i>"]
+        AUDIO["<b>Audio Converter</b><br><i>audio.rs</i>"]
+        DOC["<b>Document Converter</b><br><i>document.rs</i>"]
+        PATHS["<b>Output Paths</b><br><i>paths.rs</i>"]
+        DETECT["<b>Format Detection</b><br><i>detect.rs</i>"]
+    end
+ 
+    DISPREF -->|delegates to| ENGINE
+    ENGINE -->|converts with| VID
+    ENGINE -->|converts with| IMG
+    ENGINE -->|converts with| AUDIO
+    ENGINE -->|converts with| DOC
+    ENGINE -->|resolves paths via| PATHS
+    ENGINE -->|classifies with| DETECT
+ 
+    IMG -->|runs via| PROC
+    VID -->|runs via| PROC
+    DOC -->|runs via| PROC
+    IMG -->|checks tools via| DEPS
+    DOCTOR -->|inspects| VID
+ 
+    classDef core fill:#ffe8cc,stroke:#f08c00,color:#1a1a2e
+    classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
+ 
+    class ENGINE,IMG,VID,AUDIO,DOC,PATHS,DETECT core
+    class DISPREF,DOCTOR,DEPS,PROC ref
+ 
+    style CORE fill:#fff4e6,stroke:#f08c00,color:#1a1a2e
+```
+ 
+</details>
+ 
+<details>
+<summary><b>3. Platform support</b> — config, history, notifications, i18n and process control</summary>
+ 
+```mermaid
+flowchart TD
+    DISP["Job Dispatcher"]
+    CONV["Image, Video and<br>Document Converters"]
+    GCM["GUI Config Manager"]
+    DOLP["Dolphin Integration"]
+ 
+    subgraph PLATFORM["Platform Support"]
+        CFG["<b>Core Configuration</b><br><i>config.rs</i>"]
+        HIST["<b>Conversion History</b><br><i>history.rs</i>"]
+        NOTIF["<b>Desktop Notifications</b><br><i>notification.rs</i>"]
+        PROC["<b>Tracked Process Runner</b><br><i>process.rs</i>"]
+        DOCTOR["<b>Diagnostics Doctor</b><br><i>doctor.rs</i>"]
+        DEPS["<b>Tool Dependency Checker</b><br><i>deps.rs</i>"]
+        I18N["<b>Localization Runtime</b><br><i>i18n.rs</i>"]
+        TRANS["<b>Generated Translations</b><br><i>i18n_generated.rs</i>"]
+        WATCH["<b>Folder Watcher</b><br><i>watch.rs</i>"]
+        LOGGER["<b>File Logger</b><br><i>logger.rs</i>"]
+    end
+ 
+    DISP -->|records in| HIST
+    DISP -->|uses| PROC
+    DISP -->|reports via| NOTIF
+    CONV -->|runs via| PROC
+    NOTIF -->|runs via| PROC
+    DOCTOR -->|checks| DEPS
+    I18N -->|looks up in| TRANS
+    GCM -.->|syncs config to| CFG
+    CFG -->|configures| DOLP
+ 
+    classDef platform fill:#e5dbff,stroke:#7950f2,color:#1a1a2e
+    classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
+ 
+    class CFG,HIST,NOTIF,PROC,DOCTOR,DEPS,I18N,TRANS,WATCH,LOGGER platform
+    class DISP,CONV,GCM,DOLP ref
+ 
+    style PLATFORM fill:#f3f0ff,stroke:#7950f2,color:#1a1a2e
+```
+ 
+</details>
+ 
+<details>
+<summary><b>4. Settings GUI</b> — Qt6 and Breeze front end</summary>
+ 
+```mermaid
+flowchart TD
+    CFG["Core Configuration"]
+ 
+    subgraph GUI["Settings GUI (Qt6)"]
+        QTMAIN["<b>Qt GUI Entry</b><br><i>main.cpp</i>"]
+        QCD["<b>Quick Convert Dialog</b><br><i>quickconvertdialog.cpp</i>"]
+        MW["<b>Main Window</b><br><i>mainwindow.cpp</i>"]
+        GCM["<b>GUI Config Manager</b><br><i>configmanager.cpp</i>"]
+    end
+ 
+    QTMAIN -->|opens| QCD
+    QTMAIN -->|opens| MW
+    MW -->|uses| GCM
+    GCM -.->|syncs config to| CFG
+ 
+    classDef gui fill:#ffdeeb,stroke:#e64980,color:#1a1a2e
+    classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
+ 
+    class QTMAIN,QCD,MW,GCM gui
+    class CFG ref
+ 
+    style GUI fill:#fff0f6,stroke:#e64980,color:#1a1a2e
+```
+ 
+</details>
+ 
+<details>
+<summary><b>5. Desktop integration</b> — per-file-manager installers</summary>
+ 
+```mermaid
+flowchart TD
+    INTEG["Integration Commands"]
+    CFG["Core Configuration"]
+    MAIN["Rust Entry Point"]
+ 
+    subgraph DESKTOP["Desktop Integration"]
+        DDET["<b>Desktop Detector</b><br><i>detector.rs</i>"]
+        DPLUG["<b>Dolphin Plugin</b><br><i>konvertfileitemaction</i>"]
+        NAUT["<b>Nautilus Integration</b><br><i>nautilus.rs</i>"]
+        NEMO["<b>Nemo Integration</b><br><i>nemo.rs</i>"]
+        THUN["<b>Thunar Integration</b><br><i>thunar.rs</i>"]
+        DOLP["<b>Dolphin Integration</b><br><i>dolphin.rs</i>"]
+    end
+ 
+    INTEG -->|configures| DDET
+    DDET -->|installs| NAUT
+    DDET -->|installs| NEMO
+    DDET -->|installs| THUN
+    DDET -->|installs| DOLP
+    NAUT -->|reuses actions from| DOLP
+    CFG -->|configures| DOLP
+    DPLUG -.->|launches| MAIN
+ 
+    classDef desktop fill:#d3f9d8,stroke:#37b24d,color:#1a1a2e
+    classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
+ 
+    class DDET,DPLUG,NAUT,NEMO,THUN,DOLP desktop
+    class INTEG,CFG,MAIN ref
+ 
+    style DESKTOP fill:#ebfbee,stroke:#37b24d,color:#1a1a2e
+```
+ 
+</details>
+
+**Why Rust + Qt6/Breeze?** The CLI and file-manager orchestrator are written in Rust for fast startup, zero idle memory, safe process/signal management, and atomic I/O. The optional settings/history UI uses native Qt6 Widgets so it inherits KDE Plasma's Breeze theme, palette, HiDPI scaling, and desktop feel without bundling Electron or a web runtime. On KDE Plasma 6, an optional native `KAbstractFileItemActionPlugin` (`konvertfileitemaction` in `dolphin-plugin/`) provides live nested hover submenus (`Konvert ▸ Rotate & Flip ▸ ...`) with automatic `.desktop` ServiceMenu fallback on other setups.
 
 > [!NOTE]
-> **Target-Size Units & Container Behavior:** Size flags (`--target-size`, `discord_20mb`, `email_25mb`) use binary 1024-based units (`KB/KiB = 1024`, `MB/MiB = 1024^2`, `GB/GiB = 1024^3`) to match platform upload limits. Target-size video compression outputs H.264 + AAC in an `.mp4` (`+faststart`) container for universal playback across Discord, email clients, and browsers.
+> **Target-Size Units & Container Behavior:** Size flags (`--target-size`, `discord_20mb`, `email_25mb`) use binary 1024-based units (`KB/KiB = 1024`, `MB/MiB = 1024^2`, `GB/GiB = 1024^3`). Exact headroom for platforms that enforce decimal MB limits is being verified and made configurable in v0.6.1. Target-size video compression outputs H.264 + AAC in an `.mp4` (`+faststart`) container for universal playback across Discord, email clients, and browsers.
 
 ---
 
@@ -341,9 +570,10 @@ konvert                                           # Open Qt6 Settings GUI
 Konvert is engineered around a zero-telemetry, 100% offline security posture. Because conversions delegate to system-level external tools for specific formats, users and system administrators should be aware of the following security considerations:
 
 * **External Engine Delegates:** Complex document and vector conversions delegate to system binaries (`ghostscript` for PostScript/PDF rasterization, `imagemagick` for format negotiation, and `libreoffice` for DOCX/UDF rendering). When processing untrusted files from external sources, system administrators should ensure security patches are applied and ImageMagick security policies (`/etc/ImageMagick-7/policy.xml`) restrict vulnerable legacy coders.
-* **Input Sanitization & Injection Prevention:** Konvert does not execute commands through a shell interpreter (`sh -c`). All external processes are invoked via direct POSIX `exec` arrays with strictly validated file paths, preventing command injection vulnerabilities.
+* **No Shell Execution:** Konvert does not execute commands through a shell interpreter (`sh -c`). All external processes are invoked via direct POSIX `exec` argument arrays, preventing shell command injection vulnerabilities.
 * **Denial of Service (DoS) Guards:** XML document extraction (UDF, DOCX) enforces a strict 50 MB decompression limit to prevent zip-bomb attacks.
 * **System Diagnostics:** Run `konvert --doctor` at any time to verify the status, path, and version of all external delegate binaries.
+* **Release Provenance & Checksums:** Release tarballs, `.deb`, `.rpm`, and `.AppImage` artifacts include `SHA256SUMS.txt` and GitHub Actions SLSA Build Provenance attestations (`gh attestation verify <artifact> --repo enesehs/konvert`).
 * **Vulnerability Reporting:** See [`SECURITY.md`](SECURITY.md) for our supported versions and private vulnerability reporting process.
 
 ---
@@ -358,17 +588,28 @@ Konvert is engineered around a zero-telemetry, 100% offline security posture. Be
 
 Completed releases and detailed release notes are tracked in [`CHANGELOG.md`](CHANGELOG.md).
 
-### v0.7.0 (Planned)
-- [ ] Qt6 Settings GUI localization for remaining selector languages (`it`, `zh`, `ja`).
-- [ ] Configurable Discord target-size limit in `config.toml` and additional `ffmpeg` path/protocol hardening.
-- [ ] Optional drag-and-drop batch staging tab and preset editor in `konvert-settings`.
-- [ ] Additional lossless PDF page rotation/watermark utilities and hardware-accelerated `AV1` / `HEVC` preset tuning.
+### v0.6.1 (Hardening & Quality of Life)
+- [ ] **FFmpeg Input Hardening:** Expand path sanitization and input protocol restrictions across all video and audio delegate calls.
+- [ ] **Automatic Metadata Stripping:** Optional `auto_strip_metadata` toggle (CLI flag + Qt6 Settings) to automatically strip EXIF, GPS, and container tags during image, video, and audio conversions.
+- [ ] **Smarter `skip_if_larger` Handling:** Keep automatic skipping on compression tasks while prompting once on format conversions (*"Keep anyway / Skip"* + *"Remember my choice"* in `config.toml`).
+- [ ] **Flexible Discord Target Profile:** Rename the hardcoded limit profile to `discord` with a configurable target size in `config.toml` and verified upload headroom.
+- [ ] **HEIC/AVIF Diagnostics:** Add ImageMagick `libheif` codec support checks to `konvert --doctor`.
+- [ ] **Prebuilt Dolphin Plugin in CI:** Bundle the native KDE Plasma 6 `konvertfileitemaction.so` plugin in release archives and `konvert-bin`.
+
+### v0.7.0 (Features, Distribution & Polish)
+- [ ] **Complete GUI Localization:** Finish Qt6 Settings GUI translations for `it`, `zh`, and `ja` (and clearly label CLI-only selector options until complete).
+- [ ] **Batch Staging & Preset Editor:** Optional drag-and-drop batch staging tab and custom preset editor in `konvert-settings`.
+- [ ] **PDF & Hardware Codec Enhancements:** Additional lossless PDF page rotation/watermark utilities and hardware-accelerated `AV1` / `HEVC` preset tuning.
+- [ ] **Distribution & Website:** Publish to KDE Store (`store.kde.org`) and Flathub, plus dedicated Roadmap & What's New pages at [`enesehs.dev/konvert`](https://enesehs.dev/konvert).
 
 ---
 
 ## Contributing
 
 Contributions are welcome and appreciated! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting changes.
+
+> [!TIP]
+> **Explore & Edit Faster:** Open the codebase in your browser via [`github.dev/enesehs/konvert`](https://github.dev/enesehs/konvert) or generate an LLM-ready repository summary with [`gitingest.com/enesehs/konvert`](https://gitingest.com/enesehs/konvert).
 
 ### Contribution Rules
 
@@ -401,6 +642,10 @@ This project is licensed under the **GNU General Public License v3.0 or later (G
 ---
 
 <div align="center">
+  <a href="https://enesehs.dev/konvert">
+    <img src="assets/sign.webp" alt="Konvert" width="160" />
+  </a>
+  <br><br>
   <b>Developer:</b> <a href="https://github.com/enesehs">enesehs</a> &bull;
   <b>Website:</b> <a href="https://enesehs.dev">https://enesehs.dev</a>
 </div>
