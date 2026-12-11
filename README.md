@@ -15,9 +15,9 @@
 
   [![CI](https://img.shields.io/github/actions/workflow/status/enesehs/konvert/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/enesehs/konvert/actions/workflows/build.yml)
   [![GitHub Release](https://img.shields.io/github/v/release/enesehs/konvert?style=for-the-badge&logo=github&color=3daee9)](https://github.com/enesehs/konvert/releases)
-  [![Downloads](https://img.shields.io/github/downloads/enesehs/konvert/total?style=for-the-badge&logo=github&color=3daee9&label=Downloads)](https://github.com/enesehs/konvert/releases)
   [![AUR](https://img.shields.io/aur/version/konvert-bin?style=for-the-badge&logo=archlinux&color=1793d1)](https://aur.archlinux.org/packages/konvert-bin)
   [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-2ecc71?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.html)
+  [![Downloads](https://img.shields.io/github/downloads/enesehs/konvert/total?style=for-the-badge&logo=github&color=3daee9&label=Downloads)](https://github.com/enesehs/konvert/releases)
 
   <br>
 
@@ -44,9 +44,9 @@
 
 ---
 
-## How to Use?
-
-https://github.com/user-attachments/assets/e20f2247-27bd-4273-85a9-958fb530db70
+## Konvert Promo!
+[
+https://github.com/user-attachments/assets/e20f2247-27bd-4273-85a9-958fb530db70](https://github.com/user-attachments/assets/70c54778-4b5c-4352-922e-a185d6808902)
 
 ## Quick Start
 
