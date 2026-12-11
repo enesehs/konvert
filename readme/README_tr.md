@@ -149,7 +149,11 @@ konvert
 
 ## CLI Kullanımı
 
-Temel örnekler (tüm bayraklar için `konvert --help` veya `man konvert` çalıştırın):
+<p align="center">
+  <img src="../assets/cli_demo.webp" alt="Konvert CLI Demosu" width="85%" />
+</p>
+
+Temel örnekler (tüm bayraklar için `konvert --help` veya `man konvert` çalıştırın; kayıt betiği [`assets/demo.tape`](../assets/demo.tape)):
 
 ```bash
 konvert -t webp -q 85 foto.png                       # Belirli kaliteyle görsel dönüştür

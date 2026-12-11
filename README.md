@@ -145,7 +145,11 @@ Built for Linux users who want one consistent right-click and CLI workflow inste
 
 ## CLI Usage
 
-Common examples (run `konvert --help` or `man konvert` for the complete flag reference):
+<p align="center">
+  <img src="assets/cli_demo.webp" alt="Konvert CLI Demo" width="85%" />
+</p>
+
+Common examples (run `konvert --help` or `man konvert` for the complete flag reference; tape source in [`assets/demo.tape`](assets/demo.tape)):
 
 ```bash
 konvert -t webp -q 85 photo.png                      # Convert image with explicit quality
