@@ -1,4 +1,5 @@
 use super::*;
+use crate::converter::determine_output_path;
 use anyhow::bail;
 use image::{DynamicImage, GenericImageView, ImageFormat, RgbImage, codecs::jpeg::JpegEncoder};
 use std::fs::{self, File};
@@ -628,11 +629,11 @@ fn test_image_to_pdf_honors_naming_mode_append() {
     let src = dir.join("photo.png");
     DynamicImage::new_rgb8(16, 16).save(&src).unwrap();
 
-    let _guard = crate::converter::enter_output_policy(crate::converter::OutputPolicy {
+    let policy = crate::converter::OutputPolicy {
         naming: crate::converter::NamingMode::Append,
         ..Default::default()
-    });
-    let out = image_to_pdf(&src, None).unwrap();
+    };
+    let out = image_to_pdf_with_policy(&src, None, policy).unwrap();
     assert_eq!(
         out.file_name().and_then(|n| n.to_str()),
         Some("photo.png.pdf")

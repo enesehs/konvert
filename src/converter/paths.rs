@@ -1,5 +1,4 @@
 use anyhow::{Context, Result, bail};
-use std::cell::Cell;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs;
@@ -43,27 +42,110 @@ pub struct OutputPolicy {
     pub naming: NamingMode,
 }
 
-thread_local! {
-    static CURRENT_OUTPUT_POLICY: Cell<OutputPolicy> = Cell::new(OutputPolicy::default());
+/// RAII guard that removes a temporary file when dropped unless disarmed.
+#[must_use]
+pub struct TempFileGuard {
+    path: PathBuf,
+    active: bool,
 }
 
-pub struct OutputPolicyGuard {
-    prev: OutputPolicy,
-}
+impl TempFileGuard {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self {
+            path: path.into(),
+            active: true,
+        }
+    }
 
-impl Drop for OutputPolicyGuard {
-    fn drop(&mut self) {
-        CURRENT_OUTPUT_POLICY.with(|cell| cell.set(self.prev));
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn disarm(mut self) {
+        self.active = false;
     }
 }
 
-pub fn enter_output_policy(policy: OutputPolicy) -> OutputPolicyGuard {
-    let prev = CURRENT_OUTPUT_POLICY.with(|cell| cell.replace(policy));
-    OutputPolicyGuard { prev }
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        if self.active {
+            let _ = fs::remove_file(&self.path);
+        }
+    }
 }
 
-pub fn current_output_policy() -> OutputPolicy {
-    CURRENT_OUTPUT_POLICY.with(|cell| cell.get())
+/// RAII guard that removes a temporary directory recursively when dropped unless disarmed.
+#[must_use]
+pub struct TempDirGuard {
+    path: PathBuf,
+    active: bool,
+}
+
+impl TempDirGuard {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self {
+            path: path.into(),
+            active: true,
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn disarm(mut self) {
+        self.active = false;
+    }
+}
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        if self.active {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+}
+
+/// Builds a hardened `ffmpeg` command with `-nostdin`, `-y`, optional pre-input args,
+/// `-protocol_whitelist file,pipe`, and sanitized input path as `OsStr`/`OsString`.
+pub fn ffmpeg_cmd_with_pre_args<I, S>(input: &Path, pre_args: I) -> std::process::Command
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<std::ffi::OsStr>,
+{
+    let mut cmd = std::process::Command::new("ffmpeg");
+    cmd.args(["-nostdin", "-y"]);
+    cmd.args(pre_args);
+    cmd.args(["-protocol_whitelist", "file,pipe", "-i"])
+        .arg(sanitize_cli_path(input));
+    cmd
+}
+
+/// Builds a hardened `ffmpeg` command for `input` (`-nostdin`, `-y`, `-protocol_whitelist file,pipe`).
+pub fn ffmpeg_cmd(input: &Path) -> std::process::Command {
+    ffmpeg_cmd_with_pre_args(input, std::iter::empty::<&std::ffi::OsStr>())
+}
+
+/// Builds a hardened `ffprobe` command with `-v error`, `-protocol_whitelist file,pipe`,
+/// and sanitized input path as `OsStr`/`OsString`.
+pub fn ffprobe_cmd(input: &Path) -> std::process::Command {
+    let mut cmd = std::process::Command::new("ffprobe");
+    cmd.args(["-v", "error", "-protocol_whitelist", "file,pipe", "-i"])
+        .arg(sanitize_cli_path(input));
+    cmd
+}
+
+/// Builds a Ghostscript command with clean non-shell, sandboxed defaults.
+pub fn gs_cmd() -> std::process::Command {
+    let mut cmd = std::process::Command::new("gs");
+    cmd.args([
+        "-dSAFER",
+        "-dBATCH",
+        "-dNOPAUSE",
+        "-dQUIET",
+        "-sDEVICE=pdfwrite",
+    ]);
+    cmd
 }
 
 pub fn sanitize_cli_path(path: &Path) -> PathBuf {
@@ -270,12 +352,21 @@ pub fn determine_output_path(
     target_ext: &str,
     custom_output_dir: Option<&Path>,
 ) -> PathBuf {
-    determine_output_path_with_naming(
+    determine_output_path_with_policy(
         input_path,
         target_ext,
         custom_output_dir,
-        current_output_policy().naming,
+        OutputPolicy::default(),
     )
+}
+
+pub fn determine_output_path_with_policy(
+    input_path: &Path,
+    target_ext: &str,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> PathBuf {
+    determine_output_path_with_naming(input_path, target_ext, custom_output_dir, policy.naming)
 }
 
 pub fn determine_output_path_with_naming(
@@ -340,14 +431,6 @@ pub fn determine_suffixed_output_path(
 
 static JOB_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 
-pub fn force_overwrite() -> bool {
-    current_output_policy().force
-}
-
-pub fn create_backup_enabled() -> bool {
-    current_output_policy().backup
-}
-
 /// Aynı anda çalışacak dönüşüm sayısını ayarlar (ffmpeg iş parçacığı bütçesi için).
 pub fn set_job_count(jobs: usize) {
     JOB_COUNT.store(jobs.max(1), Ordering::Relaxed);
@@ -392,26 +475,32 @@ pub fn clear_claimed_outputs() {
 /// `b/photo.jpg`) aynı hedefi hesaplar; bu fonksiyon ikincisi için `_2`, `_3`
 /// … eklenmiş benzersiz bir yol döndürür. Böylece paralel çalışan kodlayıcılar
 /// birbirinin çıktısını ezmez.
-pub fn claim_output_path(candidate: PathBuf) -> PathBuf {
-    claim_output_path_with_force(candidate, force_overwrite())
+pub fn claim_output_path(candidate: PathBuf) -> Result<PathBuf> {
+    claim_output_path_with_policy(candidate, OutputPolicy::default())
 }
 
-pub fn claim_output_path_with_force(candidate: PathBuf, force: bool) -> PathBuf {
+pub fn claim_output_path_with_policy(candidate: PathBuf, policy: OutputPolicy) -> Result<PathBuf> {
+    claim_output_path_with_force(candidate, policy.force)
+}
+
+pub fn claim_output_path_with_force(candidate: PathBuf, force: bool) -> Result<PathBuf> {
     let mut claimed = match claimed_outputs().lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     };
     let path = next_free_path(&candidate, |p| {
         claimed.contains(p) || (!force && p.exists())
-    });
+    })?;
     claimed.insert(path.clone());
-    path
+    Ok(path)
 }
 
-/// `candidate` "alınmış" ise sonuna `_2`, `_3` … ekleyerek ilk boş yolu döndürür.
-pub fn next_free_path(candidate: &Path, taken: impl Fn(&Path) -> bool) -> PathBuf {
+pub const MAX_COLLISION_ATTEMPTS: u32 = 9999;
+
+/// `candidate` "alınmış" ise sonuna `_2`, `_3` … (en fazla `9999`) ekleyerek ilk boş yolu döndürür.
+pub fn next_free_path(candidate: &Path, taken: impl Fn(&Path) -> bool) -> Result<PathBuf> {
     if !taken(candidate) {
-        return candidate.to_path_buf();
+        return Ok(candidate.to_path_buf());
     }
 
     let stem = candidate
@@ -421,7 +510,7 @@ pub fn next_free_path(candidate: &Path, taken: impl Fn(&Path) -> bool) -> PathBu
     let ext = candidate.extension().map(|e| e.to_os_string());
     let parent = candidate.parent().unwrap_or_else(|| Path::new(""));
 
-    for i in 2..=9999u32 {
+    for i in 2..=MAX_COLLISION_ATTEMPTS {
         let mut name = stem.clone();
         name.push(format!("_{}", i));
         if let Some(ext) = &ext {
@@ -430,12 +519,15 @@ pub fn next_free_path(candidate: &Path, taken: impl Fn(&Path) -> bool) -> PathBu
         }
         let path = parent.join(name);
         if !taken(&path) {
-            return path;
+            return Ok(path);
         }
     }
 
-    // Pratikte ulaşılmaz: 9998 çakışma varsa son adayı döndür.
-    candidate.to_path_buf()
+    bail!(
+        "Could not allocate unique output path after {} collisions for '{}'",
+        MAX_COLLISION_ATTEMPTS,
+        candidate.display()
+    )
 }
 
 fn pending_temps_file() -> Option<PathBuf> {
@@ -472,14 +564,10 @@ fn write_pending_temps_atomic(file_path: &Path, content: &str) -> Result<()> {
     }
     let cnt = WRITE_COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp_path = file_path.with_extension(format!("{}.{}.tmp", std::process::id(), cnt));
-    if let Err(e) = fs::write(&tmp_path, content) {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(e.into());
-    }
-    if let Err(e) = fs::rename(&tmp_path, file_path) {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(e.into());
-    }
+    let tmp_guard = TempFileGuard::new(tmp_path.clone());
+    fs::write(&tmp_path, content)?;
+    fs::rename(&tmp_path, file_path)?;
+    tmp_guard.disarm();
     Ok(())
 }
 
@@ -617,8 +705,12 @@ impl PendingOutput {
         &self.temp
     }
 
-    pub fn commit(mut self) -> Result<PathBuf> {
-        if self.final_path.exists() && create_backup_enabled() {
+    pub fn commit(self) -> Result<PathBuf> {
+        self.commit_with_policy(OutputPolicy::default())
+    }
+
+    pub fn commit_with_policy(mut self, policy: OutputPolicy) -> Result<PathBuf> {
+        if self.final_path.exists() && policy.backup {
             let backup_path = PathBuf::from(format!("{}.bak", self.final_path.to_string_lossy()));
             fs::copy(&self.final_path, &backup_path)
                 .with_context(|| format!("Yedek oluşturulamadı: {}", backup_path.display()))?;
@@ -693,6 +785,18 @@ pub fn write_file_atomic<F>(output_path: &Path, write: F) -> Result<PathBuf>
 where
     F: FnOnce(&mut std::io::BufWriter<std::fs::File>) -> Result<()>,
 {
+    write_file_atomic_with_policy(output_path, OutputPolicy::default(), write)
+}
+
+/// `PendingOutput` kullanarak açık `OutputPolicy` ile atomik yazma yapar.
+pub fn write_file_atomic_with_policy<F>(
+    output_path: &Path,
+    policy: OutputPolicy,
+    write: F,
+) -> Result<PathBuf>
+where
+    F: FnOnce(&mut std::io::BufWriter<std::fs::File>) -> Result<()>,
+{
     use std::io::Write;
 
     let pending = PendingOutput::new(output_path);
@@ -701,7 +805,7 @@ where
     let mut writer = std::io::BufWriter::with_capacity(64 * 1024, file);
     write(&mut writer)?;
     writer.flush().context("Tampon diske yazılamadı")?;
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn percent_encode_trash_bytes(raw: &[u8]) -> String {
@@ -1181,7 +1285,7 @@ mod tests {
         fs::write(&output, b"out").unwrap();
 
         // Pre-claim `clean` in claimed_outputs() -> restore must NOT rename `output` onto `clean`.
-        let claimed_clean = claim_output_path_with_force(clean.clone(), false);
+        let claimed_clean = claim_output_path_with_force(clean.clone(), false).unwrap();
         assert_eq!(claimed_clean, clean);
         let kept = restore_clean_name_after_trash(&input, &output, None, NamingMode::Replace);
         assert_eq!(kept, output);
@@ -1193,5 +1297,89 @@ mod tests {
 
         clear_claimed_outputs();
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_temp_file_guard_removes_on_drop_unless_disarmed() {
+        let dir = unique_paths_dir("temp_file_guard");
+        let doomed = dir.join("ephemeral.tmp");
+        fs::write(&doomed, b"temp").unwrap();
+        {
+            let _guard = TempFileGuard::new(doomed.clone());
+            assert!(doomed.exists());
+        }
+        assert!(!doomed.exists(), "TempFileGuard must delete file on drop");
+
+        let kept = dir.join("disarmed.tmp");
+        fs::write(&kept, b"keep").unwrap();
+        {
+            let guard = TempFileGuard::new(kept.clone());
+            guard.disarm();
+        }
+        assert!(kept.exists(), "disarmed TempFileGuard must keep file");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_next_free_path_caps_at_9999_and_errors() {
+        let candidate = Path::new("/tmp/photo.webp");
+        let calls = std::cell::Cell::new(0u32);
+        let err = next_free_path(candidate, |_| {
+            calls.set(calls.get() + 1);
+            true
+        })
+        .unwrap_err();
+        assert_eq!(
+            calls.get(),
+            MAX_COLLISION_ATTEMPTS,
+            "must check candidate + _2..=_9999 (9999 total checks)"
+        );
+        assert!(err.to_string().contains("9999"));
+
+        let ok_9999 =
+            next_free_path(candidate, |p| !p.to_string_lossy().ends_with("_9999.webp")).unwrap();
+        assert_eq!(ok_9999, PathBuf::from("/tmp/photo_9999.webp"));
+    }
+
+    #[test]
+    fn test_centralized_command_builders_use_osstr_and_hardened_defaults() {
+        let ff = ffmpeg_cmd(Path::new("-dash:colon.mp4"));
+        let ff_args: Vec<String> = ff
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(ff.get_program().to_string_lossy(), "ffmpeg");
+        assert!(ff_args.contains(&"-nostdin".to_string()));
+        assert!(ff_args.windows(4).any(|w| w
+            == [
+                "-protocol_whitelist",
+                "file,pipe",
+                "-i",
+                "./-dash:colon.mp4"
+            ]));
+
+        let fp = ffprobe_cmd(Path::new("file:evil.mkv"));
+        let fp_args: Vec<String> = fp
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(fp.get_program().to_string_lossy(), "ffprobe");
+        assert!(
+            fp_args
+                .windows(4)
+                .any(|w| w == ["-protocol_whitelist", "file,pipe", "-i", "./file:evil.mkv"])
+        );
+
+        let gs = gs_cmd();
+        let gs_args: Vec<String> = gs
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(gs.get_program().to_string_lossy(), "gs");
+        assert!(gs_args.contains(&"-dSAFER".to_string()));
+        assert!(gs_args.contains(&"-dBATCH".to_string()));
+        assert!(gs_args.contains(&"-dNOPAUSE".to_string()));
+        assert!(gs_args.contains(&"-sDEVICE=pdfwrite".to_string()));
     }
 }

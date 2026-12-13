@@ -2,8 +2,9 @@ mod hwaccel;
 mod target_size;
 
 pub use hwaccel::{
-    HwAccel, detect_hardware_acceleration, probe_av1_nvenc, probe_av1_vaapi, probe_nvenc,
-    probe_vaapi, probe_vaapi_device, probe_vp9_vaapi, resolve_hwaccel,
+    HwAccel, detect_hardware_acceleration, probe_av1_nvenc, probe_av1_vaapi,
+    probe_av1_vaapi_device, probe_nvenc, probe_vaapi, probe_vaapi_device, probe_vp9_vaapi,
+    probe_vp9_vaapi_device, resolve_hwaccel,
 };
 use hwaccel::{active_vaapi_device_path, map_crf_to_63, map_crf_to_vaapi_255, map_svtav1_preset};
 #[cfg(test)]
@@ -12,7 +13,8 @@ use target_size::{
     build_target_size_pass2_command, calculate_video_bitrates, next_backoff_video_kbps,
 };
 pub use target_size::{
-    compress_video_to_size, compress_video_to_size_with_progress, get_video_duration,
+    compress_video_to_size, compress_video_to_size_with_progress,
+    compress_video_to_size_with_progress_and_policy, get_video_duration,
 };
 
 pub(super) const EVEN_DIMENSIONS_VF: &str =
@@ -20,7 +22,9 @@ pub(super) const EVEN_DIMENSIONS_VF: &str =
 const VAAPI_EVEN_DIMENSIONS_VF: &str =
     "scale=iw:ih:force_original_aspect_ratio=decrease:force_divisible_by=2,format=nv12,hwupload";
 
+use crate::converter::{OutputPolicy, TempDirGuard};
 use anyhow::{Context, Result, bail};
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead, Read};
 use std::path::{Path, PathBuf};
@@ -194,25 +198,27 @@ fn build_convert_command(
     lossless: bool,
     hwaccel: HwAccel,
 ) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y");
+    let vaapi_device = if !lossless && hwaccel == HwAccel::Vaapi {
+        match target {
+            "webm" => probe_vp9_vaapi_device(),
+            "av1" => probe_av1_vaapi_device(),
+            "avi" | "flv" | "3gp" => None,
+            _ => probe_vaapi_device(),
+        }
+    } else {
+        None
+    };
 
-    let needs_vaapi = !lossless
-        && hwaccel == HwAccel::Vaapi
-        && match target {
-            "webm" => probe_vp9_vaapi(),
-            "av1" => probe_av1_vaapi(),
-            "avi" | "flv" | "3gp" => false,
-            _ => probe_vaapi(),
-        };
-    if needs_vaapi {
-        cmd.arg("-vaapi_device").arg(active_vaapi_device_path());
-    }
+    let mut cmd = if let Some(dev) = vaapi_device {
+        crate::converter::ffmpeg_cmd_with_pre_args(
+            input_path,
+            [OsStr::new("-vaapi_device"), dev.as_os_str()],
+        )
+    } else {
+        crate::converter::ffmpeg_cmd(input_path)
+    };
 
-    cmd.args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string());
 
     if lossless {
@@ -524,7 +530,6 @@ fn build_convert_command(
     cmd
 }
 
-#[allow(dead_code)]
 pub fn convert_video(
     input_path: &Path,
     target_ext: &str,
@@ -554,22 +559,54 @@ pub fn convert_video_with_progress(
     lossless: bool,
     hwaccel_mode: Option<&str>,
     custom_output_dir: Option<&Path>,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
+    convert_video_with_progress_and_policy(
+        input_path,
+        target_ext,
+        crf,
+        preset,
+        lossless,
+        hwaccel_mode,
+        custom_output_dir,
+        OutputPolicy::default(),
+        on_progress,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn convert_video_with_progress_and_policy(
+    input_path: &Path,
+    target_ext: &str,
+    crf: Option<u8>,
+    preset: Option<&str>,
+    lossless: bool,
+    hwaccel_mode: Option<&str>,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
     mut on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
     let target = target_ext.to_lowercase();
     let output_path = if target == "av1" {
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
-            input_path,
-            "av1",
-            "mp4",
-            custom_output_dir,
-        ))
+        crate::converter::claim_output_path_with_policy(
+            crate::converter::determine_suffixed_output_path(
+                input_path,
+                "av1",
+                "mp4",
+                custom_output_dir,
+            ),
+            policy,
+        )?
     } else {
-        crate::converter::claim_output_path(crate::converter::determine_output_path(
-            input_path,
-            &target,
-            custom_output_dir,
-        ))
+        crate::converter::claim_output_path_with_policy(
+            crate::converter::determine_output_path_with_policy(
+                input_path,
+                &target,
+                custom_output_dir,
+                policy,
+            ),
+            policy,
+        )?
     };
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
@@ -616,10 +653,9 @@ pub fn convert_video_with_progress(
         }
     }
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
-#[allow(dead_code)]
 pub fn convert_to_gif(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
@@ -635,16 +671,17 @@ fn build_gif_command(
     duration_secs: f64,
     fps: u32,
 ) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y");
-    if duration_secs > 0.0 {
+    let mut cmd = if duration_secs > 0.0 {
         // `--gif-duration 0` verilirse video tamamı dönüştürülür.
-        cmd.arg("-t").arg(duration_secs.to_string());
-    }
-    cmd.args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+        let dur_str = duration_secs.to_string();
+        crate::converter::ffmpeg_cmd_with_pre_args(
+            input_path,
+            [OsStr::new("-t"), OsStr::new(&dur_str)],
+        )
+    } else {
+        crate::converter::ffmpeg_cmd(input_path)
+    };
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-vf")
         .arg(format!(
@@ -662,11 +699,33 @@ pub fn convert_to_gif_with_progress(
     fps: u32,
     on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
-    let output_path = crate::converter::claim_output_path(crate::converter::determine_output_path(
+    convert_to_gif_with_progress_and_policy(
         input_path,
-        "gif",
         custom_output_dir,
-    ));
+        duration_secs,
+        fps,
+        OutputPolicy::default(),
+        on_progress,
+    )
+}
+
+pub fn convert_to_gif_with_progress_and_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    duration_secs: f64,
+    fps: u32,
+    policy: OutputPolicy,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_output_path_with_policy(
+            input_path,
+            "gif",
+            custom_output_dir,
+            policy,
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -688,25 +747,14 @@ pub fn convert_to_gif_with_progress(
 
     run_ffmpeg_command(cmd, total_dur, on_progress)?;
 
-    pending.commit()
-}
-
-struct FramesDirGuard(PathBuf);
-impl Drop for FramesDirGuard {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
+    pending.commit_with_policy(policy)
 }
 
 static FRAMES_TEMP_COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 fn build_extract_frames_command(input_path: &Path, output_pattern: &Path) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-vf")
         .arg("fps=1")
@@ -741,7 +789,7 @@ fn is_exdev(err: &std::io::Error) -> bool {
     }
 }
 
-fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path) -> Result<()> {
+fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path, policy: OutputPolicy) -> Result<()> {
     let dest_parent = frames_dir
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -759,7 +807,7 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path) -> Result<()> {
             std::process::id(),
             cnt
         ));
-        _dest_stage_guard = Some(FramesDirGuard(dest_stage.clone()));
+        _dest_stage_guard = Some(TempDirGuard::new(dest_stage.clone()));
         match fs::rename(staging_dir, &dest_stage) {
             Ok(()) => {}
             Err(e) if is_exdev(&e) => {
@@ -776,7 +824,7 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path) -> Result<()> {
 
     if fs::symlink_metadata(frames_dir).is_ok() {
         let cnt = FRAMES_TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if crate::converter::create_backup_enabled() {
+        if policy.backup {
             let backup_dir = PathBuf::from(format!("{}.bak", frames_dir.to_string_lossy()));
             let old_backup = if fs::symlink_metadata(&backup_dir).is_ok() {
                 let tmp =
@@ -834,6 +882,14 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path) -> Result<()> {
 }
 
 pub fn extract_frames(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    extract_frames_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn extract_frames_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let file_stem = input_path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -841,8 +897,10 @@ pub fn extract_frames(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
 
     let base_dir = crate::converter::get_output_dir(input_path, custom_output_dir);
     fs::create_dir_all(&base_dir)?;
-    let frames_dir =
-        crate::converter::claim_output_path(base_dir.join(format!("{}_frames", file_stem)));
+    let frames_dir = crate::converter::claim_output_path_with_policy(
+        base_dir.join(format!("{}_frames", file_stem)),
+        policy,
+    )?;
 
     let cnt = FRAMES_TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let safe_base = crate::converter::safe_dir_for_pattern(&base_dir);
@@ -856,7 +914,7 @@ pub fn extract_frames(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
         ))
     };
     fs::create_dir_all(&staging_dir)?;
-    let _staging_guard = FramesDirGuard(staging_dir.clone());
+    let _staging_guard = TempDirGuard::new(staging_dir.clone());
 
     let output_pattern = staging_dir.join("frame_%04d.png");
     let cmd = build_extract_frames_command(input_path, &output_pattern);
@@ -864,30 +922,46 @@ pub fn extract_frames(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
     run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None)
         .with_context(|| crate::i18n::t("err_extract_frames"))?;
 
-    commit_frames_dir(&staging_dir, &frames_dir)?;
+    commit_frames_dir(&staging_dir, &frames_dir, policy)?;
 
     Ok(frames_dir)
 }
 
 pub fn extract_audio(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
-    crate::converter::audio::convert_audio(input_path, "mp3", Some("256k"), custom_output_dir)
+    extract_audio_with_policy(input_path, custom_output_dir, OutputPolicy::default())
 }
 
-#[allow(dead_code)]
+pub fn extract_audio_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    crate::converter::audio::convert_audio_with_policy(
+        input_path,
+        "mp3",
+        Some("256k"),
+        custom_output_dir,
+        policy,
+    )
+}
+
 pub fn compress_video(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
     compress_video_with_progress(input_path, custom_output_dir, None, None)
 }
 
 fn build_compress_command(input_path: &Path, output_path: &Path, hw: HwAccel) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y");
-    if hw == HwAccel::Vaapi {
-        cmd.arg("-vaapi_device").arg(active_vaapi_device_path());
-    }
-    cmd.args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = if hw == HwAccel::Vaapi {
+        crate::converter::ffmpeg_cmd_with_pre_args(
+            input_path,
+            [
+                OsStr::new("-vaapi_device"),
+                active_vaapi_device_path().as_os_str(),
+            ],
+        )
+    } else {
+        crate::converter::ffmpeg_cmd(input_path)
+    };
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string());
 
     match hw {
@@ -960,15 +1034,33 @@ pub fn compress_video_with_progress(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
     hwaccel_mode: Option<&str>,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
+    compress_video_with_progress_and_policy(
+        input_path,
+        custom_output_dir,
+        hwaccel_mode,
+        OutputPolicy::default(),
+        on_progress,
+    )
+}
+
+pub fn compress_video_with_progress_and_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    hwaccel_mode: Option<&str>,
+    policy: OutputPolicy,
     mut on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "compressed",
             "mp4",
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -1004,32 +1096,29 @@ pub fn compress_video_with_progress(
         }
     }
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn build_strip_metadata_command(input_path: &Path, output_path: &Path, ext: &str) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.args(["-nostdin", "-y", "-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .args([
-            "-threads",
-            &crate::converter::ffmpeg_threads().to_string(),
-            "-map",
-            "0",
-            "-map",
-            "-0:d",
-            "-map_metadata",
-            "-1",
-            "-map_metadata:s",
-            "-1",
-            "-map_chapters",
-            "-1",
-            "-fflags",
-            "+bitexact",
-            "-c",
-            "copy",
-        ]);
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.args([
+        "-threads",
+        &crate::converter::ffmpeg_threads().to_string(),
+        "-map",
+        "0",
+        "-map",
+        "-0:d",
+        "-map_metadata",
+        "-1",
+        "-map_metadata:s",
+        "-1",
+        "-map_chapters",
+        "-1",
+        "-fflags",
+        "+bitexact",
+        "-c",
+        "copy",
+    ]);
     if matches!(ext, "mp4" | "mov" | "m4v") {
         cmd.args(["-movflags", "+faststart"]);
     }
@@ -1041,18 +1130,28 @@ pub fn strip_video_metadata(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    strip_video_metadata_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn strip_video_metadata_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("mp4")
         .to_lowercase();
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "clean",
             &ext,
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -1069,16 +1168,12 @@ pub fn strip_video_metadata(
         bail!("{}: {}", crate::i18n::t("err_video_strip_metadata"), detail);
     }
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn build_web_optimize_command(input_path: &Path, output_path: &Path) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-vf")
         .arg(EVEN_DIMENSIONS_VF)
@@ -1101,13 +1196,23 @@ fn build_web_optimize_command(input_path: &Path, output_path: &Path) -> Command 
 }
 
 pub fn web_optimize_video(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    web_optimize_video_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn web_optimize_video_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "web",
             "mp4",
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -1116,16 +1221,12 @@ pub fn web_optimize_video(input_path: &Path, custom_output_dir: Option<&Path>) -
     run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None)
         .with_context(|| crate::i18n::t("err_web_video_opt"))?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn build_remove_audio_command(input_path: &Path, output_path: &Path, ext: &str) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .args(["-c:v", "copy", "-an"]);
     if matches!(ext, "mp4" | "mov" | "m4v") {
@@ -1138,18 +1239,28 @@ fn build_remove_audio_command(input_path: &Path, output_path: &Path, ext: &str) 
 /// Strips all audio streams from a video file without re-encoding video (`-c:v copy -an`)
 /// into `<stem>_muted.<ext>`.
 pub fn remove_audio(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    remove_audio_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn remove_audio_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("mp4")
         .to_lowercase();
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "muted",
             &ext,
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -1163,7 +1274,7 @@ pub fn remove_audio(input_path: &Path, custom_output_dir: Option<&Path>) -> Resu
         )
     })?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 #[cfg(test)]
@@ -2028,18 +2139,18 @@ mod tests {
         fs::create_dir_all(&existing_frames).unwrap();
         fs::write(existing_frames.join("keep_me.txt"), b"important").unwrap();
         {
-            let _g = crate::converter::enter_output_policy(crate::converter::OutputPolicy {
+            let policy = crate::converter::OutputPolicy {
                 force: true,
                 backup: false,
                 ..Default::default()
-            });
-            assert!(extract_frames(&bad_video, Some(&collide_dir)).is_err());
+            };
+            assert!(extract_frames_with_policy(&bad_video, Some(&collide_dir), policy).is_err());
             let bad_frames = collide_dir.join("corrupt_frames");
             assert!(!bad_frames.exists());
             // Also collide with exact stem `clip`
             let bad_clip = collide_dir.join("clip.mp4");
             fs::write(&bad_clip, b"not a real video").unwrap();
-            assert!(extract_frames(&bad_clip, Some(&collide_dir)).is_err());
+            assert!(extract_frames_with_policy(&bad_clip, Some(&collide_dir), policy).is_err());
             assert_eq!(
                 fs::read(existing_frames.join("keep_me.txt")).unwrap(),
                 b"important"
@@ -2053,12 +2164,12 @@ mod tests {
         fs::create_dir_all(&backup_target).unwrap();
         fs::write(backup_target.join("keep_me.txt"), b"important").unwrap();
         {
-            let _g = crate::converter::enter_output_policy(crate::converter::OutputPolicy {
+            let policy = crate::converter::OutputPolicy {
                 force: true,
                 backup: true,
                 ..Default::default()
-            });
-            let updated = extract_frames(&src, Some(&backup_root)).unwrap();
+            };
+            let updated = extract_frames_with_policy(&src, Some(&backup_root), policy).unwrap();
             assert_eq!(updated, backup_target);
             assert!(updated.join("frame_0001.png").exists());
             assert!(!updated.join("keep_me.txt").exists());

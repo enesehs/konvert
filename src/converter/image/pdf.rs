@@ -1,15 +1,39 @@
 use anyhow::{Context, Result, bail};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::{claim_output_path, determine_output_path, ensure_parent_dir, get_output_dir};
+use super::{
+    OutputPolicy, TempDirGuard, claim_output_path_with_policy, determine_output_path_with_policy,
+    ensure_parent_dir, get_output_dir,
+};
+
+fn gs_escaped_output_file_arg(output_path: &Path) -> OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::{OsStrExt, OsStringExt};
+        let bytes = output_path.as_os_str().as_bytes();
+        let mut out = Vec::with_capacity(bytes.len() + 16);
+        out.extend_from_slice(b"-sOutputFile=");
+        for &b in bytes {
+            if b == b'%' {
+                out.push(b'%');
+            }
+            out.push(b);
+        }
+        OsString::from_vec(out)
+    }
+    #[cfg(not(unix))]
+    {
+        let escaped = output_path.to_string_lossy().replace('%', "%%");
+        OsString::from(format!("-sOutputFile={}", escaped))
+    }
+}
 
 pub(super) fn build_gs_merge_command(inputs: &[PathBuf], output_path: &Path) -> Command {
     let safe_out = crate::converter::sanitize_cli_path(output_path);
-    let out_escaped = safe_out.to_string_lossy().replace('%', "%%");
-    let mut cmd = Command::new("gs");
-    cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"]);
-    cmd.arg(format!("-sOutputFile={}", out_escaped));
+    let mut cmd = crate::converter::gs_cmd();
+    cmd.arg(gs_escaped_output_file_arg(&safe_out));
     cmd.arg("-f");
     for pdf in inputs {
         cmd.arg(crate::converter::sanitize_cli_path(pdf));
@@ -20,6 +44,14 @@ pub(super) fn build_gs_merge_command(inputs: &[PathBuf], output_path: &Path) -> 
 pub fn merge_images_to_pdf(
     images: &[PathBuf],
     custom_output_dir: Option<&Path>,
+) -> Result<PathBuf> {
+    merge_images_to_pdf_with_policy(images, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn merge_images_to_pdf_with_policy(
+    images: &[PathBuf],
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
 ) -> Result<PathBuf> {
     if images.is_empty() {
         bail!("{}", crate::i18n::t("err_no_images_to_merge"));
@@ -36,7 +68,10 @@ pub fn merge_images_to_pdf(
         .unwrap_or("images");
 
     let target_dir = get_output_dir(&images[0], custom_output_dir);
-    let output_path = claim_output_path(target_dir.join(format!("{}_merged.pdf", first_stem)));
+    let output_path = claim_output_path_with_policy(
+        target_dir.join(format!("{}_merged.pdf", first_stem)),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     let pending = crate::converter::PendingOutput::new(&output_path);
@@ -61,7 +96,7 @@ pub fn merge_images_to_pdf(
         if !status.success() {
             bail!("{}", crate::i18n::t("err_gs_merge_pdf"));
         }
-        return pending.commit();
+        return pending.commit_with_policy(policy);
     }
 
     // Yüzlerce dosya varsa ARG_MAX ve ImageMagick bellek sınırını aşmamak için 50'şerli parçalar halinde birleştir.
@@ -79,14 +114,7 @@ pub fn merge_images_to_pdf(
             chunk_id
         ));
         std::fs::create_dir_all(&temp_path).context("Geçici klasör oluşturulamadı")?;
-
-        struct TempChunkDir(PathBuf);
-        impl Drop for TempChunkDir {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_dir_all(&self.0);
-            }
-        }
-        let _guard = TempChunkDir(temp_path.clone());
+        let _guard = TempDirGuard::new(temp_path.clone());
 
         let mut chunk_pdfs = Vec::new();
         for (i, chunk) in images.chunks(50).enumerate() {
@@ -134,7 +162,7 @@ pub fn merge_images_to_pdf(
                 }
             })?;
         }
-        return pending.commit();
+        return pending.commit_with_policy(policy);
     }
 
     let mut args: Vec<std::ffi::OsString> = images
@@ -152,12 +180,22 @@ pub fn merge_images_to_pdf(
         }
     })?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 pub fn image_to_pdf(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
-    let output_path =
-        claim_output_path(determine_output_path(input_path, "pdf", custom_output_dir));
+    image_to_pdf_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn image_to_pdf_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    let output_path = claim_output_path_with_policy(
+        determine_output_path_with_policy(input_path, "pdf", custom_output_dir, policy),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     let pending = crate::converter::PendingOutput::new(&output_path);
@@ -176,5 +214,5 @@ pub fn image_to_pdf(input_path: &Path, custom_output_dir: Option<&Path>) -> Resu
         }
     })?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }

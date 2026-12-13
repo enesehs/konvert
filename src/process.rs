@@ -863,6 +863,25 @@ pub fn write_pid_lock() {
     }
 }
 
+/// RAII guard for the process PID lock file; calls `remove_pid_lock()` on drop.
+#[must_use]
+pub struct PidLockGuard {
+    _private: (),
+}
+
+impl PidLockGuard {
+    pub fn acquire() -> Self {
+        write_pid_lock();
+        Self { _private: () }
+    }
+}
+
+impl Drop for PidLockGuard {
+    fn drop(&mut self) {
+        remove_pid_lock();
+    }
+}
+
 /// İşlem başarıyla bittiğinde veya iptal edildiğinde geçerli sürecin PID kilit dosyasını temizler.
 pub fn remove_pid_lock() {
     let paused_children: Vec<u32> = {
@@ -1281,5 +1300,28 @@ mod tests {
             assert!(!process_is_konvert(z_pid));
             let _ = short_child.wait();
         }
+    }
+
+    #[test]
+    fn test_pid_lock_guard_creates_and_cleans_up_on_drop_and_unwind() {
+        let pid_path = pid_file_path().expect("pid_file_path should resolve");
+        {
+            let _guard = PidLockGuard::acquire();
+            assert!(pid_path.exists(), "PidLockGuard must write pid file");
+            let content = fs::read_to_string(&pid_path).unwrap();
+            assert_eq!(content.trim(), std::process::id().to_string());
+        }
+        assert!(!pid_path.exists(), "PidLockGuard drop must remove pid file");
+
+        let panicked = std::panic::catch_unwind(|| {
+            let _guard = PidLockGuard::acquire();
+            assert!(pid_path.exists());
+            panic!("simulated panic while holding pid lock");
+        });
+        assert!(panicked.is_err());
+        assert!(
+            !pid_path.exists(),
+            "PidLockGuard must remove pid file on unwind"
+        );
     }
 }

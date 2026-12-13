@@ -5,6 +5,8 @@ use std::process::Command;
 use std::sync::atomic::Ordering;
 
 use super::{TEMP_DOC_COUNTER, TempDirGuard, TempFileGuard};
+use crate::converter::OutputPolicy;
+use std::ffi::OsString;
 
 pub(super) fn dir_has_files(dir: &Path) -> bool {
     fs::read_dir(dir)
@@ -16,7 +18,7 @@ fn allocate_pattern_safe_dir(staging_dir: &Path) -> Result<(PathBuf, Option<Temp
     let tool_dir = crate::converter::safe_dir_for_pattern(staging_dir);
     if tool_dir != staging_dir {
         fs::create_dir_all(&tool_dir)?;
-        let guard = TempDirGuard(tool_dir.clone());
+        let guard = TempDirGuard::new(tool_dir.clone());
         Ok((tool_dir, Some(guard)))
     } else {
         Ok((staging_dir.to_path_buf(), None))
@@ -72,11 +74,12 @@ pub(super) fn commit_staged_dir(
     staging_dir: &Path,
     staging_guard: TempDirGuard,
     target_dir: &Path,
+    policy: OutputPolicy,
 ) -> Result<PathBuf> {
     if fs::symlink_metadata(target_dir).is_err() {
         fs::rename(staging_dir, target_dir)
             .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()))?;
-        std::mem::forget(staging_guard);
+        staging_guard.disarm();
         return Ok(target_dir.to_path_buf());
     }
 
@@ -86,7 +89,7 @@ pub(super) fn commit_staged_dir(
         .unwrap_or_else(|| Path::new("."));
     let cnt = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
 
-    if crate::converter::create_backup_enabled() {
+    if policy.backup {
         let backup_dir = PathBuf::from(format!("{}.bak", target_dir.to_string_lossy()));
         let displaced_bak = if fs::symlink_metadata(&backup_dir).is_ok() {
             let tmp = parent.join(format!(".konvert_oldbak_{}_{}", std::process::id(), cnt));
@@ -114,7 +117,7 @@ pub(super) fn commit_staged_dir(
                 .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()));
         }
 
-        std::mem::forget(staging_guard);
+        staging_guard.disarm();
         if let Some(db) = displaced_bak {
             remove_path_any(&db);
         }
@@ -129,7 +132,7 @@ pub(super) fn commit_staged_dir(
                 .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()));
         }
 
-        std::mem::forget(staging_guard);
+        staging_guard.disarm();
         remove_path_any(&displaced);
     }
 
@@ -168,6 +171,24 @@ pub fn convert_pdf_to_images(
     max_pages: u32,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    convert_pdf_to_images_with_policy(
+        input_path,
+        img_format,
+        dpi,
+        max_pages,
+        custom_output_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn convert_pdf_to_images_with_policy(
+    input_path: &Path,
+    img_format: &str,
+    dpi: u32,
+    max_pages: u32,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let file_stem = input_path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -175,8 +196,10 @@ pub fn convert_pdf_to_images(
 
     let base_dir = crate::converter::get_output_dir(input_path, custom_output_dir);
     fs::create_dir_all(&base_dir)?;
-    let pages_dir =
-        crate::converter::claim_output_path(base_dir.join(format!("{}_pages", file_stem)));
+    let pages_dir = crate::converter::claim_output_path_with_policy(
+        base_dir.join(format!("{}_pages", file_stem)),
+        policy,
+    )?;
 
     let count = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
     let staging_dir = base_dir.join(format!(
@@ -185,7 +208,7 @@ pub fn convert_pdf_to_images(
         count
     ));
     fs::create_dir_all(&staging_dir)?;
-    let staging_guard = TempDirGuard(staging_dir.clone());
+    let staging_guard = TempDirGuard::new(staging_dir.clone());
 
     let (tool_dir, _tool_guard) = allocate_pattern_safe_dir(&staging_dir)?;
     let output_prefix = tool_dir.join("page");
@@ -206,7 +229,13 @@ pub fn convert_pdf_to_images(
         move_dir_contents(&tool_dir, &staging_dir)?;
     }
 
-    commit_staged_dir(&staging_dir, staging_guard, &pages_dir)
+    commit_staged_dir(&staging_dir, staging_guard, &pages_dir, policy)
+}
+
+fn gs_output_file_arg(path: &Path) -> OsString {
+    let mut arg = OsString::from("-sOutputFile=");
+    arg.push(path.as_os_str());
+    arg
 }
 
 pub(super) fn build_ghostscript_pdf_command(
@@ -215,16 +244,8 @@ pub(super) fn build_ghostscript_pdf_command(
     setting: &str,
     downsample_dpi: Option<u32>,
 ) -> Command {
-    let mut cmd = Command::new("gs");
-    cmd.args([
-        "-dSAFER",
-        "-sDEVICE=pdfwrite",
-        "-dCompatibilityLevel=1.4",
-        setting,
-        "-dNOPAUSE",
-        "-dQUIET",
-        "-dBATCH",
-    ]);
+    let mut cmd = crate::converter::gs_cmd();
+    cmd.args(["-dCompatibilityLevel=1.4", setting]);
 
     if let Some(dpi) = downsample_dpi {
         cmd.arg("-dDownsampleColorImages=true")
@@ -238,7 +259,7 @@ pub(super) fn build_ghostscript_pdf_command(
     }
 
     let safe_input = crate::converter::sanitize_cli_path(input_path);
-    cmd.arg(format!("-sOutputFile={}", output_path.display()))
+    cmd.arg(gs_output_file_arg(output_path))
         .arg("-f")
         .arg(safe_input);
     cmd
@@ -251,15 +272,19 @@ fn run_ghostscript_pdf(
     downsample_dpi: Option<u32>,
 ) -> Result<()> {
     // Ghostscript treats `%` in -sOutputFile as printf format specifiers.
-    let (gs_out, _gs_stage_guard) = if output_path.to_string_lossy().contains('%') {
+    let (gs_out_guard, _gs_stage_guard) = if output_path.to_string_lossy().contains('%') {
         let stage_dir = crate::converter::safe_dir_for_pattern(Path::new("%"));
         fs::create_dir_all(&stage_dir)?;
-        let guard = TempDirGuard(stage_dir.clone());
-        (Some(stage_dir.join("out.pdf")), Some(guard))
+        let dir_guard = TempDirGuard::new(stage_dir.clone());
+        let file_guard = TempFileGuard::new(stage_dir.join("out.pdf"));
+        (Some(file_guard), Some(dir_guard))
     } else {
         (None, None)
     };
-    let effective_out = gs_out.as_deref().unwrap_or(output_path);
+    let effective_out = gs_out_guard
+        .as_ref()
+        .map(TempFileGuard::path)
+        .unwrap_or(output_path);
 
     let mut cmd = build_ghostscript_pdf_command(input_path, effective_out, setting, downsample_dpi);
     let status = match crate::process::run_tracked_status(&mut cmd) {
@@ -277,15 +302,16 @@ fn run_ghostscript_pdf(
         bail!("{}", crate::i18n::t("err_gs_compress_failed"));
     }
 
-    if let Some(tmp) = gs_out {
-        if fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0) == 0 {
+    if let Some(tmp_guard) = gs_out_guard {
+        let tmp = tmp_guard.path();
+        if fs::metadata(tmp).map(|m| m.len()).unwrap_or(0) == 0 {
             bail!("{}", crate::i18n::t("err_gs_compress_failed"));
         }
-        fs::rename(&tmp, output_path).or_else(|_| {
-            fs::copy(&tmp, output_path)?;
-            let _ = fs::remove_file(&tmp);
-            Ok::<(), anyhow::Error>(())
-        })?;
+        if fs::rename(tmp, output_path).is_ok() {
+            tmp_guard.disarm();
+        } else {
+            fs::copy(tmp, output_path)?;
+        }
     }
     Ok(())
 }
@@ -295,13 +321,32 @@ pub fn compress_pdf_to_size(
     target_bytes: u64,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
-    if Command::new("gs").arg("--version").output().is_err() {
+    compress_pdf_to_size_with_policy(
+        input_path,
+        target_bytes,
+        custom_output_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn compress_pdf_to_size_with_policy(
+    input_path: &Path,
+    target_bytes: u64,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    if crate::converter::gs_cmd()
+        .arg("--version")
+        .output()
+        .is_err()
+    {
         bail!("{}", crate::i18n::t("err_gs_not_installed"));
     }
     compress_pdf_to_size_with_runner(
         input_path,
         target_bytes,
         custom_output_dir,
+        policy,
         run_ghostscript_pdf,
     )
 }
@@ -310,6 +355,7 @@ pub(super) fn compress_pdf_to_size_with_runner<F>(
     input_path: &Path,
     target_bytes: u64,
     custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
     mut run_gs: F,
 ) -> Result<PathBuf>
 where
@@ -337,13 +383,15 @@ where
         );
     }
 
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "compressed",
             "pdf",
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
 
     // Yüksek kaliteden (/ebook) başla, sığmazsa daha agresif (/screen) adımlara in.
@@ -379,7 +427,7 @@ where
         }
 
         if size <= target_bytes {
-            return pending.commit();
+            return pending.commit_with_policy(policy);
         }
 
         // Hedefe ulaşmasa da en küçük boyutu hatırla; mevcut hedef dosyaya dokunma.
@@ -421,7 +469,12 @@ impl std::fmt::Display for LargerThanInputError {
 impl std::error::Error for LargerThanInputError {}
 
 pub fn compress_pdf(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
-    compress_pdf_with_options(input_path, custom_output_dir, false)
+    compress_pdf_with_options_and_policy(
+        input_path,
+        custom_output_dir,
+        false,
+        OutputPolicy::default(),
+    )
 }
 
 pub fn compress_pdf_with_options(
@@ -429,10 +482,25 @@ pub fn compress_pdf_with_options(
     custom_output_dir: Option<&Path>,
     skip_if_larger: bool,
 ) -> Result<PathBuf> {
+    compress_pdf_with_options_and_policy(
+        input_path,
+        custom_output_dir,
+        skip_if_larger,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn compress_pdf_with_options_and_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    skip_if_larger: bool,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     compress_pdf_with_runner(
         input_path,
         custom_output_dir,
         skip_if_larger,
+        policy,
         |inp, out, setting| run_ghostscript_pdf(inp, out, setting, None),
     )
 }
@@ -441,19 +509,22 @@ pub(super) fn compress_pdf_with_runner<F>(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
     skip_if_larger: bool,
+    policy: OutputPolicy,
     mut run_gs: F,
 ) -> Result<PathBuf>
 where
     F: FnMut(&Path, &Path, &str) -> Result<()>,
 {
     let orig_bytes = fs::metadata(input_path).map(|m| m.len()).unwrap_or(0);
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "compressed",
             "pdf",
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
 
     let pending = crate::converter::PendingOutput::new(&output_path);
@@ -477,7 +548,7 @@ where
             std::process::id(),
             retry_cnt
         ));
-        let _retry_guard = TempFileGuard(retry_tmp.clone());
+        let _retry_guard = TempFileGuard::new(retry_tmp.clone());
 
         run_gs(input_path, &retry_tmp, "-dPDFSETTINGS=/screen")?;
         let retry_bytes = fs::metadata(&retry_tmp).map(|m| m.len()).unwrap_or(0);
@@ -502,7 +573,7 @@ where
         }
     }
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn dir_has_pdf_files(dir: &Path) -> bool {
@@ -535,12 +606,21 @@ fn clear_dir_contents(dir: &Path) {
 /// Splits a PDF into individual single-page PDF files inside `<stem>_pages/`.
 /// Tries `qpdf --split-pages=1`, then `pdfseparate`, then Ghostscript.
 pub fn split_pdf_pages(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    split_pdf_pages_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn split_pdf_pages_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     split_pdf_pages_with_tools(
         input_path,
         custom_output_dir,
         crate::deps::command_exists("qpdf"),
         crate::deps::command_exists("pdfseparate"),
         crate::deps::command_exists("gs"),
+        policy,
     )
 }
 
@@ -550,6 +630,7 @@ pub(super) fn split_pdf_pages_with_tools(
     allow_qpdf: bool,
     allow_pdfseparate: bool,
     allow_gs: bool,
+    policy: OutputPolicy,
 ) -> Result<PathBuf> {
     if !input_path.exists() {
         bail!(
@@ -565,8 +646,10 @@ pub(super) fn split_pdf_pages_with_tools(
 
     let base_dir = crate::converter::get_output_dir(input_path, custom_output_dir);
     fs::create_dir_all(&base_dir)?;
-    let pages_dir =
-        crate::converter::claim_output_path(base_dir.join(format!("{}_pages", file_stem)));
+    let pages_dir = crate::converter::claim_output_path_with_policy(
+        base_dir.join(format!("{}_pages", file_stem)),
+        policy,
+    )?;
 
     let count = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
     let staging_dir = base_dir.join(format!(
@@ -575,7 +658,7 @@ pub(super) fn split_pdf_pages_with_tools(
         count
     ));
     fs::create_dir_all(&staging_dir)?;
-    let staging_guard = TempDirGuard(staging_dir.clone());
+    let staging_guard = TempDirGuard::new(staging_dir.clone());
     let (tool_dir, _tool_guard) = allocate_pattern_safe_dir(&staging_dir)?;
     let safe_input = crate::converter::sanitize_cli_path(input_path);
 
@@ -609,9 +692,8 @@ pub(super) fn split_pdf_pages_with_tools(
 
     if !succeeded && allow_gs {
         let pattern = tool_dir.join("page_%04d.pdf");
-        let mut cmd = Command::new("gs");
-        cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"])
-            .arg(format!("-sOutputFile={}", pattern.display()))
+        let mut cmd = crate::converter::gs_cmd();
+        cmd.arg(gs_output_file_arg(&pattern))
             .arg("-f")
             .arg(&safe_input);
         match crate::process::run_tracked_status(&mut cmd) {
@@ -634,7 +716,7 @@ pub(super) fn split_pdf_pages_with_tools(
         move_dir_contents(&tool_dir, &staging_dir)?;
     }
 
-    commit_staged_dir(&staging_dir, staging_guard, &pages_dir)
+    commit_staged_dir(&staging_dir, staging_guard, &pages_dir, policy)
 }
 
 fn is_valid_page_endpoint(token: &str) -> bool {
@@ -710,12 +792,27 @@ pub fn reorder_pdf_pages(
     page_spec: &str,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    reorder_pdf_pages_with_policy(
+        input_path,
+        page_spec,
+        custom_output_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn reorder_pdf_pages_with_policy(
+    input_path: &Path,
+    page_spec: &str,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     reorder_pdf_pages_with_runner(
         input_path,
         page_spec,
         custom_output_dir,
         crate::deps::command_exists("qpdf"),
         crate::deps::command_exists("gs"),
+        policy,
         |cmd| crate::process::run_tracked_status(cmd).map(|st| st.success()),
     )
 }
@@ -726,6 +823,7 @@ pub(super) fn reorder_pdf_pages_with_runner<F>(
     custom_output_dir: Option<&Path>,
     allow_qpdf: bool,
     allow_gs: bool,
+    policy: OutputPolicy,
     mut run_cmd: F,
 ) -> Result<PathBuf>
 where
@@ -740,13 +838,15 @@ where
     }
     let valid_spec = validate_pdf_page_spec(page_spec)?;
 
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "reordered",
             "pdf",
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
     let safe_input = crate::converter::sanitize_cli_path(input_path);
@@ -764,7 +864,7 @@ where
                 if (st.success() || st.code() == Some(3))
                     && fs::metadata(pending.path()).is_ok_and(|m| m.len() > 0) =>
             {
-                return pending.commit();
+                return pending.commit_with_policy(policy);
             }
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
             _ => {
@@ -776,32 +876,37 @@ where
     if let Some((first_page, last_page)) = parse_simple_gs_page_range(&valid_spec)
         && allow_gs
     {
-        let (gs_out, _gs_stage_guard) = if pending.path().to_string_lossy().contains('%') {
+        let (gs_out_guard, _gs_stage_guard) = if pending.path().to_string_lossy().contains('%') {
             let stage_dir = crate::converter::safe_dir_for_pattern(Path::new("%"));
             fs::create_dir_all(&stage_dir)?;
-            let guard = TempDirGuard(stage_dir.clone());
-            (Some(stage_dir.join("reordered.pdf")), Some(guard))
+            let dir_guard = TempDirGuard::new(stage_dir.clone());
+            let file_guard = TempFileGuard::new(stage_dir.join("reordered.pdf"));
+            (Some(file_guard), Some(dir_guard))
         } else {
             (None, None)
         };
-        let effective_out = gs_out.as_deref().unwrap_or(pending.path());
-        let mut cmd = Command::new("gs");
-        cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"])
-            .arg(format!("-dFirstPage={}", first_page))
+        let effective_out = gs_out_guard
+            .as_ref()
+            .map(TempFileGuard::path)
+            .unwrap_or(pending.path());
+        let mut cmd = crate::converter::gs_cmd();
+        cmd.arg(format!("-dFirstPage={}", first_page))
             .arg(format!("-dLastPage={}", last_page))
-            .arg(format!("-sOutputFile={}", effective_out.display()))
+            .arg(gs_output_file_arg(effective_out))
             .arg("-f")
             .arg(&safe_input);
         match run_cmd(&mut cmd) {
             Ok(true) => {
-                if let Some(ref tmp) = gs_out {
-                    fs::rename(tmp, pending.path()).or_else(|_| {
+                if let Some(tmp_guard) = gs_out_guard {
+                    let tmp = tmp_guard.path();
+                    if fs::rename(tmp, pending.path()).is_ok() {
+                        tmp_guard.disarm();
+                    } else {
                         fs::copy(tmp, pending.path())?;
-                        Ok::<(), anyhow::Error>(())
-                    })?;
+                    }
                 }
                 if fs::metadata(pending.path()).is_ok_and(|m| m.len() > 0) {
-                    return pending.commit();
+                    return pending.commit_with_policy(policy);
                 }
             }
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),

@@ -609,3 +609,43 @@ fn test_corrupt_config_backup_and_recovery_uses_lock() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_bitrate_and_pdf_dpi_validation_parity() {
+    for valid_b in ["128k", "320K", "1.5m", "10m", "1024k"] {
+        assert!(
+            validate_bitrate(valid_b).is_ok(),
+            "expected valid bitrate {valid_b}"
+        );
+        let mut cfg = Config::default();
+        assert!(cfg.set_key_value("audio.bitrate", valid_b).is_ok());
+    }
+    for invalid_b in ["", "192", "0k", "-5k", "20m", "1025k", "nan"] {
+        assert!(
+            validate_bitrate(invalid_b).is_err(),
+            "expected invalid bitrate {invalid_b}"
+        );
+        let mut cfg = Config::default();
+        assert!(cfg.set_key_value("audio.bitrate", invalid_b).is_err());
+    }
+
+    for valid_dpi in [36, 150, 300, 600, 1200] {
+        assert_eq!(validate_pdf_dpi(valid_dpi).unwrap(), valid_dpi);
+        let mut cfg = Config::default();
+        assert!(
+            cfg.set_key_value("document.pdf_dpi", &valid_dpi.to_string())
+                .is_ok()
+        );
+    }
+    for invalid_dpi in [0, 1, 35, 1201, 2400] {
+        assert!(
+            validate_pdf_dpi(invalid_dpi).is_err(),
+            "expected invalid dpi {invalid_dpi}"
+        );
+        let mut cfg = Config::default();
+        assert!(
+            cfg.set_key_value("document.pdf_dpi", &invalid_dpi.to_string())
+                .is_err()
+        );
+    }
+}

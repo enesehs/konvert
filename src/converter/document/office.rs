@@ -7,8 +7,19 @@ use std::sync::Mutex;
 use std::sync::atomic::Ordering;
 
 use super::{TEMP_DOC_COUNTER, TempDirGuard, TempFileGuard};
+use crate::converter::OutputPolicy;
+use std::sync::MutexGuard;
 
 static SOFFICE_MUTEX: Mutex<()> = Mutex::new(());
+
+pub(super) fn acquire_soffice_lock() -> MutexGuard<'static, ()> {
+    SOFFICE_MUTEX.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(test)]
+pub(super) fn reset_soffice_lock_poison() {
+    SOFFICE_MUTEX.clear_poison();
+}
 
 pub(super) fn encode_file_uri(path: &Path) -> String {
     #[cfg(unix)]
@@ -53,7 +64,21 @@ pub(super) fn build_soffice_pdf_command(
 pub fn convert_to_pdf_via_soffice(
     input_path: &Path,
     output_path: &Path,
+    target_dir: &Path,
+) -> Result<PathBuf> {
+    convert_to_pdf_via_soffice_with_policy(
+        input_path,
+        output_path,
+        target_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn convert_to_pdf_via_soffice_with_policy(
+    input_path: &Path,
+    output_path: &Path,
     _target_dir: &Path,
+    policy: OutputPolicy,
 ) -> Result<PathBuf> {
     let count = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
     let ts = chrono::Local::now().timestamp_nanos_opt().unwrap_or(0);
@@ -78,11 +103,11 @@ pub fn convert_to_pdf_via_soffice(
     ));
     fs::create_dir_all(&temp_profile)?;
     fs::create_dir_all(&temp_outdir)?;
-    let _profile_guard = TempDirGuard(temp_profile.clone());
-    let _outdir_guard = TempDirGuard(temp_outdir.clone());
+    let _profile_guard = TempDirGuard::new(temp_profile.clone());
+    let _outdir_guard = TempDirGuard::new(temp_outdir.clone());
 
     // Paralel LibreOffice kilit çatışmasını önlemek için süreç içi kilit ve bağımsız profil
-    let lock = SOFFICE_MUTEX.lock();
+    let lock = acquire_soffice_lock();
     let mut cmd = build_soffice_pdf_command(input_path, &temp_profile, &temp_outdir);
     let output = crate::process::run_tracked_output(&mut cmd);
     drop(lock);
@@ -130,7 +155,7 @@ pub fn convert_to_pdf_via_soffice(
         fs::copy(&generated, pending.path())?;
         Ok::<(), anyhow::Error>(())
     })?;
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 pub fn write_html_document(
@@ -138,6 +163,22 @@ pub fn write_html_document(
     header: Option<&str>,
     text_content: &str,
     output_path: &Path,
+) -> Result<PathBuf> {
+    write_html_document_with_policy(
+        title,
+        header,
+        text_content,
+        output_path,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn write_html_document_with_policy(
+    title: &str,
+    header: Option<&str>,
+    text_content: &str,
+    output_path: &Path,
+    policy: OutputPolicy,
 ) -> Result<PathBuf> {
     let paragraphs = text_content
         .split("\n\n")
@@ -166,7 +207,7 @@ pub fn write_html_document(
     );
     let pending = crate::converter::PendingOutput::new(output_path);
     fs::write(pending.path(), html)?;
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 const MAX_DOC_XML_BYTES: u64 = 50 * 1024 * 1024;
@@ -197,11 +238,29 @@ pub fn convert_udf(
     target_format: &str,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
-    let output_path = crate::converter::claim_output_path(crate::converter::determine_output_path(
+    convert_udf_with_policy(
         input_path,
         target_format,
         custom_output_dir,
-    ));
+        OutputPolicy::default(),
+    )
+}
+
+pub fn convert_udf_with_policy(
+    input_path: &Path,
+    target_format: &str,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_output_path_with_policy(
+            input_path,
+            target_format,
+            custom_output_dir,
+            policy,
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
 
     let mut xml_content = String::new();
@@ -237,16 +296,17 @@ pub fn convert_udf(
     }
 
     match target_format.to_lowercase().as_str() {
-        "html" => write_html_document(
+        "html" => write_html_document_with_policy(
             "UYAP UDF Belgesi",
             Some("T.C. ADALET BAKANLIĞI - UYAP DOKÜMANI"),
             &text_content,
             &output_path,
+            policy,
         ),
         "txt" | "text" => {
             let pending = crate::converter::PendingOutput::new(&output_path);
             fs::write(pending.path(), text_content)?;
-            pending.commit()
+            pending.commit_with_policy(policy)
         }
         "pdf" => {
             let target_dir = crate::converter::get_output_dir(input_path, custom_output_dir);
@@ -257,7 +317,7 @@ pub fn convert_udf(
                 chrono::Local::now().timestamp_nanos_opt().unwrap_or(0),
                 count
             ));
-            let _html_guard = TempFileGuard(temp_html.clone());
+            let _html_guard = TempFileGuard::new(temp_html.clone());
 
             write_html_document(
                 "UYAP UDF Belgesi",
@@ -266,9 +326,10 @@ pub fn convert_udf(
                 &temp_html,
             )?;
 
-            convert_to_pdf_via_soffice(&temp_html, &output_path, &target_dir).with_context(
-                || "UDF -> PDF dönüşümü için sisteminizde LibreOffice (soffice) kurulu olmalıdır",
-            )
+            convert_to_pdf_via_soffice_with_policy(&temp_html, &output_path, &target_dir, policy)
+                .with_context(|| {
+                    "UDF -> PDF dönüşümü için sisteminizde LibreOffice (soffice) kurulu olmalıdır"
+                })
         }
         _ => {
             bail!(
@@ -285,16 +346,39 @@ pub fn convert_docx(
     target_format: &str,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
-    let output_path = crate::converter::claim_output_path(crate::converter::determine_output_path(
+    convert_docx_with_policy(
         input_path,
         target_format,
         custom_output_dir,
-    ));
+        OutputPolicy::default(),
+    )
+}
+
+pub fn convert_docx_with_policy(
+    input_path: &Path,
+    target_format: &str,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_output_path_with_policy(
+            input_path,
+            target_format,
+            custom_output_dir,
+            policy,
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
 
     if target_format.eq_ignore_ascii_case("pdf") {
         let target_dir = crate::converter::get_output_dir(input_path, custom_output_dir);
-        return convert_to_pdf_via_soffice(input_path, &output_path, &target_dir);
+        return convert_to_pdf_via_soffice_with_policy(
+            input_path,
+            &output_path,
+            &target_dir,
+            policy,
+        );
     }
 
     let file = BufReader::new(File::open(input_path)?);
@@ -303,11 +387,13 @@ pub fn convert_docx(
     let text_content = extract_docx_text_with_budget(&mut archive, input_path, MAX_DOC_XML_BYTES)?;
 
     match target_format.to_lowercase().as_str() {
-        "html" => write_html_document("Doküman", None, &text_content, &output_path),
+        "html" => {
+            write_html_document_with_policy("Doküman", None, &text_content, &output_path, policy)
+        }
         "txt" | "text" => {
             let pending = crate::converter::PendingOutput::new(&output_path);
             fs::write(pending.path(), text_content)?;
-            pending.commit()
+            pending.commit_with_policy(policy)
         }
         _ => {
             bail!(

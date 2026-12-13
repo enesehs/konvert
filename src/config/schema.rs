@@ -231,27 +231,33 @@ fn validate_hwaccel(hwaccel: &str) -> Result<String> {
     Ok(trimmed)
 }
 
-fn validate_bitrate(bitrate: &str) -> Result<String> {
+pub const PDF_DPI_MIN: u32 = 36;
+pub const PDF_DPI_MAX: u32 = 1200;
+
+pub fn validate_bitrate(bitrate: &str) -> Result<String> {
     let trimmed = bitrate.trim().to_ascii_lowercase();
-    let num_part = trimmed
-        .strip_suffix('k')
-        .or_else(|| trimmed.strip_suffix('m'))
-        .unwrap_or(&trimmed);
-    let parsed: f64 = num_part
-        .parse()
-        .map_err(|_| anyhow::anyhow!("Geçersiz bit hızı değeri: '{}'", bitrate))?;
+    anyhow::ensure!(!trimmed.is_empty(), "bit hızı boş olamaz");
+    let valid = if let Some(k_str) = trimmed.strip_suffix('k') {
+        matches!(k_str.parse::<f64>(), Ok(n) if n.is_finite() && n > 0.0 && n <= 1024.0)
+    } else if let Some(m_str) = trimmed.strip_suffix('m') {
+        matches!(m_str.parse::<f64>(), Ok(n) if n.is_finite() && n > 0.0 && n <= 10.0)
+    } else {
+        false
+    };
     anyhow::ensure!(
-        parsed.is_finite() && parsed > 0.0 && parsed <= 1024.0,
-        "Geçersiz bit hızı aralığı: '{}'",
+        valid,
+        "geçersiz bit hızı: {} ('k' veya 'm' soneki gerekli, örnek: 128k, 192k, 1.5m)",
         bitrate
     );
     Ok(trimmed)
 }
 
-fn validate_pdf_dpi(dpi: u32) -> Result<u32> {
+pub fn validate_pdf_dpi(dpi: u32) -> Result<u32> {
     anyhow::ensure!(
-        (1..=2400).contains(&dpi),
-        "DPI 1 ile 2400 arasında olmalıdır"
+        (PDF_DPI_MIN..=PDF_DPI_MAX).contains(&dpi),
+        "DPI {} ile {} arasında olmalıdır",
+        PDF_DPI_MIN,
+        PDF_DPI_MAX
     );
     Ok(dpi)
 }

@@ -1,32 +1,9 @@
-use crate::converter::{self, ConvertOptions};
-use crate::process::{remove_pid_lock, write_pid_lock};
+use crate::converter::{self, ConvertOptions, TempFileGuard};
+use crate::process::PidLockGuard;
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 
 const MAX_STDIN_BYTES: u64 = 512 * 1024 * 1024;
-
-struct PidLockGuard;
-
-impl PidLockGuard {
-    fn acquire() -> Self {
-        write_pid_lock();
-        Self
-    }
-}
-
-impl Drop for PidLockGuard {
-    fn drop(&mut self) {
-        remove_pid_lock();
-    }
-}
-
-struct TempPathGuard(PathBuf);
-
-impl Drop for TempPathGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
 
 fn read_stdin_prefix(reader: &mut impl std::io::Read, max_bytes: usize) -> Result<Vec<u8>> {
     let mut buf = Vec::with_capacity(max_bytes);
@@ -139,7 +116,7 @@ fn handle_stdin_output(
             let _ = std::fs::remove_dir_all(output_path);
             bail!("Target produced a directory which cannot be streamed to stdout");
         }
-        let _out_guard = TempPathGuard(output_path.to_path_buf());
+        let _out_guard = TempFileGuard::new(output_path);
         let mut out_file = std::fs::File::open(output_path)?;
         std::io::copy(&mut out_file, out)?;
         out.flush()?;
@@ -185,7 +162,7 @@ pub fn run_stdin_conversion(
 
     let _pid_guard = PidLockGuard::acquire();
     let (temp_file, mut temp_handle) = create_private_stdin_temp(detected)?;
-    let _in_guard = TempPathGuard(temp_file.clone());
+    let _in_guard = TempFileGuard::new(temp_file.clone());
 
     copy_stdin_with_limit(&prefix, &mut stdin_lock, &mut temp_handle, MAX_STDIN_BYTES)?;
     temp_handle.flush()?;

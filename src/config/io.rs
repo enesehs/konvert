@@ -5,40 +5,13 @@ use std::path::{Path, PathBuf};
 
 use super::schema::Config;
 
-#[cfg(unix)]
-fn acquire_config_lock(config_path: &Path, exclusive: bool) -> Result<fs::File> {
-    use std::os::unix::io::AsRawFd;
-
-    if let Some(parent) = config_path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        fs::create_dir_all(parent)?;
-    }
+fn acquire_config_lock(config_path: &Path, exclusive: bool) -> Result<crate::process::FileLock> {
     let lock_path = config_path.with_extension("toml.lock");
-    let file = fs::OpenOptions::new()
-        .create(true)
-        .read(true)
-        .write(true)
-        .truncate(false)
-        .open(&lock_path)?;
-    let op = if exclusive {
-        libc::LOCK_EX
+    if exclusive {
+        crate::process::FileLock::lock_exclusive(&lock_path)
     } else {
-        libc::LOCK_SH
-    };
-    loop {
-        // SAFETY: `file.as_raw_fd()` is a valid open descriptor locked via POSIX `flock` and unlocked on drop.
-        let rc = unsafe { libc::flock(file.as_raw_fd(), op) };
-        if rc == 0 {
-            break;
-        }
-        let err = std::io::Error::last_os_error();
-        if err.raw_os_error() == Some(libc::EINTR) {
-            continue;
-        }
-        return Err(err.into());
+        crate::process::FileLock::lock_shared(&lock_path)
     }
-    Ok(file)
 }
 
 impl Config {
@@ -121,7 +94,6 @@ impl Config {
                             return Self::default();
                         }
 
-                        #[cfg(unix)]
                         let _lock_file = match acquire_config_lock(path, true) {
                             Ok(file) => file,
                             Err(lock_err) => {
@@ -186,7 +158,6 @@ impl Config {
     }
 
     pub fn save_to_path(&self, path: &std::path::Path) -> Result<()> {
-        #[cfg(unix)]
         let _lock_file = acquire_config_lock(path, true)?;
 
         self.save_to_path_unlocked(path)
@@ -200,8 +171,10 @@ impl Config {
         }
         let toml_str = self.to_toml_string()?;
         let tmp = path.with_extension(format!("toml.{}.tmp", std::process::id()));
+        let tmp_guard = crate::converter::TempFileGuard::new(tmp.clone());
         fs::write(&tmp, toml_str)?;
         fs::rename(&tmp, path)?;
+        tmp_guard.disarm();
         Ok(())
     }
 }

@@ -153,6 +153,20 @@ pub fn convert_subtitle(
     target_format: &str,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    convert_subtitle_with_policy(
+        input_path,
+        target_format,
+        custom_output_dir,
+        crate::converter::OutputPolicy::default(),
+    )
+}
+
+pub fn convert_subtitle_with_policy(
+    input_path: &Path,
+    target_format: &str,
+    custom_output_dir: Option<&Path>,
+    policy: crate::converter::OutputPolicy,
+) -> Result<PathBuf> {
     let target = target_format.trim().to_ascii_lowercase();
     if !crate::converter::is_supported_subtitle_target(&target) {
         bail!(
@@ -169,11 +183,15 @@ pub fn convert_subtitle(
         bail!("No valid subtitle cues found in {}", input_path.display());
     }
 
-    let output_path = crate::converter::claim_output_path(crate::converter::determine_output_path(
-        input_path,
-        &target,
-        custom_output_dir,
-    ));
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_output_path_with_policy(
+            input_path,
+            &target,
+            custom_output_dir,
+            policy,
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
 
     let out_content = match target.as_str() {
@@ -231,5 +249,5 @@ pub fn convert_subtitle(
 
     let pending = crate::converter::PendingOutput::new(&output_path);
     fs::write(pending.path(), out_content)?;
-    pending.commit()
+    pending.commit_with_policy(policy)
 }

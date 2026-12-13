@@ -4,26 +4,20 @@ use super::run_ffmpeg_command;
 
 static TWO_PASS_COUNTER: AtomicUsize = AtomicUsize::new(0);
 use anyhow::{Context, Result, bail};
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(super) fn build_ffprobe_duration_command(input_path: &Path) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffprobe");
+    let mut cmd = crate::converter::ffprobe_cmd(input_path);
     cmd.args([
-        "-v",
-        "error",
-        "-protocol_whitelist",
-        "file,pipe",
         "-show_entries",
         "format=duration",
         "-of",
         "default=noprint_wrappers=1:nokey=1",
-        "-i",
-    ])
-    .arg(safe_input);
+    ]);
     cmd
 }
 
@@ -168,16 +162,12 @@ impl Drop for PassLogGuard {
 }
 
 fn configure_cpu_target_size_base(input_path: &Path, video_kbps: u32) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
     let maxrate_kbps = (f64::from(video_kbps) * 1.25).round() as u64;
     let bufsize_kbps = u64::from(video_kbps) * 2;
     let vf = target_size_scale_filter(video_kbps).unwrap_or(super::EVEN_DIMENSIONS_VF);
 
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-c:v")
         .arg("libx264")
@@ -240,20 +230,21 @@ pub(super) fn build_target_size_command(
         return cmd;
     }
 
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
     let maxrate_kbps = (f64::from(video_kbps) * 1.25).round() as u64;
     let bufsize_kbps = u64::from(video_kbps) * 2;
 
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y");
-
-    if hwaccel == HwAccel::Vaapi {
-        cmd.arg("-vaapi_device").arg(active_vaapi_device_path());
-    }
-
-    cmd.args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = if hwaccel == HwAccel::Vaapi {
+        crate::converter::ffmpeg_cmd_with_pre_args(
+            input_path,
+            [
+                OsStr::new("-vaapi_device"),
+                active_vaapi_device_path().as_os_str(),
+            ],
+        )
+    } else {
+        crate::converter::ffmpeg_cmd(input_path)
+    };
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string());
 
     match hwaccel {
@@ -331,7 +322,6 @@ pub(super) fn next_backoff_video_kbps(
     if next < 50 { None } else { Some(next) }
 }
 
-#[allow(dead_code)]
 pub fn compress_video_to_size(
     input_path: &Path,
     target_bytes: u64,
@@ -348,6 +338,24 @@ pub fn compress_video_to_size_with_progress(
     target_bytes: u64,
     custom_output_dir: Option<&Path>,
     hwaccel_mode: Option<&str>,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
+    compress_video_to_size_with_progress_and_policy(
+        input_path,
+        target_bytes,
+        custom_output_dir,
+        hwaccel_mode,
+        crate::converter::OutputPolicy::default(),
+        on_progress,
+    )
+}
+
+pub fn compress_video_to_size_with_progress_and_policy(
+    input_path: &Path,
+    target_bytes: u64,
+    custom_output_dir: Option<&Path>,
+    hwaccel_mode: Option<&str>,
+    policy: crate::converter::OutputPolicy,
     mut on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
     if target_bytes == 0 {
@@ -376,13 +384,15 @@ pub fn compress_video_to_size_with_progress(
     let (initial_video_kbps, audio_kbps, suffix) =
         calculate_video_bitrates(target_bytes, duration)?;
 
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             suffix,
             "mp4",
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -478,7 +488,7 @@ pub fn compress_video_to_size_with_progress(
             continue;
         }
         if size <= target_bytes {
-            return pending.commit();
+            return pending.commit_with_policy(policy);
         }
         last_size = Some(size);
         best_size = Some(best_size.map_or(size, |best| best.min(size)));

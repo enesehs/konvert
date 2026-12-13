@@ -7,11 +7,13 @@ mod tests;
 mod transform;
 
 pub use crate::converter::{
-    claim_output_path, determine_output_path, determine_suffixed_output_path, ensure_parent_dir,
+    OutputPolicy, TempDirGuard, TempFileGuard, claim_output_path_with_policy,
+    determine_output_path_with_policy, determine_suffixed_output_path, ensure_parent_dir,
     get_output_dir,
 };
 pub use formats::{
-    convert_image, is_supported_image_target, open_dynamic_image, parse_image_format,
+    convert_image, convert_image_with_policy, is_supported_image_target, open_dynamic_image,
+    parse_image_format,
 };
 #[cfg(test)]
 use formats::{decode_with_orientation, image_needs_orientation_bake};
@@ -19,14 +21,18 @@ use formats::{decode_with_orientation, image_needs_orientation_bake};
 pub(crate) use formats::{flatten_to_rgb8, jxl_quality_to_distance};
 #[cfg(test)]
 use pdf::build_gs_merge_command;
-pub use pdf::{image_to_pdf, merge_images_to_pdf};
+pub use pdf::{
+    image_to_pdf, image_to_pdf_with_policy, merge_images_to_pdf, merge_images_to_pdf_with_policy,
+};
 pub use qr::decode_qr_image;
-pub use target_size::compress_image_to_size;
+pub use target_size::{compress_image_to_size, compress_image_to_size_with_policy};
 #[allow(unused_imports)]
 pub(crate) use transform::compute_resize_dimensions;
 pub use transform::{
-    compress_image, encode_webp_optimized, flip_image, resize_image, rotate_image, strip_metadata,
-    web_optimize_image,
+    compress_image, compress_image_with_policy, encode_webp_optimized, flip_image,
+    flip_image_with_policy, resize_image, resize_image_with_policy, rotate_image,
+    rotate_image_with_policy, strip_metadata, strip_metadata_with_policy, web_optimize_image,
+    web_optimize_image_with_policy,
 };
 #[cfg(test)]
 use transform::{encode_webp_optimized_with, transform_image_with_im_runner};
@@ -35,14 +41,6 @@ use anyhow::{Context, Result};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-
-pub(super) struct TempFileGuard(pub(super) PathBuf);
-
-impl Drop for TempFileGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
 
 pub(super) fn imagemagick_first_frame_arg(input_path: &Path) -> std::ffi::OsString {
     let mut os = crate::converter::im_input_arg(input_path);
@@ -89,25 +87,10 @@ pub(super) fn optimize_png_with_oxipng_with(
     Ok(())
 }
 
-pub(super) fn write_atomic_with_post<F>(
+pub(super) fn write_atomic_with_post_with_policy<F>(
     output_path: &Path,
     optimize_png: bool,
-    write: F,
-) -> Result<PathBuf>
-where
-    F: FnOnce(&mut std::io::BufWriter<File>) -> Result<()>,
-{
-    write_atomic_with_post_with(
-        output_path,
-        optimize_png,
-        crate::process::global_job_control(),
-        write,
-    )
-}
-
-pub(super) fn write_atomic_with_post_with<F>(
-    output_path: &Path,
-    optimize_png: bool,
+    policy: OutputPolicy,
     ctrl: &crate::process::JobControl,
     write: F,
 ) -> Result<PathBuf>
@@ -127,5 +110,24 @@ where
     if optimize_png {
         optimize_png_with_oxipng_with(pending.path(), ctrl)?;
     }
-    pending.commit()
+    pending.commit_with_policy(policy)
+}
+
+#[cfg(test)]
+pub(super) fn write_atomic_with_post_with<F>(
+    output_path: &Path,
+    optimize_png: bool,
+    ctrl: &crate::process::JobControl,
+    write: F,
+) -> Result<PathBuf>
+where
+    F: FnOnce(&mut std::io::BufWriter<File>) -> Result<()>,
+{
+    write_atomic_with_post_with_policy(
+        output_path,
+        optimize_png,
+        OutputPolicy::default(),
+        ctrl,
+        write,
+    )
 }
