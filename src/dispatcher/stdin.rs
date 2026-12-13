@@ -3,6 +3,8 @@ use crate::process::{remove_pid_lock, write_pid_lock};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 
+const MAX_STDIN_BYTES: u64 = 512 * 1024 * 1024;
+
 struct PidLockGuard;
 
 impl PidLockGuard {
@@ -70,6 +72,84 @@ fn create_private_stdin_temp(ext: &str) -> Result<(PathBuf, std::fs::File)> {
     bail!("Failed to create secure temporary file for stdin conversion")
 }
 
+fn target_produces_dir(action: &converter::TargetAction, detected: &str) -> bool {
+    matches!(
+        action,
+        converter::TargetAction::Frames | converter::TargetAction::SplitPdf
+    ) || matches!(
+        action,
+        converter::TargetAction::Convert(fmt)
+            if detected == "pdf" && matches!(fmt.as_str(), "png" | "jpg" | "jpeg")
+    )
+}
+
+fn copy_stdin_with_limit(
+    prefix: &[u8],
+    reader: &mut impl std::io::Read,
+    writer: &mut impl std::io::Write,
+    max_bytes: u64,
+) -> Result<u64> {
+    use std::io::Read;
+
+    let prefix_len = prefix.len() as u64;
+    if prefix_len > max_bytes {
+        bail!(
+            "Stdin input exceeds maximum allowed size of {} bytes",
+            max_bytes
+        );
+    }
+
+    writer.write_all(prefix)?;
+    let remaining = max_bytes - prefix_len;
+    let mut limited = reader.take(remaining);
+    let copied =
+        std::io::copy(&mut limited, writer).context("Failed to stream stdin to temporary file")?;
+
+    if copied == remaining {
+        let mut extra = [0u8; 1];
+        loop {
+            match reader.read(&mut extra) {
+                Ok(0) => break,
+                Ok(_) => bail!(
+                    "Stdin input exceeds maximum allowed size of {} bytes",
+                    max_bytes
+                ),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e).context("Failed to stream stdin to temporary file"),
+            }
+        }
+    }
+
+    Ok(prefix_len + copied)
+}
+
+fn handle_stdin_output(
+    action: &converter::TargetAction,
+    output_path: &Path,
+    piped_stdout: bool,
+    out: &mut impl std::io::Write,
+) -> Result<()> {
+    if matches!(action, converter::TargetAction::DecodeQr) {
+        // `decode_qr_image` already emitted the decoded QR payload to stdout.
+        return Ok(());
+    }
+
+    if piped_stdout {
+        if output_path.is_dir() {
+            let _ = std::fs::remove_dir_all(output_path);
+            bail!("Target produced a directory which cannot be streamed to stdout");
+        }
+        let _out_guard = TempPathGuard(output_path.to_path_buf());
+        let mut out_file = std::fs::File::open(output_path)?;
+        std::io::copy(&mut out_file, out)?;
+        out.flush()?;
+    } else {
+        println!("Converted stdin -> {}", output_path.display());
+    }
+
+    Ok(())
+}
+
 /// Stdin üzerinden gelen baytları hedef formata dönüştürür.
 pub fn run_stdin_conversion(
     opts: &ConvertOptions,
@@ -85,22 +165,14 @@ pub fn run_stdin_conversion(
     }
 
     let detected = converter::detect_extension_from_bytes(&prefix);
+    let action = converter::TargetAction::parse(&opts.target)?;
     let piped_stdout = !std::io::stdout().is_terminal() && output_dir.is_none();
 
-    if piped_stdout {
-        let action = converter::TargetAction::parse(&opts.target)?;
-        let produces_dir = matches!(action, converter::TargetAction::Frames)
-            || matches!(
-                action,
-                converter::TargetAction::Convert(ref fmt)
-                    if detected == "pdf" && matches!(fmt.as_str(), "png" | "jpg" | "jpeg")
-            );
-        if produces_dir {
-            bail!(
-                "Target '{}' produces a folder and cannot be streamed to stdout; pass -o <dir> instead",
-                opts.target
-            );
-        }
+    if piped_stdout && target_produces_dir(&action, detected) {
+        bail!(
+            "Target '{}' produces a folder and cannot be streamed to stdout; pass -o <dir> instead",
+            opts.target
+        );
     }
 
     if dry_run {
@@ -115,9 +187,7 @@ pub fn run_stdin_conversion(
     let (temp_file, mut temp_handle) = create_private_stdin_temp(detected)?;
     let _in_guard = TempPathGuard(temp_file.clone());
 
-    temp_handle.write_all(&prefix)?;
-    std::io::copy(&mut stdin_lock, &mut temp_handle)
-        .context("Failed to stream stdin to temporary file")?;
+    copy_stdin_with_limit(&prefix, &mut stdin_lock, &mut temp_handle, MAX_STDIN_BYTES)?;
     temp_handle.flush()?;
     drop(temp_handle);
     drop(stdin_lock);
@@ -135,19 +205,88 @@ pub fn run_stdin_conversion(
     let output_path = converter::convert_single(&temp_file, &effective_opts)
         .map_err(|e| anyhow::anyhow!("Stdin conversion failed: {:#}", e))?;
 
-    if piped_stdout {
-        if output_path.is_dir() {
-            let _ = std::fs::remove_dir_all(&output_path);
-            bail!("Target produced a directory which cannot be streamed to stdout");
-        }
-        let _out_guard = TempPathGuard(output_path.clone());
-        let mut out_file = std::fs::File::open(&output_path)?;
-        let mut out = std::io::stdout().lock();
-        std::io::copy(&mut out_file, &mut out)?;
-        out.flush()?;
-    } else {
-        println!("Converted stdin -> {}", output_path.display());
+    let mut out = std::io::stdout().lock();
+    handle_stdin_output(&action, &output_path, piped_stdout, &mut out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_target_produces_dir_includes_split_pdf_and_frames() {
+        assert!(target_produces_dir(
+            &converter::TargetAction::SplitPdf,
+            "pdf"
+        ));
+        assert!(target_produces_dir(&converter::TargetAction::Frames, "mp4"));
+        assert!(target_produces_dir(
+            &converter::TargetAction::Convert("png".to_string()),
+            "pdf"
+        ));
+        assert!(!target_produces_dir(
+            &converter::TargetAction::Convert("png".to_string()),
+            "jpg"
+        ));
+        assert!(!target_produces_dir(
+            &converter::TargetAction::DecodeQr,
+            "png"
+        ));
     }
 
-    Ok(())
+    #[test]
+    fn test_copy_stdin_with_limit_enforces_cap() {
+        let prefix = b"1234";
+        let mut reader = std::io::Cursor::new(b"5678".to_vec());
+        let mut writer = Vec::new();
+        let written = copy_stdin_with_limit(prefix, &mut reader, &mut writer, 8).unwrap();
+        assert_eq!(written, 8);
+        assert_eq!(writer, b"12345678");
+
+        let mut reader_over = std::io::Cursor::new(b"56789".to_vec());
+        let mut writer_over = Vec::new();
+        let err = copy_stdin_with_limit(prefix, &mut reader_over, &mut writer_over, 8).unwrap_err();
+        assert!(err.to_string().contains("maximum allowed size"));
+    }
+
+    #[test]
+    fn test_handle_stdin_output_decode_qr_does_not_stream_raw_png() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_stdin_test_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let png_path = dir.join("qr.png");
+        std::fs::write(&png_path, b"\x89PNG\r\n\x1a\nRAW_PNG_BYTES").unwrap();
+
+        let mut stdout_buf = Vec::new();
+        handle_stdin_output(
+            &converter::TargetAction::DecodeQr,
+            &png_path,
+            true,
+            &mut stdout_buf,
+        )
+        .unwrap();
+        assert!(
+            stdout_buf.is_empty(),
+            "DecodeQr piped mode must not write raw PNG bytes to stdout"
+        );
+        assert!(png_path.exists());
+
+        // Normal converted output IS streamed to stdout and cleaned up
+        let webp_path = dir.join("out.webp");
+        std::fs::write(&webp_path, b"WEBP_DATA").unwrap();
+        handle_stdin_output(
+            &converter::TargetAction::Convert("webp".to_string()),
+            &webp_path,
+            true,
+            &mut stdout_buf,
+        )
+        .unwrap();
+        assert_eq!(stdout_buf, b"WEBP_DATA");
+        assert!(!webp_path.exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
