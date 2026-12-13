@@ -185,14 +185,22 @@ void MainWindow::loadHistoryData() {
         m_historyTable->setRowCount(0);
         if (m_totalOperationsLabel) m_totalOperationsLabel->setText(trKey("lbl_total_operations_init", lang));
         if (m_totalSavingsLabel) m_totalSavingsLabel->setText(trKey("lbl_total_savings_init", lang));
+        onHistorySelectionChanged();
         return;
     }
 
     QByteArray data = file.readAll();
     file.close();
 
-    QJsonDocument doc = QJsonDocument::fromJson(data);
-    if (!doc.isArray()) return;
+    QJsonParseError parseError;
+    QJsonDocument doc = QJsonDocument::fromJson(data, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isArray()) {
+        m_historyTable->setRowCount(0);
+        if (m_totalOperationsLabel) m_totalOperationsLabel->setText(trKey("lbl_total_operations_init", lang));
+        if (m_totalSavingsLabel) m_totalSavingsLabel->setText(trKey("lbl_total_savings_init", lang));
+        onHistorySelectionChanged();
+        return;
+    }
 
     QJsonArray array = doc.array();
     m_historyTable->setUpdatesEnabled(false);
@@ -230,10 +238,12 @@ void MainWindow::loadHistoryData() {
         const bool isFailed = (normalizedStatus == "failed"
             || normalizedStatus == "hata"
             || normalizedStatus == "başarısız");
+        const bool isSkipped = (normalizedStatus == "skipped"
+            || normalizedStatus == "atlandı");
 
         totalFiles += fileCount;
-        // Başarısız veya iptal edilen işlemler tasarruf toplamına katılmaz; büyüyen dönüşümler düşülür (imzalı delta).
-        if (!isFailed && !isCancelled) {
+        // Başarısız, iptal edilen veya atlanan (Skipped) işlemler tasarruf toplamına katılmaz; büyüyen dönüşümler düşülür (imzalı delta).
+        if (!isFailed && !isCancelled && !isSkipped) {
             totalSavedBytes += (origSize - outSize);
         }
 
@@ -268,7 +278,7 @@ void MainWindow::loadHistoryData() {
             statusText = trKey("status_cancelled", lang);
         } else if (normalizedStatus == "partial") {
             statusText = trKey("status_partial", lang);
-        } else if (normalizedStatus == "skipped") {
+        } else if (isSkipped) {
             statusText = trKey("status_skipped", lang);
         }
         auto *statusItem = new QTableWidgetItem(statusText);
@@ -277,7 +287,7 @@ void MainWindow::loadHistoryData() {
             statusItem->setForeground(QColor(46, 170, 70));
         } else if (normalizedStatus == "partial" || normalizedStatus == "kısmi" || isCancelled) {
             statusItem->setForeground(QColor(210, 150, 40));
-        } else if (normalizedStatus == "skipped") {
+        } else if (isSkipped) {
             statusItem->setForeground(QColor(127, 140, 141));
         } else {
             statusItem->setForeground(QColor(220, 80, 70));

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QSharedPointer>
 #include <QString>
 #include <QStringList>
 #include <functional>
@@ -10,11 +11,16 @@ class QObject;
 class ConfigManager {
 public:
     ConfigManager();
+    ~ConfigManager();
+    ConfigManager(const ConfigManager &) = delete;
+    ConfigManager &operator=(const ConfigManager &) = delete;
 
     void resetDefaults();
     bool load();
     bool save();
     void saveAsync(QObject *context, std::function<void(bool)> callback);
+    bool flushAsyncSaves(int timeoutMs = 5000);
+    bool isSaveInFlight() const;
     void syncContextMenu();
 
     // General
@@ -52,7 +58,17 @@ public:
     static QString findKonvertBinary();
 
 private:
+    struct ConfigSnapshot;
+    struct AsyncSaveState;
+
+    ConfigSnapshot captureSnapshot() const;
+    static QByteArray buildConfigJsonFromSnapshot(const ConfigSnapshot &snap);
+    static bool saveFallbackFromSnapshot(const ConfigSnapshot &snap);
+    static void startAsyncProcess(const QSharedPointer<AsyncSaveState> &state);
+
     QByteArray buildConfigJson() const;
     bool applyFromJsonBytes(const QByteArray &jsonBytes);
     bool saveFallback();
+
+    QSharedPointer<AsyncSaveState> m_asyncState;
 };

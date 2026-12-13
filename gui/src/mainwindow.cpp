@@ -388,12 +388,16 @@ void MainWindow::runKonvertCommandAsync(
 }
 
 void MainWindow::saveSettingsNow() {
+    if (m_saveTimer && m_saveTimer->isActive()) {
+        m_saveTimer->stop();
+    }
     m_isSavingConfig = true;
     if (m_reloadGuardTimer) {
         m_reloadGuardTimer->stop();
     }
-    m_config.saveAsync(this, [this](bool ok) {
-        if (!ok) {
+    const quint64 gen = ++m_saveGeneration;
+    m_config.saveAsync(this, [this, gen](bool ok) {
+        if (!ok && !m_isClosing) {
             const QString lang = currentLanguage();
             QMessageBox::warning(
                 this,
@@ -404,10 +408,12 @@ void MainWindow::saveSettingsNow() {
         if (m_configWatcher && QFile::exists(configPath) && !m_configWatcher->files().contains(configPath)) {
             m_configWatcher->addPath(configPath);
         }
-        if (m_reloadGuardTimer) {
-            m_reloadGuardTimer->start();
-        } else {
-            m_isSavingConfig = false;
+        if (gen == m_saveGeneration && !m_config.isSaveInFlight()) {
+            if (m_reloadGuardTimer) {
+                m_reloadGuardTimer->start();
+            } else {
+                m_isSavingConfig = false;
+            }
         }
     });
 }
@@ -614,9 +620,17 @@ void MainWindow::updateIntegrationBanner() {
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
+    m_isClosing = true;
     if (m_saveTimer && m_saveTimer->isActive()) {
         m_saveTimer->stop();
-        flushSettingsSync();
+        if (m_config.isSaveInFlight()) {
+            saveSettingsNow();
+        } else {
+            flushSettingsSync();
+        }
+    }
+    if (m_config.isSaveInFlight()) {
+        m_config.flushAsyncSaves(5000);
     }
     QMainWindow::closeEvent(event);
 }
