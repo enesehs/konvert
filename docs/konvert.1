@@ -13,14 +13,17 @@ GUI.
 .SH OPTIONS
 .TP
 .BR \-t ", " \-\-target " " \fIFORMAT\fR
-Target format or action (\fBwebp\fR, \fBpng\fR, \fBjpg\fR, \fBjxl\fR, \fBavif\fR, \fBmp4\fR, \fBmkv\fR, \fBwebm\fR, \fB3gp\fR, \fBgif\fR, \fBmp3\fR, \fBopus\fR, \fBflac\fR, \fBwav\fR, \fBnormalize\fR, \fBremove\-audio\fR, \fBpdf\fR, \fBtxt\fR, \fBsrt\fR, \fBvtt\fR, ...).
-Note: \fB\-t normalize\fR applies EBU R128 (\-16 LUFS) loudness normalization to audio; \fB\-t remove\-audio\fR losslessly mutes video streams; subtitles (\fI.srt\fR, \fI.vtt\fR) convert between \fBsrt\fR, \fBvtt\fR, and plain \fBtxt\fR.
+Target format or action (\fBwebp\fR, \fBpng\fR, \fBjpg\fR, \fBjxl\fR, \fBavif\fR, \fBmp4\fR, \fBmkv\fR, \fBwebm\fR, \fB3gp\fR, \fBgif\fR, \fBmp3\fR, \fBopus\fR, \fBflac\fR, \fBwav\fR, \fBdiscord\fR, \fBemail_25mb\fR, \fBnormalize\fR, \fBremove\-audio\fR, \fBpdf\fR, \fBtxt\fR, \fBsrt\fR, \fBvtt\fR, ...).
+Note: \fB\-t discord\fR reads \fIgeneral.discord_target_size\fR from \fIconfig.toml\fR (default: \fB10MB\fR) and applies upload headroom (\fBdiscord_20mb\fR and \fBdiscord_8mb\fR remain supported aliases); \fB\-t normalize\fR applies EBU R128 (\-16 LUFS) loudness normalization to audio; \fB\-t remove\-audio\fR losslessly mutes video streams; subtitles (\fI.srt\fR, \fI.vtt\fR) convert between \fBsrt\fR, \fBvtt\fR, and plain \fBtxt\fR.
 .TP
 .BR \-q ", " \-\-quality " " \fI1\-100\fR
 Lossy quality for images.
 .TP
 .BR \-l ", " \-\-lossless
-Lossless mode (images and video).
+Lossless mode (images and video). Conflicts with \fB\-\-no\-lossless\fR.
+.TP
+.B \-\-no\-lossless
+Disable lossless mode even if enabled in \fIconfig.toml\fR or a preset profile. Conflicts with \fB\-l\fR / \fB\-\-lossless\fR.
 .TP
 .BR \-f ", " \-\-force
 Overwrite existing outputs instead of creating \fIname_2.ext\fR.
@@ -32,13 +35,22 @@ Create a \fI.bak\fR backup copy before overwriting an existing file.
 Output filename convention: \fBreplace\fR (\fIimage.jxl\fR, default) or \fBappend\fR (\fIimage.png.jxl\fR).
 .TP
 .BR \-\-delete\-original
-Move original input files to the desktop Trash (FreeDesktop Trash specification) after a verified successful conversion. Never permanently deletes files.
+Move original input files to the desktop Trash (FreeDesktop Trash specification) after a verified successful conversion. Never permanently deletes files. Conflicts with \fB\-\-no\-delete\-original\fR.
+.TP
+.B \-\-no\-delete\-original
+Keep original input files even if \fIgeneral.delete_original\fR is enabled in \fIconfig.toml\fR. Conflicts with \fB\-\-delete\-original\fR.
 .TP
 .BR \-\-skip\-same\-ext
-Skip input files whose extension already matches the target format (e.g. skip \fI.jpg\fR/\fI.jpeg\fR when converting to \fIjpg\fR).
+Skip input files whose extension already matches the target format (e.g. skip \fI.jpg\fR/\fI.jpeg\fR when converting to \fIjpg\fR). Conflicts with \fB\-\-no\-skip\-same\-ext\fR.
+.TP
+.B \-\-no\-skip\-same\-ext
+Convert even if the input extension matches the target format (overrides \fIgeneral.skip_same_ext\fR). Conflicts with \fB\-\-skip\-same\-ext\fR.
 .TP
 .BR \-\-skip\-if\-larger
-Skip and discard outputs whose file size is greater than or equal to the input file (applies across single-file conversions and compressions without moving originals to Trash).
+Skip and discard outputs whose file size is greater than or equal to the input file without moving originals to Trash (enabled by default via \fIgeneral.skip_if_larger = true\fR). Compression/target\-size actions (\fBcompress\fR, \fBweb_opt\fR, \fB\-\-target\-size\fR, \fBdiscord\fR, \fBemail_25mb\fR) auto\-skip larger outputs; format conversions (\fB\-t\fR \fIFORMAT\fR) follow \fIgeneral.larger_convert_policy\fR (\fBask\fR, \fBkeep\fR, or \fBskip\fR; default \fBask\fR). Conflicts with \fB\-\-no\-skip\-if\-larger\fR.
+.TP
+.B \-\-no\-skip\-if\-larger
+Keep converted or compressed outputs even if larger than or equal to the input file (overrides \fIgeneral.skip_if_larger\fR). Conflicts with \fB\-\-skip\-if\-larger\fR.
 .TP
 .BR \-\-dry\-run
 Preview output destinations and planned conversions without modifying files.
@@ -68,13 +80,19 @@ Maximum parallel conversions (1\-64, default: CPU cores capped at 4).
 Output directory (default: input file's directory).
 .TP
 .BR \-\-target\-size " " \fISIZE\fR
-Compress toward a size limit, e.g. \fB20mb\fR, \fB25mb\fR, \fB1.5gb\fR.
+Compress toward a binary 1024\-based size limit, e.g. \fB10mb\fR, \fB25mb\fR, \fB1.5gb\fR. Conflicts with \fB\-t\fR / \fB\-\-target\fR and other primary action flags.
 .TP
 .BR \-\-merge\-pdf
 Merge the given images into a single PDF.
 .TP
 .BR \-\-strip\-metadata
-Remove EXIF/GPS metadata (images, video, audio).
+Remove EXIF/GPS metadata (images, video, audio) as a standalone action.
+.TP
+.B \-\-auto\-strip\-metadata
+Automatically strip EXIF, GPS, and container metadata during image, video, and audio conversions (overrides \fIgeneral.auto_strip_metadata\fR). Conflicts with \fB\-\-no\-auto\-strip\-metadata\fR.
+.TP
+.B \-\-no\-auto\-strip\-metadata
+Preserve metadata during conversions even if \fIgeneral.auto_strip_metadata\fR is enabled in \fIconfig.toml\fR. Conflicts with \fB\-\-auto\-strip\-metadata\fR.
 .TP
 .BR \-\-resize " " \fISPEC\fR
 Resize images: \fB50%\fR, \fB30\fR, \fB1080p\fR, \fB720p\fR.
@@ -128,7 +146,7 @@ Maximum pages rendered from a PDF (0 = unlimited, default: 200).
 Video CRF value.
 .TP
 .BR \-\-preset " " \fINAME\fR
-x264 preset (ultrafast ... veryslow).
+x264/video encoding preset (\fBultrafast\fR, \fBsuperfast\fR, \fBveryfast\fR, \fBfaster\fR, \fBfast\fR, \fBmedium\fR, \fBslow\fR, \fBslower\fR, \fBveryslow\fR, or \fBplacebo\fR).
 .TP
 .BR \-\-hwaccel " " \fIMODE\fR
 Hardware acceleration mode for video encoding (\fBauto\fR, \fBvaapi\fR, \fBnvenc\fR, \fBnone\fR, or \fBcpu\fR).
@@ -158,7 +176,7 @@ Enable verbose diagnostic logging to terminal and \fI~/.cache/konvert/konvert.lo
 Override interface language (\fBen\fR, \fBtr\fR, \fBde\fR, \fBfr\fR, \fBes\fR, \fBit\fR, \fBru\fR, \fBzh\fR, or \fBja\fR).
 .TP
 .B \-\-doctor
-Run full system environment and GPU hardware acceleration diagnostics.
+Run full system environment, ImageMagick \fBlibheif\fR (HEIC/AVIF) codec support, desktop integration, and GPU hardware acceleration diagnostics.
 .TP
 .B \-\-check\-deps
 Report whether ffmpeg, ImageMagick, ghostscript, poppler, LibreOffice,
@@ -175,6 +193,9 @@ Update configuration from a JSON string or \fB\-\fR (stdin) and synchronize menu
 .TP
 .B \-\-dump\-config\-json
 Output the active configuration as JSON.
+.TP
+.B \-\-reset\-config
+Reset \fIconfig.toml\fR to factory defaults and re-synchronize installed context menus.
 .TP
 .B \-\-install\-dolphin
 Install Dolphin service menu integration.
@@ -212,6 +233,9 @@ Open the one-shot Qt6 "Convert with Options..." dialog for the given files witho
 .B \-\-batch\-add
 Append the given files to the persistent cross-directory batch queue (\fI~/.cache/konvert/batch_queue.json\fR).
 .TP
+.B \-\-batch\-remove
+Remove the given files from the persistent cross-directory batch queue.
+.TP
 .B \-\-batch\-list
 Print files currently stored in the cross-directory batch queue.
 .TP
@@ -235,7 +259,10 @@ Print detected desktop file manager integration status as JSON.
 .SH EXAMPLES
 .nf
 konvert \-t webp photo.png
-konvert \-t mp4 \-\-target\-size 20mb video.mov
+konvert \-t discord video.mov
+konvert \-\-target\-size 15mb video.mov
+konvert \-t webp \-\-auto\-strip\-metadata photo.jpg
+konvert \-t webp \-\-no\-skip\-if\-larger photo.png
 konvert \-t 3gp \-\-skip\-if\-larger clip.mp4
 konvert \-\-rotate 90 photo.jpg
 konvert \-\-flip horizontal photo.png
@@ -248,9 +275,12 @@ konvert \-t txt subtitles.srt
 konvert \-\-target\-image webp \-\-target\-video mp4 \-\-ignore\-unsupported *
 konvert \-\-quick\-convert photo.png video.mp4
 konvert \-\-batch\-add *.png && konvert \-\-batch\-open
+konvert \-\-batch\-remove photo.png
 konvert \-\-watch ~/Downloads/Convert \-\-watch\-interval 1500 \-t webp
 konvert \-\-merge\-pdf page1.png page2.png
 cat photo.jpg | konvert \-t webp \- > photo.webp
+konvert \-\-reset\-config
+konvert \-\-doctor
 konvert \-\-check\-deps
 .fi
 .SH FILES
