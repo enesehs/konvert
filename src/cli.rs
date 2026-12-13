@@ -30,8 +30,12 @@ pub struct Cli {
     pub quality: Option<u8>,
 
     /// Lossless compression / conversion mode
-    #[arg(short = 'l', long = "lossless")]
+    #[arg(short = 'l', long = "lossless", conflicts_with = "no_lossless")]
     pub lossless: bool,
+
+    /// Disable lossless mode even if enabled in config or profile
+    #[arg(long = "no-lossless", conflicts_with = "lossless")]
+    pub no_lossless: bool,
 
     /// Overwrite existing output files instead of creating name_2, name_3, ...
     #[arg(short = 'f', long = "force")]
@@ -382,6 +386,10 @@ pub struct Cli {
     #[arg(long = "batch-add")]
     pub batch_add: bool,
 
+    /// Remove files from the persistent cross-directory batch queue
+    #[arg(long = "batch-remove")]
+    pub batch_remove: bool,
+
     /// List files currently in the cross-directory batch queue
     #[arg(long = "batch-list")]
     pub batch_list: bool,
@@ -622,5 +630,47 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn test_cli_batch_remove_and_no_lossless_flags() {
+        let remove = Cli::try_parse_from(["konvert", "--batch-remove", "a.png", "b.mp4"]).unwrap();
+        assert!(remove.batch_remove);
+        assert_eq!(
+            remove.files,
+            vec![PathBuf::from("a.png"), PathBuf::from("b.mp4")]
+        );
+
+        let no_lossless =
+            Cli::try_parse_from(["konvert", "-t", "webp", "--no-lossless", "a.png"]).unwrap();
+        assert!(no_lossless.no_lossless);
+        assert!(!no_lossless.lossless);
+
+        assert!(
+            Cli::try_parse_from([
+                "konvert",
+                "-t",
+                "webp",
+                "--lossless",
+                "--no-lossless",
+                "a.png"
+            ])
+            .is_err()
+        );
+
+        let mixed_jxl = Cli::try_parse_from([
+            "konvert",
+            "--target-image",
+            "jxl_lossless",
+            "--target-video",
+            "mp4",
+            "--no-lossless",
+            "a.png",
+            "b.mkv",
+        ])
+        .unwrap();
+        assert_eq!(mixed_jxl.target_image.as_deref(), Some("jxl_lossless"));
+        assert_eq!(mixed_jxl.target_video.as_deref(), Some("mp4"));
+        assert!(mixed_jxl.no_lossless);
     }
 }
