@@ -1,0 +1,180 @@
+use anyhow::{Context, Result, bail};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use super::{claim_output_path, determine_output_path, ensure_parent_dir, get_output_dir};
+
+pub(super) fn build_gs_merge_command(inputs: &[PathBuf], output_path: &Path) -> Command {
+    let safe_out = crate::converter::sanitize_cli_path(output_path);
+    let out_escaped = safe_out.to_string_lossy().replace('%', "%%");
+    let mut cmd = Command::new("gs");
+    cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"]);
+    cmd.arg(format!("-sOutputFile={}", out_escaped));
+    cmd.arg("-f");
+    for pdf in inputs {
+        cmd.arg(crate::converter::sanitize_cli_path(pdf));
+    }
+    cmd
+}
+
+pub fn merge_images_to_pdf(
+    images: &[PathBuf],
+    custom_output_dir: Option<&Path>,
+) -> Result<PathBuf> {
+    if images.is_empty() {
+        bail!("{}", crate::i18n::t("err_no_images_to_merge"));
+    }
+
+    let safe_images: Vec<PathBuf> = images
+        .iter()
+        .map(|p| crate::converter::sanitize_cli_path(p))
+        .collect();
+
+    let first_stem = images[0]
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("images");
+
+    let target_dir = get_output_dir(&images[0], custom_output_dir);
+    let output_path = claim_output_path(target_dir.join(format!("{}_merged.pdf", first_stem)));
+    ensure_parent_dir(&output_path)?;
+
+    let pending = crate::converter::PendingOutput::new(&output_path);
+
+    // Girdilerin tamamı PDF ise ImageMagick yerine doğrudan Ghostscript kullan (policy.xml engeline takılmaz).
+    let all_pdf = safe_images.iter().all(|f| {
+        f.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("pdf"))
+            .unwrap_or(false)
+    });
+
+    if all_pdf && crate::deps::command_exists("gs") {
+        let mut cmd = build_gs_merge_command(&safe_images, pending.path());
+        let status = crate::process::run_tracked_status(&mut cmd).map_err(|e| {
+            if crate::process::is_cancelled_error(&e) {
+                e
+            } else {
+                e.context("Ghostscript (gs) çalıştırılamadı")
+            }
+        })?;
+        if !status.success() {
+            bail!("{}", crate::i18n::t("err_gs_merge_pdf"));
+        }
+        return pending.commit();
+    }
+
+    // Yüzlerce dosya varsa ARG_MAX ve ImageMagick bellek sınırını aşmamak için 50'şerli parçalar halinde birleştir.
+    if safe_images.len() > 50 {
+        eprintln!(
+            "Konvert: {} dosya tespit edildi; bellek ve argüman sınırını korumak için 50'şerli parçalar halinde birleştiriliyor...",
+            safe_images.len()
+        );
+        static CHUNK_DIR_COUNTER: std::sync::atomic::AtomicUsize =
+            std::sync::atomic::AtomicUsize::new(0);
+        let chunk_id = CHUNK_DIR_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let temp_path = std::env::temp_dir().join(format!(
+            "konvert_merge_chunks_{}_{}",
+            std::process::id(),
+            chunk_id
+        ));
+        std::fs::create_dir_all(&temp_path).context("Geçici klasör oluşturulamadı")?;
+
+        struct TempChunkDir(PathBuf);
+        impl Drop for TempChunkDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _guard = TempChunkDir(temp_path.clone());
+
+        let mut chunk_pdfs = Vec::new();
+        for (i, chunk) in images.chunks(50).enumerate() {
+            crate::process::wait_if_paused_or_cancelled()?;
+            let chunk_pdf = temp_path.join(format!("chunk_{:04}.pdf", i));
+            let mut chunk_args: Vec<std::ffi::OsString> = chunk
+                .iter()
+                .map(|img| crate::converter::im_input_arg(img))
+                .collect();
+            chunk_args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
+            chunk_args.push(chunk_pdf.as_os_str().to_os_string());
+            crate::converter::run_imagemagick(&chunk_args).map_err(|e| {
+                if crate::process::is_cancelled_error(&e) {
+                    e
+                } else {
+                    e.context(format!("{}. parça PDF'e dönüştürülemedi", i + 1))
+                }
+            })?;
+            chunk_pdfs.push(chunk_pdf);
+        }
+
+        if crate::deps::command_exists("gs") {
+            let mut cmd = build_gs_merge_command(&chunk_pdfs, pending.path());
+            let status = crate::process::run_tracked_status(&mut cmd).map_err(|e| {
+                if crate::process::is_cancelled_error(&e) {
+                    e
+                } else {
+                    e.context("Ghostscript çalıştırılamadı")
+                }
+            })?;
+            if !status.success() {
+                bail!("{}", crate::i18n::t("err_gs_merge_parts"));
+            }
+        } else {
+            let mut final_args: Vec<std::ffi::OsString> = chunk_pdfs
+                .iter()
+                .map(|p| crate::converter::im_input_arg(p))
+                .collect();
+            final_args.push(pending.path().as_os_str().to_os_string());
+            crate::converter::run_imagemagick(&final_args).map_err(|e| {
+                if crate::process::is_cancelled_error(&e) {
+                    e
+                } else {
+                    e.context("Parça PDF'leri birleştirilemedi")
+                }
+            })?;
+        }
+        return pending.commit();
+    }
+
+    let mut args: Vec<std::ffi::OsString> = images
+        .iter()
+        .map(|img| crate::converter::im_input_arg(img))
+        .collect();
+    args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
+    args.push(pending.path().as_os_str().to_os_string());
+
+    crate::converter::run_imagemagick(&args).map_err(|e| {
+        if crate::process::is_cancelled_error(&e) {
+            e
+        } else {
+            e.context("Görseller PDF olarak birleştirilemedi")
+        }
+    })?;
+
+    pending.commit()
+}
+
+pub fn image_to_pdf(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    let output_path =
+        claim_output_path(determine_output_path(input_path, "pdf", custom_output_dir));
+    ensure_parent_dir(&output_path)?;
+
+    let pending = crate::converter::PendingOutput::new(&output_path);
+    let im_input = crate::converter::im_input_arg(input_path);
+    let args = [
+        im_input,
+        std::ffi::OsStr::new("-auto-orient").to_os_string(),
+        pending.path().as_os_str().to_os_string(),
+    ];
+
+    crate::converter::run_imagemagick(&args).map_err(|e| {
+        if crate::process::is_cancelled_error(&e) {
+            e
+        } else {
+            e.context("Görsel PDF'e dönüştürülemedi")
+        }
+    })?;
+
+    pending.commit()
+}
