@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generate `dolphin-plugin/actions_data.h` from the single source of truth
-`ALL_ACTIONS` in `src/desktop/dolphin.rs`.
+`ALL_ACTIONS` in `src/desktop/dolphin/actions.rs`.
 
 Usage:
   python3 scripts/gen-dolphin-actions.py          # write generated header
@@ -17,7 +17,7 @@ import sys
 from dataclasses import dataclass
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC_RS = ROOT / "src" / "desktop" / "dolphin.rs"
+SRC_RS = ROOT / "src" / "desktop" / "dolphin" / "actions.rs"
 OUT_HEADER = ROOT / "dolphin-plugin" / "actions_data.h"
 
 CATEGORY_ENUM = {
@@ -107,7 +107,7 @@ def extract_all_actions_slice(src: str) -> str:
     clean = strip_rust_comments(src)
     marker = re.search(r"pub\s+const\s+ALL_ACTIONS\s*:\s*&\[ActionDef\]\s*=\s*&\[", clean)
     if not marker:
-        raise ValueError("Could not locate `pub const ALL_ACTIONS: &[ActionDef] = &[` in src/desktop/dolphin.rs")
+        raise ValueError("Could not locate `pub const ALL_ACTIONS: &[ActionDef] = &[` in src/desktop/dolphin/actions.rs")
 
     start = marker.end()
     depth = 1
@@ -133,7 +133,7 @@ def extract_all_actions_slice(src: str) -> str:
             if depth == 0:
                 return clean[start:i]
         i += 1
-    raise ValueError("Unterminated `ALL_ACTIONS` array in src/desktop/dolphin.rs")
+    raise ValueError("Unterminated `ALL_ACTIONS` array in src/desktop/dolphin/actions.rs")
 
 
 def unescape_rust_string(raw: str) -> str:
@@ -440,7 +440,7 @@ def render_header(actions: list[ActionEntry]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate dolphin-plugin/actions_data.h from src/desktop/dolphin.rs."
+        description="Generate dolphin-plugin/actions_data.h from src/desktop/dolphin/actions.rs."
     )
     parser.add_argument(
         "--check",
