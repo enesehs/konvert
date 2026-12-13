@@ -160,7 +160,8 @@ fn wait_for_worker_with_progress<T>(
 }
 
 pub fn format_action_headline(target: &str, target_display: &str) -> String {
-    match target {
+    let normalized = target.trim().to_lowercase();
+    match normalized.as_str() {
         "compress" => t("notify_status_compressing").to_string(),
         "discord_20mb" | "discord_8mb" | "email_25mb" => {
             format!("{}: {}", t("notify_status_compressing"), target_display)
@@ -168,24 +169,235 @@ pub fn format_action_headline(target: &str, target_display: &str) -> String {
         s if s.starts_with("target_") => {
             format!("{}: {}", t("notify_status_compressing"), target_display)
         }
-        "web_opt" => t("notify_status_optimizing").to_string(),
+        "web_opt" | "web-opt" => t("notify_status_optimizing").to_string(),
         s if s.starts_with("resize_") => format!(
             "{}: {}",
             t("notify_status_resizing"),
             s.trim_start_matches("resize_")
         ),
-        "strip-metadata" => t("notify_status_stripping").to_string(),
-        "frames" | "images" => format!("{}: {}", t("notify_status_extracting"), target_display),
-        "merge-pdf" => t("notify_status_merging").to_string(),
-        "split-pdf" => "Splitting PDF".to_string(),
-        s if s.starts_with("pdf-pages:") => "Reordering PDF Pages".to_string(),
-        s if s.starts_with("rotate-") => format!("Rotating: {}", target_display),
-        s if s.starts_with("flip-") => format!("Flipping: {}", target_display),
-        "decode-qr" => "Decoding QR Code".to_string(),
-        "normalize" | "normalize-audio" => "Normalizing Audio".to_string(),
-        "remove-audio" | "mute" => "Removing Audio".to_string(),
+        "strip-metadata" | "strip_metadata" => t("notify_status_stripping").to_string(),
+        "frames" | "images" | "png-frames" => {
+            format!("{}: {}", t("notify_status_extracting"), target_display)
+        }
+        "merge-pdf" | "merge_pdf" => t("notify_status_merging").to_string(),
+        "split-pdf" | "split_pdf" => "Splitting PDF".to_string(),
+        s if s.starts_with("pdf-pages:") || s.starts_with("pdf_pages:") => {
+            "Reordering PDF Pages".to_string()
+        }
+        s if s.starts_with("rotate-") || s.starts_with("rotate_") => {
+            format!("Rotating: {}", target_display)
+        }
+        s if s.starts_with("flip-") || s.starts_with("flip_") => {
+            format!("Flipping: {}", target_display)
+        }
+        "decode-qr" | "decode_qr" => "Decoding QR Code".to_string(),
+        "normalize" | "normalize-audio" | "normalize_audio" => "Normalizing Audio".to_string(),
+        "remove-audio" | "remove_audio" | "mute" => "Removing Audio".to_string(),
         _ => format!("{}: {}", t("notify_status_converting"), target_display),
     }
+}
+
+fn format_eta(batch_start: std::time::Instant, curr: usize, total: usize) -> String {
+    if curr == 0 || curr >= total {
+        return String::new();
+    }
+    let elapsed = batch_start
+        .elapsed()
+        .saturating_sub(crate::process::job_paused_duration())
+        .as_secs_f64();
+    let avg = elapsed / curr as f64;
+    let rem_secs = (avg * (total - curr) as f64).round() as u64;
+    if rem_secs < 60 {
+        format!(" (ETA: {}s)", rem_secs)
+    } else {
+        format!(" (ETA: {}m {}s)", rem_secs / 60, rem_secs % 60)
+    }
+}
+
+pub(crate) fn compute_converted_orig_bytes(
+    succeeded_inputs: &[PathBuf],
+    file_sizes: &std::collections::HashMap<PathBuf, u64>,
+) -> u64 {
+    succeeded_inputs
+        .iter()
+        .map(|p| file_sizes.get(p).copied().unwrap_or(0))
+        .sum()
+}
+
+fn print_skipped_items(skipped: &[(PathBuf, converter::SkipReason)]) {
+    for (path, reason) in skipped {
+        match reason {
+            converter::SkipReason::LargerThanInput {
+                orig_bytes,
+                out_bytes,
+            } => {
+                println!(
+                    "Skipped (output would be larger: {} -> {}): {}",
+                    format_bytes(*orig_bytes),
+                    format_bytes(*out_bytes),
+                    path.display()
+                );
+            }
+            converter::SkipReason::SameExtension => {
+                println!("{}: {}", t("msg_skipped_same_ext"), path.display());
+            }
+            converter::SkipReason::UnsupportedInMixedBatch => {
+                println!("Skipped (unsupported format): {}", path.display());
+            }
+        }
+    }
+}
+
+fn build_batch_notification_message(
+    success_count: usize,
+    skipped: &[(PathBuf, converter::SkipReason)],
+    fail_count: usize,
+    savings_str: &str,
+) -> (String, String) {
+    let skipped_count = skipped.len();
+    let larger_items: Vec<(&PathBuf, u64, u64)> = skipped
+        .iter()
+        .filter_map(|(p, r)| match r {
+            converter::SkipReason::LargerThanInput {
+                orig_bytes,
+                out_bytes,
+            } => Some((p, *orig_bytes, *out_bytes)),
+            _ => None,
+        })
+        .collect();
+    let larger_count = larger_items.len();
+
+    if fail_count == 0 && success_count == 0 && skipped_count > 0 {
+        if larger_count == skipped_count {
+            if let Some((path, orig_bytes, out_bytes)) =
+                larger_items.first().filter(|_| skipped_count == 1)
+            {
+                let file_name = path.file_name().and_then(|s| s.to_str()).unwrap_or("file");
+                return (
+                    "Skipped (Larger Output)".to_string(),
+                    format!(
+                        "{}\n{} -> {}",
+                        file_name,
+                        format_bytes(*orig_bytes),
+                        format_bytes(*out_bytes)
+                    ),
+                );
+            }
+            return (
+                "Skipped (Larger Output)".to_string(),
+                format!(
+                    "{} {} (skipped: output would be larger)",
+                    skipped_count,
+                    t("label_skipped")
+                ),
+            );
+        }
+        if larger_count > 0 {
+            return (
+                t("notify_all_skipped").to_string(),
+                format!(
+                    "{} {} ({} skipped: output would be larger)",
+                    skipped_count,
+                    t("label_skipped"),
+                    larger_count
+                ),
+            );
+        }
+        return (
+            t("notify_all_skipped").to_string(),
+            format!("{} {}", skipped_count, t("label_skipped")),
+        );
+    }
+
+    if fail_count == 0 {
+        let summary = if skipped_count > 0 {
+            if larger_count > 0 {
+                format!(
+                    "{} {}, {} {} ({} skipped: output would be larger) • {}",
+                    success_count,
+                    t("label_files_converted"),
+                    skipped_count,
+                    t("label_skipped"),
+                    larger_count,
+                    savings_str
+                )
+            } else {
+                format!(
+                    "{} {}, {} {} • {}",
+                    success_count,
+                    t("label_files_converted"),
+                    skipped_count,
+                    t("label_skipped"),
+                    savings_str
+                )
+            }
+        } else {
+            format!(
+                "{} {} • {}",
+                success_count,
+                t("label_files_converted"),
+                savings_str
+            )
+        };
+        return (t("notify_done_batch").to_string(), summary);
+    }
+
+    let body = if larger_count > 0 {
+        format!(
+            "{} {}, {} {}, {} {} ({} skipped: output would be larger) • {}",
+            success_count,
+            t("label_succeeded"),
+            skipped_count,
+            t("label_skipped"),
+            fail_count,
+            t("label_failed"),
+            larger_count,
+            savings_str
+        )
+    } else {
+        format!(
+            "{} {}, {} {} • {}",
+            success_count,
+            t("label_succeeded"),
+            fail_count,
+            t("label_failed"),
+            savings_str
+        )
+    };
+    (t("notify_partial_batch").to_string(), body)
+}
+
+fn notify_batch_outcome(
+    notifier: &Notifier,
+    progress_handle: &mut Option<crate::notification::ProgressSession>,
+    cancelled: bool,
+    success_count: usize,
+    skipped: &[(PathBuf, converter::SkipReason)],
+    fail_count: usize,
+    savings_str: &str,
+) -> Result<()> {
+    if cancelled {
+        notifier.cancel_progress(
+            progress_handle,
+            t("notify_cancelled"),
+            &format!("{} {}", success_count, t("label_files_converted")),
+        );
+        bail!("{}", t("err_job_cancelled"));
+    }
+
+    if success_count == 0 && skipped.is_empty() {
+        notifier.error_progress(
+            progress_handle,
+            t("notify_failed"),
+            &format!("{} {}", fail_count, t("label_failed")),
+        );
+        bail!("{}", t("err_batch_all_failed"));
+    }
+
+    let (title, body) =
+        build_batch_notification_message(success_count, skipped, fail_count, savings_str);
+    notifier.finish_progress(progress_handle, &title, &body);
+    Ok(())
 }
 
 /// Çoklu görsel veya PDF dosyalarını tek bir PDF belgesinde birleştirir.
@@ -201,12 +413,16 @@ pub fn run_merge_pdf(
             "[Dry Run] Planning merge into single PDF ({} input files):",
             files.len()
         );
-        let first_stem = files
-            .first()
-            .and_then(|f| f.file_stem())
+        let Some(first_file) = files.first() else {
+            println!("  (no input files)");
+            println!("[Dry Run] Completed: 0 output files planned, 0 written.");
+            return Ok(());
+        };
+        let first_stem = first_file
+            .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("images");
-        let target_dir = converter::get_output_dir(&files[0], custom_output_dir);
+        let target_dir = converter::get_output_dir(first_file, custom_output_dir);
         let out_pdf = target_dir.join(format!("{}_merged.pdf", first_stem));
         for (i, f) in files.iter().enumerate() {
             println!("  {:2}. {}", i + 1, f.display());
@@ -222,6 +438,10 @@ pub fn run_merge_pdf(
         );
         println!("[Dry Run] Completed: 1 output file planned, 0 written.");
         return Ok(());
+    }
+
+    if files.is_empty() {
+        bail!("{}", t("err_no_merge_files"));
     }
 
     write_pid_lock();
@@ -496,7 +716,10 @@ pub fn run_single_conversion(
     match convert_res {
         Ok(converter::ConvertOutcome::Converted(output)) => {
             remove_pid_lock();
-            if opts.target == "decode-qr" {
+            if matches!(
+                converter::TargetAction::parse(&opts.target),
+                Ok(converter::TargetAction::DecodeQr)
+            ) {
                 notifier.finish_progress(
                     &mut progress_handle,
                     "QR Code Decoded",
@@ -667,21 +890,7 @@ pub fn run_batch_conversion(
     let batch_result =
         converter::convert_batch_with_progress(files, opts, |curr, total, file, percent| {
             let file_name = file.file_name().and_then(|s| s.to_str()).unwrap_or("file");
-            let elapsed = batch_start
-                .elapsed()
-                .saturating_sub(crate::process::job_paused_duration())
-                .as_secs_f64();
-            let eta_str = if curr > 0 && curr < total {
-                let avg = elapsed / curr as f64;
-                let rem_secs = (avg * (total - curr) as f64).round() as u64;
-                if rem_secs < 60 {
-                    format!(" (ETA: {}s)", rem_secs)
-                } else {
-                    format!(" (ETA: {}m {}s)", rem_secs / 60, rem_secs % 60)
-                }
-            } else {
-                String::new()
-            };
+            let eta_str = format_eta(batch_start, curr, total);
             if curr == 1 || curr == total || last_notify_emit.elapsed().as_millis() >= 150 {
                 let source_val = format!("[{}/{}] {}", curr, total, file_name);
                 let progress_text = format!("{}%{}", percent, eta_str);
@@ -710,12 +919,8 @@ pub fn run_batch_conversion(
     let skipped_count = batch_result.skipped.len();
     let fail_count = batch_result.failed.len();
 
-    let skipped_orig_bytes: u64 = batch_result
-        .skipped
-        .iter()
-        .map(|p| file_sizes.get(p).copied().unwrap_or(0))
-        .sum();
-    let converted_orig_bytes = orig_total_bytes.saturating_sub(skipped_orig_bytes);
+    let converted_orig_bytes =
+        compute_converted_orig_bytes(&batch_result.succeeded_inputs, &file_sizes);
 
     let out_total_bytes: u64 = batch_result
         .succeeded
@@ -724,6 +929,8 @@ pub fn run_batch_conversion(
         .sum();
     let savings_str = calculate_savings_str(converted_orig_bytes, out_total_bytes);
     let savings_pct = calculate_savings_pct(converted_orig_bytes, out_total_bytes);
+
+    print_skipped_items(&batch_result.skipped_details);
 
     if skipped_count > 0 {
         println!(
@@ -761,61 +968,15 @@ pub fn run_batch_conversion(
             .map(|p| p.to_string_lossy().to_string()),
     });
 
-    if batch_result.cancelled {
-        notifier.cancel_progress(
-            &mut progress_handle,
-            t("notify_cancelled"),
-            &format!("{} {}", success_count, t("label_files_converted")),
-        );
-        bail!("{}", t("err_job_cancelled"));
-    } else if fail_count == 0 && success_count == 0 && skipped_count > 0 {
-        notifier.finish_progress(
-            &mut progress_handle,
-            t("notify_all_skipped"),
-            &format!("{} {}", skipped_count, t("label_skipped")),
-        );
-    } else if fail_count == 0 {
-        let summary = if skipped_count > 0 {
-            format!(
-                "{} {}, {} {} • {}",
-                success_count,
-                t("label_files_converted"),
-                skipped_count,
-                t("label_skipped"),
-                savings_str
-            )
-        } else {
-            format!(
-                "{} {} • {}",
-                success_count,
-                t("label_files_converted"),
-                savings_str
-            )
-        };
-        notifier.finish_progress(&mut progress_handle, t("notify_done_batch"), &summary);
-    } else if success_count > 0 || skipped_count > 0 {
-        notifier.finish_progress(
-            &mut progress_handle,
-            t("notify_partial_batch"),
-            &format!(
-                "{} {}, {} {} • {}",
-                success_count,
-                t("label_succeeded"),
-                fail_count,
-                t("label_failed"),
-                savings_str
-            ),
-        );
-    } else {
-        notifier.error_progress(
-            &mut progress_handle,
-            t("notify_failed"),
-            &format!("{} {}", fail_count, t("label_failed")),
-        );
-        bail!("{}", t("err_batch_all_failed"));
-    }
-
-    Ok(())
+    notify_batch_outcome(
+        notifier,
+        &mut progress_handle,
+        batch_result.cancelled,
+        success_count,
+        &batch_result.skipped_details,
+        fail_count,
+        &savings_str,
+    )
 }
 
 #[derive(Debug, Clone, Default)]
@@ -893,7 +1054,7 @@ pub fn run_mixed_or_filtered_conversion(
     dry_run: bool,
     notifier: &Notifier,
 ) -> Result<()> {
-    let mut work_items: Vec<(PathBuf, ConvertOptions)> = Vec::new();
+    let mut work_items: Vec<(PathBuf, ConvertOptions, u64)> = Vec::new();
     let mut pre_skipped: Vec<(PathBuf, converter::SkipReason)> = Vec::new();
     let mut unsupported_errors: Vec<(PathBuf, String)> = Vec::new();
 
@@ -943,7 +1104,8 @@ pub fn run_mixed_or_filtered_conversion(
             continue;
         }
 
-        work_items.push((file.clone(), per_opts));
+        let orig_bytes = file.metadata().map(|m| m.len()).unwrap_or(0);
+        work_items.push((file.clone(), per_opts, orig_bytes));
     }
 
     if dry_run {
@@ -958,7 +1120,7 @@ pub fn run_mixed_or_filtered_conversion(
                 file.display()
             );
         }
-        for (i, (file, opts)) in work_items.iter().enumerate() {
+        for (i, (file, opts, _)) in work_items.iter().enumerate() {
             let idx = pre_skipped.len() + i + 1;
             match converter::plan_output_path(file, opts, opts.force) {
                 Ok((pred, _)) => {
@@ -1003,9 +1165,7 @@ pub fn run_mixed_or_filtered_conversion(
 
     if work_items.is_empty() {
         remove_pid_lock();
-        for (path, _) in &pre_skipped {
-            println!("Skipped (unsupported/same-ext): {}", path.display());
-        }
+        print_skipped_items(&pre_skipped);
         notifier.success(
             t("notify_all_skipped"),
             &format!("{} {}", pre_skipped.len(), t("label_skipped")),
@@ -1023,12 +1183,13 @@ pub fn run_mixed_or_filtered_conversion(
         return Ok(());
     }
 
-    let orig_total_bytes: u64 = work_items
-        .iter()
-        .map(|(f, _)| f.metadata().map(|m| m.len()).unwrap_or(0))
-        .sum();
+    let orig_total_bytes: u64 = work_items.iter().map(|(_, _, sz)| *sz).sum();
     let total_work = work_items.len();
-    let headline = format!("{}: {}", t("notify_status_converting"), target_label);
+    let headline = if mixed.any_set() {
+        format!("{}: {}", t("notify_status_converting"), target_label)
+    } else {
+        format_action_headline(&base_opts.target, &target_label)
+    };
     let initial_source = format!("[0/{}] ({})", total_work, format_bytes(orig_total_bytes));
     let mut progress_handle = notifier.start_job(&JobProgressUpdate {
         headline: &headline,
@@ -1044,61 +1205,98 @@ pub fn run_mixed_or_filtered_conversion(
     converter::set_job_count(jobs);
 
     enum MixedItem {
-        Succeeded(PathBuf, PathBuf),
-        Skipped(PathBuf),
+        Succeeded(PathBuf, u64),
+        Skipped(PathBuf, converter::SkipReason),
         Failed(PathBuf, String),
         Cancelled,
     }
 
-    let counter = std::sync::atomic::AtomicUsize::new(0);
-    let run_par = || {
-        use rayon::prelude::*;
-        work_items
-            .par_iter()
-            .map(|(file, per_opts)| {
-                if crate::process::wait_if_paused_or_cancelled().is_err() {
-                    return MixedItem::Cancelled;
-                }
-                let res =
-                    converter::convert_single_outcome_with_progress(file, per_opts, |_, _| {});
-                let curr = counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                let file_name = file.file_name().and_then(|s| s.to_str()).unwrap_or("file");
-                let pct = ((curr as f32 / total_work as f32) * 100.0) as i32;
-                println!("[{}/{}] {} ({}%)", curr, total_work, file_name, pct);
-                match res {
-                    Ok(converter::ConvertOutcome::Converted(out)) => {
-                        MixedItem::Succeeded(file.clone(), out)
+    let batch_start = std::time::Instant::now();
+    let results = {
+        let progress_state = std::sync::Mutex::new((
+            0usize,
+            std::time::Instant::now()
+                .checked_sub(std::time::Duration::from_secs(1))
+                .unwrap_or_else(std::time::Instant::now),
+            &mut progress_handle,
+        ));
+        let run_par = || {
+            use rayon::prelude::*;
+            work_items
+                .par_iter()
+                .map(|(file, per_opts, orig_bytes)| {
+                    if crate::process::wait_if_paused_or_cancelled().is_err() {
+                        return MixedItem::Cancelled;
                     }
-                    Ok(converter::ConvertOutcome::Skipped(_, _)) => {
-                        MixedItem::Skipped(file.clone())
+                    let res =
+                        converter::convert_single_outcome_with_progress(file, per_opts, |_, _| {});
+                    if matches!(&res, Err(e) if crate::process::is_cancelled_error(e)) {
+                        return MixedItem::Cancelled;
                     }
-                    Err(e) if crate::process::is_cancelled_error(&e) => MixedItem::Cancelled,
-                    Err(e) => MixedItem::Failed(file.clone(), format!("{:#}", e)),
-                }
-            })
-            .collect::<Vec<_>>()
-    };
 
-    let results = match rayon::ThreadPoolBuilder::new().num_threads(jobs).build() {
-        Ok(pool) => pool.install(run_par),
-        Err(_) => run_par(),
+                    let file_name = file.file_name().and_then(|s| s.to_str()).unwrap_or("file");
+                    if let Ok(mut lock) = progress_state.lock() {
+                        lock.0 += 1;
+                        let curr = lock.0;
+                        let pct = ((curr as f32 / total_work as f32) * 100.0) as i32;
+                        let eta_str = format_eta(batch_start, curr, total_work);
+                        if curr == 1 || curr == total_work || lock.1.elapsed().as_millis() >= 150 {
+                            let source_val = format!("[{}/{}] {}", curr, total_work, file_name);
+                            let progress_text = format!("{}%{}", pct, eta_str);
+                            notifier.update_job(
+                                lock.2,
+                                &JobProgressUpdate {
+                                    headline: &headline,
+                                    source_value: &source_val,
+                                    target_value: &target_label,
+                                    percent: Some(pct),
+                                    detail_text: Some(&progress_text),
+                                    batch_progress: Some((curr as u64, total_work as u64)),
+                                },
+                            );
+                            lock.1 = std::time::Instant::now();
+                        }
+                        println!(
+                            "[{}/{}] {} ({}%{})",
+                            curr, total_work, file_name, pct, eta_str
+                        );
+                    }
+
+                    match res {
+                        Ok(converter::ConvertOutcome::Converted(out)) => {
+                            MixedItem::Succeeded(out, *orig_bytes)
+                        }
+                        Ok(converter::ConvertOutcome::Skipped(_, reason)) => {
+                            MixedItem::Skipped(file.clone(), reason)
+                        }
+                        Err(e) if crate::process::is_cancelled_error(&e) => MixedItem::Cancelled,
+                        Err(e) => MixedItem::Failed(file.clone(), format!("{:#}", e)),
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+
+        match rayon::ThreadPoolBuilder::new().num_threads(jobs).build() {
+            Ok(pool) => pool.install(run_par),
+            Err(_) => run_par(),
+        }
     };
 
     remove_pid_lock();
 
     let mut succeeded_out = Vec::new();
     let mut converted_orig_bytes = 0u64;
-    let mut skipped_files: Vec<PathBuf> = pre_skipped.into_iter().map(|(p, _)| p).collect();
+    let mut skipped_items: Vec<(PathBuf, converter::SkipReason)> = pre_skipped;
     let mut failed_items = unsupported_errors;
     let mut any_cancelled = crate::process::is_job_cancelled();
 
     for r in results {
         match r {
-            MixedItem::Succeeded(inp, out) => {
-                converted_orig_bytes += inp.metadata().map(|m| m.len()).unwrap_or(0);
+            MixedItem::Succeeded(out, orig_bytes) => {
+                converted_orig_bytes += orig_bytes;
                 succeeded_out.push(out);
             }
-            MixedItem::Skipped(inp) => skipped_files.push(inp),
+            MixedItem::Skipped(inp, reason) => skipped_items.push((inp, reason)),
             MixedItem::Failed(inp, err) => failed_items.push((inp, err)),
             MixedItem::Cancelled => any_cancelled = true,
         }
@@ -1111,8 +1309,10 @@ pub fn run_mixed_or_filtered_conversion(
     let savings_str = calculate_savings_str(converted_orig_bytes, out_total_bytes);
     let savings_pct = calculate_savings_pct(converted_orig_bytes, out_total_bytes);
     let success_count = succeeded_out.len();
-    let skipped_count = skipped_files.len();
+    let skipped_count = skipped_items.len();
     let fail_count = failed_items.len();
+
+    print_skipped_items(&skipped_items);
 
     println!(
         "Batch conversion finished: {} succeeded, {} skipped, {} failed. {}",
@@ -1141,52 +1341,15 @@ pub fn run_mixed_or_filtered_conversion(
             .map(|p| p.to_string_lossy().to_string()),
     });
 
-    if any_cancelled {
-        notifier.cancel_progress(
-            &mut progress_handle,
-            t("notify_cancelled"),
-            &format!("{} {}", success_count, t("label_files_converted")),
-        );
-        bail!("{}", t("err_job_cancelled"));
-    } else if fail_count == 0 && success_count == 0 && skipped_count > 0 {
-        notifier.finish_progress(
-            &mut progress_handle,
-            t("notify_all_skipped"),
-            &format!("{} {}", skipped_count, t("label_skipped")),
-        );
-    } else if fail_count == 0 {
-        let summary = format!(
-            "{} {}, {} {} • {}",
-            success_count,
-            t("label_files_converted"),
-            skipped_count,
-            t("label_skipped"),
-            savings_str
-        );
-        notifier.finish_progress(&mut progress_handle, t("notify_done_batch"), &summary);
-    } else if success_count > 0 || skipped_count > 0 {
-        notifier.finish_progress(
-            &mut progress_handle,
-            t("notify_partial_batch"),
-            &format!(
-                "{} {}, {} {} • {}",
-                success_count,
-                t("label_succeeded"),
-                fail_count,
-                t("label_failed"),
-                savings_str
-            ),
-        );
-    } else {
-        notifier.error_progress(
-            &mut progress_handle,
-            t("notify_failed"),
-            &format!("{} {}", fail_count, t("label_failed")),
-        );
-        bail!("{}", t("err_batch_all_failed"));
-    }
-
-    Ok(())
+    notify_batch_outcome(
+        notifier,
+        &mut progress_handle,
+        any_cancelled,
+        success_count,
+        &skipped_items,
+        fail_count,
+        &savings_str,
+    )
 }
 
 #[cfg(test)]
@@ -1207,6 +1370,92 @@ mod tests {
 
         let resize = format_action_headline("resize_1080p", "Resize (1080p)");
         assert!(resize.ends_with(": 1080p"));
+
+        assert_eq!(
+            format_action_headline("web_opt", "Web Optimize"),
+            format_action_headline("web-opt", "Web Optimize")
+        );
+        assert_eq!(
+            format_action_headline("strip_metadata", "Strip Metadata"),
+            strip
+        );
+        assert_eq!(
+            format_action_headline("split_pdf", "Split PDF"),
+            "Splitting PDF"
+        );
+        assert_eq!(
+            format_action_headline("split-pdf", "Split PDF"),
+            "Splitting PDF"
+        );
+        assert_eq!(
+            format_action_headline("rotate_90", "Rotate 90°"),
+            "Rotating: Rotate 90°"
+        );
+        assert_eq!(
+            format_action_headline("flip_h", "Flip (h)"),
+            "Flipping: Flip (h)"
+        );
+        assert_eq!(
+            format_action_headline("decode_qr", "Decode QR"),
+            "Decoding QR Code"
+        );
+        assert_eq!(
+            format_action_headline("decode-qr", "Decode QR"),
+            "Decoding QR Code"
+        );
+        assert_eq!(
+            format_action_headline("normalize_audio", "Normalize Audio"),
+            "Normalizing Audio"
+        );
+        assert_eq!(
+            format_action_headline("remove_audio", "Mute Video"),
+            "Removing Audio"
+        );
+    }
+
+    #[test]
+    fn test_run_merge_pdf_empty_dry_run_no_panic() {
+        let notifier = Notifier::new(false);
+        run_merge_pdf(
+            &[],
+            None,
+            true,
+            converter::OutputPolicy::default(),
+            &notifier,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn test_compute_converted_orig_bytes_excludes_failed_and_cancelled() {
+        let mut sizes = std::collections::HashMap::new();
+        let ok_file = PathBuf::from("ok.png");
+        let fail_file = PathBuf::from("fail.mp4");
+        let cancel_file = PathBuf::from("cancel.mp4");
+        sizes.insert(ok_file.clone(), 1200);
+        sizes.insert(fail_file, 100_000_000);
+        sizes.insert(cancel_file, 50_000_000);
+
+        let converted_orig = compute_converted_orig_bytes(&[ok_file], &sizes);
+        assert_eq!(converted_orig, 1200);
+    }
+
+    #[test]
+    fn test_batch_notification_message_reports_skip_larger() {
+        let skipped = vec![(
+            PathBuf::from("/tmp/tiny.jpg"),
+            converter::SkipReason::LargerThanInput {
+                orig_bytes: 500,
+                out_bytes: 900,
+            },
+        )];
+        let (title_all, body_all) = build_batch_notification_message(0, &skipped, 0, "0 B -> 0 B");
+        assert_eq!(title_all, "Skipped (Larger Output)");
+        assert!(body_all.contains("tiny.jpg"));
+
+        let (_title_mixed, body_mixed) =
+            build_batch_notification_message(2, &skipped, 0, "1.0 KB -> 500 B (-50%)");
+        assert!(body_mixed.contains("output would be larger"));
     }
 
     #[test]

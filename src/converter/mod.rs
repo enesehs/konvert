@@ -14,6 +14,16 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
+fn parse_action_and_jxl_lossless(target: &str) -> Result<(TargetAction, bool)> {
+    let action = TargetAction::parse(target)?;
+    match action {
+        TargetAction::Convert(ref fmt) if fmt == "jxl_lossless" => {
+            Ok((TargetAction::Convert("jxl".to_string()), true))
+        }
+        other => Ok((other, false)),
+    }
+}
+
 /// Dönüşüm öncesinde bir girdi dosyasının hedef yolunu ve çakışma durumunu hesaplar.
 /// `(tahmini_yol, cakisma_var_mi)` ikilisi döndürür.
 pub fn plan_output_path(
@@ -21,7 +31,7 @@ pub fn plan_output_path(
     opts: &ConvertOptions,
     force: bool,
 ) -> Result<(PathBuf, bool)> {
-    let action = TargetAction::parse(&opts.target)?;
+    let (action, _) = parse_action_and_jxl_lossless(&opts.target)?;
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
@@ -213,57 +223,14 @@ fn collect_dir_recursive(
         if ft.is_dir() {
             collect_dir_recursive(&p, target_action, out, depth + 1);
         } else if ft.is_file() {
-            let ext = p
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_lowercase();
             let is_match = match target_action {
-                Some(TargetAction::Convert(target_fmt)) => {
-                    if target_fmt == "pdf" {
-                        is_image_ext(&ext) || matches!(ext.as_str(), "docx" | "udf" | "pdf")
-                    } else if matches!(target_fmt.as_str(), "txt" | "html" | "htm") {
-                        matches!(ext.as_str(), "pdf" | "docx" | "udf")
-                    } else if is_image_ext(target_fmt) {
-                        is_image_ext(&ext)
-                            || (ext == "pdf"
-                                && matches!(target_fmt.as_str(), "png" | "jpg" | "jpeg"))
-                    } else if video::is_supported_video_target(target_fmt) {
-                        is_video_ext(&ext) || ext == "gif"
-                    } else if audio::is_supported_audio_target(target_fmt) {
-                        is_audio_ext(&ext) || is_video_ext(&ext)
-                    } else if is_subtitle_ext(&ext) {
-                        is_supported_subtitle_target(target_fmt)
-                    } else {
-                        is_image_ext(&ext)
-                            || is_video_ext(&ext)
-                            || is_audio_ext(&ext)
-                            || matches!(ext.as_str(), "pdf" | "docx" | "udf")
-                            || is_subtitle_ext(&ext)
-                    }
-                }
-                Some(TargetAction::Compress) => {
-                    is_image_ext(&ext) || is_video_ext(&ext) || ext == "pdf"
-                }
-                Some(TargetAction::StripMetadata) => {
-                    is_image_ext(&ext) || is_video_ext(&ext) || is_audio_ext(&ext)
-                }
-                Some(TargetAction::TargetSize(_)) => {
-                    is_image_ext(&ext) || is_video_ext(&ext) || ext == "pdf"
-                }
-                Some(TargetAction::WebOpt) => is_image_ext(&ext) || is_video_ext(&ext),
-                Some(TargetAction::Resize(_))
-                | Some(TargetAction::Rotate(_))
-                | Some(TargetAction::Flip(_))
-                | Some(TargetAction::DecodeQr) => is_image_ext(&ext),
-                Some(TargetAction::SplitPdf) | Some(TargetAction::PdfPages(_)) => ext == "pdf",
-                Some(TargetAction::NormalizeAudio) => is_audio_ext(&ext),
-                Some(TargetAction::RemoveAudio) => is_video_ext(&ext),
-                Some(TargetAction::ExtractAudio)
-                | Some(TargetAction::Frames)
-                | Some(TargetAction::Gif) => is_video_ext(&ext),
-                Some(TargetAction::AudioToVideo) => is_audio_ext(&ext),
+                Some(action) => is_input_supported_for_action(&p, action),
                 None => {
+                    let ext = p
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .unwrap_or("")
+                        .to_lowercase();
                     is_image_ext(&ext)
                         || is_video_ext(&ext)
                         || is_audio_ext(&ext)
@@ -327,7 +294,9 @@ where
 
 pub struct BatchResult {
     pub succeeded: Vec<PathBuf>,
+    pub succeeded_inputs: Vec<PathBuf>,
     pub skipped: Vec<PathBuf>,
+    pub skipped_details: Vec<(PathBuf, SkipReason)>,
     pub failed: Vec<(PathBuf, String)>,
     pub cancelled: bool,
 }
@@ -413,16 +382,21 @@ pub fn is_input_supported_for_action(input_path: &Path, action: &TargetAction) -
         TargetAction::AudioToVideo | TargetAction::NormalizeAudio => is_audio_ext(&ext),
         TargetAction::SplitPdf | TargetAction::PdfPages(_) => ext == "pdf",
         TargetAction::Convert(target_fmt) => {
-            (ext == "pdf" && matches!(target_fmt.as_str(), "png" | "jpg" | "jpeg"))
-                || (ext == "udf" && matches!(target_fmt.as_str(), "html" | "txt" | "text" | "pdf"))
-                || (ext == "docx" && matches!(target_fmt.as_str(), "html" | "txt" | "text" | "pdf"))
+            let effective_fmt = if target_fmt == "jxl_lossless" {
+                "jxl"
+            } else {
+                target_fmt.as_str()
+            };
+            (ext == "pdf" && matches!(effective_fmt, "png" | "jpg" | "jpeg"))
+                || (ext == "udf" && matches!(effective_fmt, "html" | "txt" | "text" | "pdf"))
+                || (ext == "docx" && matches!(effective_fmt, "html" | "txt" | "text" | "pdf"))
                 || (is_image_ext(&ext)
-                    && (target_fmt == "pdf" || image::is_supported_image_target(target_fmt)))
+                    && (effective_fmt == "pdf" || image::is_supported_image_target(effective_fmt)))
                 || ((is_video_ext(&ext) || ext == "gif")
-                    && video::is_supported_video_target(target_fmt))
+                    && video::is_supported_video_target(effective_fmt))
                 || ((is_video_ext(&ext) || is_audio_ext(&ext))
-                    && audio::is_supported_audio_target(target_fmt))
-                || (is_subtitle_ext(&ext) && is_supported_subtitle_target(target_fmt))
+                    && audio::is_supported_audio_target(effective_fmt))
+                || (is_subtitle_ext(&ext) && is_supported_subtitle_target(effective_fmt))
         }
     }
 }
@@ -445,21 +419,51 @@ where
     }
 }
 
-fn is_comparable_single_output(action: &TargetAction, output_path: &Path) -> bool {
-    !matches!(
+fn is_comparable_action(action: &TargetAction) -> bool {
+    matches!(
         action,
-        TargetAction::Frames
-            | TargetAction::SplitPdf
-            | TargetAction::PdfPages(_)
-            | TargetAction::DecodeQr
-            | TargetAction::AudioToVideo
-            | TargetAction::Rotate(_)
-            | TargetAction::Flip(_)
-            | TargetAction::Resize(_)
-            | TargetAction::StripMetadata
-            | TargetAction::NormalizeAudio
-            | TargetAction::RemoveAudio
-    ) && !output_path.is_dir()
+        TargetAction::Compress | TargetAction::WebOpt | TargetAction::TargetSize(_)
+    )
+}
+
+fn is_comparable_single_output(action: &TargetAction, output_path: &Path) -> bool {
+    is_comparable_action(action) && !output_path.is_dir()
+}
+
+struct PreExistingSnapshotGuard {
+    planned: PathBuf,
+    snap: PathBuf,
+}
+
+impl PreExistingSnapshotGuard {
+    fn capture(planned: PathBuf) -> Option<Self> {
+        static SNAP_COUNTER: std::sync::atomic::AtomicUsize =
+            std::sync::atomic::AtomicUsize::new(0);
+        let seq = SNAP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let snap = std::env::temp_dir().join(format!(
+            ".konvert_preskip_{}_{}_{}.bak",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0),
+            seq
+        ));
+        if std::fs::copy(&planned, &snap).is_ok() {
+            Some(Self { planned, snap })
+        } else {
+            None
+        }
+    }
+
+    fn restore(self) {
+        if std::fs::rename(&self.snap, &self.planned).is_err() {
+            let _ = std::fs::copy(&self.snap, &self.planned);
+        }
+    }
+}
+
+impl Drop for PreExistingSnapshotGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.snap);
+    }
 }
 
 fn is_restorable_in_place_action(
@@ -529,7 +533,7 @@ where
         ));
     }
 
-    let action = TargetAction::parse(&opts.target)?;
+    let (action, jxl_lossless_target) = parse_action_and_jxl_lossless(&opts.target)?;
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
@@ -539,27 +543,19 @@ where
     let orig_bytes = std::fs::metadata(input_path).map(|m| m.len()).unwrap_or(0);
 
     // Protect pre-existing targets from being overwritten if `--force` and `--skip-if-larger` are both active.
-    let pre_existing_snapshot: Option<(PathBuf, PathBuf)> = if opts.skip_if_larger && opts.force {
-        if let Ok((planned, true)) = plan_output_path(input_path, opts, true)
-            && planned.is_file()
-            && !paths_refer_to_same_target(input_path, &planned)
-        {
-            let snap = std::env::temp_dir().join(format!(
-                ".konvert_preskip_{}_{}.bak",
-                std::process::id(),
-                chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
-            ));
-            if std::fs::copy(&planned, &snap).is_ok() {
-                Some((planned, snap))
+    let mut pre_existing_snapshot: Option<PreExistingSnapshotGuard> =
+        if opts.skip_if_larger && opts.force && is_comparable_action(&action) {
+            if let Ok((planned, true)) = plan_output_path(input_path, opts, true)
+                && planned.is_file()
+                && !paths_refer_to_same_target(input_path, &planned)
+            {
+                PreExistingSnapshotGuard::capture(planned)
             } else {
                 None
             }
         } else {
             None
-        }
-    } else {
-        None
-    };
+        };
 
     let result = match action {
         TargetAction::StripMetadata => {
@@ -755,7 +751,7 @@ where
                     input_path,
                     target_fmt,
                     opts.quality,
-                    opts.image_lossless,
+                    opts.image_lossless || jxl_lossless_target,
                     out_dir,
                 )
             } else if (is_video_ext(&ext) || ext == "gif")
@@ -790,13 +786,10 @@ where
     let mut output_path = match result {
         Ok(p) => p,
         Err(err) => {
-            if let Some((ref planned, ref snap)) = pre_existing_snapshot {
-                let _ = std::fs::rename(snap, planned).or_else(|_| {
-                    let r = std::fs::copy(snap, planned);
-                    let _ = std::fs::remove_file(snap);
-                    r.map(|_| ())
-                });
-            }
+            // Converters write via atomic staging (PendingOutput / write_file_atomic) and never
+            // overwrite `planned` on error, so dropping `pre_existing_snapshot` cleans up the
+            // temp file without risking clobbering a sibling worker's output.
+            drop(pre_existing_snapshot);
             if let Some(larger) = err.downcast_ref::<document::LargerThanInputError>() {
                 return Ok(ConvertOutcome::Skipped(
                     input_path.to_path_buf(),
@@ -819,14 +812,10 @@ where
             .map(|m| m.len())
             .unwrap_or(0);
         if out_bytes >= orig_bytes {
-            if let Some((ref planned, ref snap)) = pre_existing_snapshot
-                && planned == &output_path
+            if let Some(guard) = pre_existing_snapshot.take()
+                && paths_refer_to_same_target(&guard.planned, &output_path)
             {
-                let _ = std::fs::rename(snap, planned).or_else(|_| {
-                    let r = std::fs::copy(snap, planned);
-                    let _ = std::fs::remove_file(snap);
-                    r.map(|_| ())
-                });
+                guard.restore();
             } else {
                 let _ = std::fs::remove_file(&output_path);
             }
@@ -840,11 +829,12 @@ where
         }
     }
 
-    if let Some((_, ref snap)) = pre_existing_snapshot {
-        let _ = std::fs::remove_file(snap);
-    }
+    drop(pre_existing_snapshot);
 
-    if opts.delete_original && !matches!(action, TargetAction::DecodeQr) {
+    if opts.delete_original
+        && !matches!(action, TargetAction::DecodeQr)
+        && !paths_refer_to_same_target(input_path, &output_path)
+    {
         match trash_original_after_success(input_path, &output_path) {
             Ok(()) => {
                 if !input_path.exists()
@@ -899,7 +889,9 @@ where
     if total == 0 {
         return BatchResult {
             succeeded: Vec::new(),
+            succeeded_inputs: Vec::new(),
             skipped: Vec::new(),
+            skipped_details: Vec::new(),
             failed: Vec::new(),
             cancelled: false,
         };
@@ -911,8 +903,8 @@ where
     set_job_count(jobs);
 
     enum BatchItem {
-        Succeeded(PathBuf),
-        Skipped(PathBuf),
+        Succeeded(PathBuf, PathBuf),
+        Skipped(PathBuf, SkipReason),
         Failed(PathBuf, String),
         Cancelled,
     }
@@ -932,7 +924,7 @@ where
                         let percent = ((curr as f32 / total as f32) * 100.0) as i32;
                         (lock.1)(curr, total, file, percent);
                     }
-                    return BatchItem::Skipped(file.clone());
+                    return BatchItem::Skipped(file.clone(), SkipReason::SameExtension);
                 }
 
                 let res = convert_single_outcome_with_progress(file, opts, |_, _| {});
@@ -945,16 +937,16 @@ where
                             let percent = ((curr as f32 / total as f32) * 100.0) as i32;
                             (lock.1)(curr, total, file, percent);
                         }
-                        BatchItem::Succeeded(p)
+                        BatchItem::Succeeded(file.clone(), p)
                     }
-                    Ok(ConvertOutcome::Skipped(_, _)) => {
+                    Ok(ConvertOutcome::Skipped(_, reason)) => {
                         if let Ok(mut lock) = progress_state.lock() {
                             lock.0 += 1;
                             let curr = lock.0;
                             let percent = ((curr as f32 / total as f32) * 100.0) as i32;
                             (lock.1)(curr, total, file, percent);
                         }
-                        BatchItem::Skipped(file.clone())
+                        BatchItem::Skipped(file.clone(), reason)
                     }
                     Err(e) if crate::process::is_cancelled_error(&e) => BatchItem::Cancelled,
                     Err(e) => {
@@ -977,14 +969,22 @@ where
     };
 
     let mut succeeded = Vec::with_capacity(total);
+    let mut succeeded_inputs = Vec::with_capacity(total);
     let mut skipped = Vec::new();
+    let mut skipped_details = Vec::new();
     let mut failed = Vec::new();
     let mut any_cancelled = crate::process::is_job_cancelled();
 
     for r in results {
         match r {
-            BatchItem::Succeeded(p) => succeeded.push(p),
-            BatchItem::Skipped(f) => skipped.push(f),
+            BatchItem::Succeeded(inp, out) => {
+                succeeded_inputs.push(inp);
+                succeeded.push(out);
+            }
+            BatchItem::Skipped(f, reason) => {
+                skipped.push(f.clone());
+                skipped_details.push((f, reason));
+            }
             BatchItem::Failed(f, err) => failed.push((f, err)),
             BatchItem::Cancelled => any_cancelled = true,
         }
@@ -992,7 +992,9 @@ where
 
     BatchResult {
         succeeded,
+        succeeded_inputs,
         skipped,
+        skipped_details,
         failed,
         cancelled: any_cancelled,
     }
@@ -1728,17 +1730,30 @@ mod tests {
     #[test]
     fn test_skip_if_larger_discards_bloated_output_and_keeps_existing_target() {
         let dir = unique_test_dir("skip_if_larger");
-        let input = dir.join("tiny.png");
-        let img = ::image::DynamicImage::new_rgb8(64, 64);
-        img.save(&input).unwrap();
+        let input = dir.join("tiny.jpg");
 
-        // Pre-existing BMP target with --force + --skip-if-larger must NOT be overwritten
-        let existing_bmp = dir.join("tiny.bmp");
-        fs::write(&existing_bmp, b"preserve-me").unwrap();
+        // Create a small noisy JPEG at very low quality so lossless/q=100 WebP compression is larger.
+        let mut img = ::image::RgbImage::new(32, 32);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            *px = ::image::Rgb([
+                ((x * 37 + y * 13) % 256) as u8,
+                ((x * 19 + y * 53) % 256) as u8,
+                ((x * 71 + y * 29) % 256) as u8,
+            ]);
+        }
+        {
+            let mut file = fs::File::create(&input).unwrap();
+            let mut enc = ::image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 5);
+            enc.encode_image(&img).unwrap();
+        }
+
+        // Pre-existing compressed WebP target with --force + --skip-if-larger must NOT be overwritten
+        let existing_webp = dir.join("tiny_compressed.webp");
+        fs::write(&existing_webp, b"preserve-me").unwrap();
 
         let opts = ConvertOptions {
-            target: "bmp".to_string(),
-            quality: None,
+            target: "compress".to_string(),
+            quality: Some(100),
             image_lossless: false,
             video_lossless: false,
             jobs: 1,
@@ -1778,13 +1793,13 @@ mod tests {
             "original input must not be trashed when skipped"
         );
         assert_eq!(
-            fs::read(&existing_bmp).unwrap(),
+            fs::read(&existing_webp).unwrap(),
             b"preserve-me",
             "existing target must never be overwritten"
         );
 
         // Without --force and without pre-existing target, bloated output is deleted cleanly
-        let _ = fs::remove_file(&existing_bmp);
+        let _ = fs::remove_file(&existing_webp);
         let mut no_force_opts = opts.clone();
         no_force_opts.force = false;
         let outcome2 =
@@ -1793,8 +1808,304 @@ mod tests {
             outcome2,
             ConvertOutcome::Skipped(_, SkipReason::LargerThanInput { .. })
         ));
-        assert!(!existing_bmp.exists(), "bloated output must be deleted");
+        assert!(!existing_webp.exists(), "bloated output must be deleted");
         assert!(input.exists(), "original input must remain intact");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_skip_if_larger_preserves_format_conversions() {
+        let dir = unique_test_dir("skip_if_larger_format_convert");
+        let input_png = dir.join("sample.png");
+        let img = ::image::DynamicImage::new_rgb8(64, 64);
+        img.save(&input_png).unwrap();
+        let png_bytes = fs::metadata(&input_png).unwrap().len();
+
+        let opts = ConvertOptions {
+            target: "bmp".to_string(),
+            quality: None,
+            image_lossless: false,
+            video_lossless: false,
+            jobs: 1,
+            gif_duration: 15.0,
+            gif_fps: 15,
+            max_pages: 200,
+            crf: None,
+            preset: None,
+            bitrate: None,
+            dpi: None,
+            custom_output_dir: None,
+            hwaccel: None,
+            force: false,
+            backup: false,
+            naming: NamingMode::Replace,
+            delete_original: false,
+            skip_same_ext: false,
+            skip_if_larger: true,
+        };
+
+        let outcome = convert_single_outcome_with_progress(&input_png, &opts, |_, _| {}).unwrap();
+        let bmp_path = match outcome {
+            ConvertOutcome::Converted(p) => p,
+            other => panic!(
+                "Expected format conversion png -> bmp to succeed, got {:?}",
+                other
+            ),
+        };
+        assert!(bmp_path.exists());
+        assert!(input_png.exists());
+        let bmp_bytes = fs::metadata(&bmp_path).unwrap().len();
+        assert!(
+            bmp_bytes > png_bytes,
+            "BMP should be larger than PNG ({} vs {}), yet not skipped",
+            bmp_bytes,
+            png_bytes
+        );
+
+        if crate::deps::command_exists("ffmpeg") {
+            let input_mp3 = dir.join("tone.mp3");
+            let status = Command::new("ffmpeg")
+                .args([
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "anullsrc=r=44100:cl=mono",
+                    "-t",
+                    "0.2",
+                    "-b:a",
+                    "32k",
+                ])
+                .arg(&input_mp3)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            if status.success() && input_mp3.exists() {
+                let mp3_bytes = fs::metadata(&input_mp3).unwrap().len();
+                let mut wav_opts = opts.clone();
+                wav_opts.target = "wav".to_string();
+                let wav_outcome =
+                    convert_single_outcome_with_progress(&input_mp3, &wav_opts, |_, _| {}).unwrap();
+                let wav_path = match wav_outcome {
+                    ConvertOutcome::Converted(p) => p,
+                    other => panic!(
+                        "Expected format conversion mp3 -> wav to succeed, got {:?}",
+                        other
+                    ),
+                };
+                assert!(wav_path.exists());
+                assert!(input_mp3.exists());
+                assert!(fs::metadata(&wav_path).unwrap().len() > mp3_bytes);
+            }
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_pre_existing_snapshot_no_leak_and_no_sibling_clobber() {
+        let dir = unique_test_dir("preskip_guard");
+        let existing = dir.join("corrupt_compressed.webp");
+        fs::write(&existing, b"sibling-output").unwrap();
+
+        // Direct RAII guard drop removes temp snapshot without touching target
+        let guard = PreExistingSnapshotGuard::capture(existing.clone()).unwrap();
+        let snap_path = guard.snap.clone();
+        assert!(snap_path.exists());
+        drop(guard);
+        assert!(
+            !snap_path.exists(),
+            "snapshot temp file must be cleaned up on drop"
+        );
+        assert_eq!(fs::read(&existing).unwrap(), b"sibling-output");
+
+        // Error during conversion must not clobber existing sibling output
+        let bad_jpg = dir.join("corrupt.jpg");
+        fs::write(&bad_jpg, b"not-a-valid-jpeg").unwrap();
+        let opts = ConvertOptions {
+            target: "compress".to_string(),
+            quality: Some(80),
+            image_lossless: false,
+            video_lossless: false,
+            jobs: 1,
+            gif_duration: 15.0,
+            gif_fps: 15,
+            max_pages: 200,
+            crf: None,
+            preset: None,
+            bitrate: None,
+            dpi: None,
+            custom_output_dir: None,
+            hwaccel: None,
+            force: true,
+            backup: false,
+            naming: NamingMode::Replace,
+            delete_original: false,
+            skip_same_ext: false,
+            skip_if_larger: true,
+        };
+        assert!(convert_single_outcome_with_progress(&bad_jpg, &opts, |_, _| {}).is_err());
+        assert_eq!(fs::read(&existing).unwrap(), b"sibling-output");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_jxl_lossless_direct_convert_options() {
+        let dir = unique_test_dir("jxl_lossless_direct");
+        let png = dir.join("pic.png");
+        let mp4 = dir.join("clip.mp4");
+        ::image::DynamicImage::new_rgb8(8, 8).save(&png).unwrap();
+        fs::write(&mp4, b"mp4").unwrap();
+
+        let opts = ConvertOptions {
+            target: "jxl_lossless".to_string(),
+            quality: None,
+            image_lossless: false,
+            video_lossless: false,
+            jobs: 1,
+            gif_duration: 15.0,
+            gif_fps: 15,
+            max_pages: 200,
+            crf: None,
+            preset: None,
+            bitrate: None,
+            dpi: None,
+            custom_output_dir: None,
+            hwaccel: None,
+            force: false,
+            backup: false,
+            naming: NamingMode::Replace,
+            delete_original: false,
+            skip_same_ext: false,
+            skip_if_larger: true,
+        };
+
+        let (planned, _) = plan_output_path(&png, &opts, false).unwrap();
+        assert_eq!(planned, dir.join("pic.jxl"));
+
+        let action = TargetAction::parse(&opts.target).unwrap();
+        assert!(is_input_supported_for_action(&png, &action));
+        assert!(!is_input_supported_for_action(&mp4, &action));
+
+        let expanded = expand_files_recursive(std::slice::from_ref(&dir), Some(&action));
+        assert_eq!(expanded, vec![png.clone()]);
+
+        if crate::deps::command_exists("cjxl") {
+            let outcome = convert_single_outcome_with_progress(&png, &opts, |_, _| {}).unwrap();
+            match outcome {
+                ConvertOutcome::Converted(out) => {
+                    assert_eq!(out, dir.join("pic.jxl"));
+                    assert!(out.exists());
+                }
+                other => panic!("Expected Converted for jxl_lossless, got {:?}", other),
+            }
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_gif_rotate_flip_dispatch() {
+        let dir = unique_test_dir("gif_rotate_flip");
+        let gif = dir.join("anim.gif");
+        fs::write(&gif, b"GIF89a").unwrap();
+
+        let rot_action = TargetAction::parse("rotate-90").unwrap();
+        let flip_action = TargetAction::parse("flip-h").unwrap();
+        assert!(is_input_supported_for_action(&gif, &rot_action));
+        assert!(is_input_supported_for_action(&gif, &flip_action));
+
+        let expanded_rot = expand_files_recursive(std::slice::from_ref(&dir), Some(&rot_action));
+        assert_eq!(expanded_rot, vec![gif.clone()]);
+
+        let opts = ConvertOptions {
+            target: "rotate-90".to_string(),
+            quality: None,
+            image_lossless: false,
+            video_lossless: false,
+            jobs: 1,
+            gif_duration: 15.0,
+            gif_fps: 15,
+            max_pages: 200,
+            crf: None,
+            preset: None,
+            bitrate: None,
+            dpi: None,
+            custom_output_dir: None,
+            hwaccel: None,
+            force: false,
+            backup: false,
+            naming: NamingMode::Replace,
+            delete_original: false,
+            skip_same_ext: false,
+            skip_if_larger: false,
+        };
+        let (planned_rot, _) = plan_output_path(&gif, &opts, false).unwrap();
+        assert_eq!(planned_rot, dir.join("anim_rotated_90.gif"));
+
+        let mut flip_opts = opts;
+        flip_opts.target = "flip-h".to_string();
+        let (planned_flip, _) = plan_output_path(&gif, &flip_opts, false).unwrap();
+        assert_eq!(planned_flip, dir.join("anim_flipped_h.gif"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_same_target_trash_guard_with_parent_dir_and_symlink() {
+        let dir = unique_test_dir("same_target_trash_guard");
+        let sub = dir.join("sub");
+        fs::create_dir_all(&sub).unwrap();
+        let real = dir.join("photo.png");
+        fs::write(&real, b"png-bytes").unwrap();
+
+        let dotdot = sub.join("..").join("photo.png");
+        trash_original_after_success(&dotdot, &real).unwrap();
+        assert!(real.exists(), "same target via .. must never be trashed");
+
+        #[cfg(unix)]
+        {
+            let link = dir.join("alias.png");
+            std::os::unix::fs::symlink(&real, &link).unwrap();
+            trash_original_after_success(&link, &real).unwrap();
+            assert!(real.exists(), "symlink target must remain intact");
+            assert!(
+                fs::symlink_metadata(&link).is_ok(),
+                "same-target symlink must not be trashed"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_expand_files_recursive_txt_includes_subtitles_and_excludes_pdf() {
+        let dir = unique_test_dir("rec_txt_subs");
+        let srt = dir.join("movie.srt");
+        let vtt = dir.join("clip.vtt");
+        let docx = dir.join("report.docx");
+        let udf = dir.join("doc.udf");
+        let pdf = dir.join("manual.pdf");
+        let png = dir.join("img.png");
+
+        for f in [&srt, &vtt, &docx, &udf, &pdf, &png] {
+            fs::write(f, b"x").unwrap();
+        }
+
+        let txt_action = TargetAction::Convert("txt".to_string());
+        let collected = expand_files_recursive(std::slice::from_ref(&dir), Some(&txt_action));
+        assert!(collected.contains(&srt));
+        assert!(collected.contains(&vtt));
+        assert!(collected.contains(&docx));
+        assert!(collected.contains(&udf));
+        assert!(
+            !collected.contains(&pdf),
+            "pdf -> txt is unsupported and must not be collected"
+        );
+        assert!(!collected.contains(&png));
 
         let _ = fs::remove_dir_all(&dir);
     }
