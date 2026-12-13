@@ -35,6 +35,12 @@ public:
     ~QuickConvertDialog() override = default;
 
     static FileCategory categorizePath(const QString &path);
+    static QString dedupKeyForPath(const QString &path);
+    static QStringList buildBatchAddArgs(const QStringList &paths);
+    static QStringList buildBatchRemoveArgs(const QStringList &paths);
+
+    QStringList buildConversionArgs() const;
+    const QStringList& files() const { return m_files; }
 
 private slots:
     void onAddFiles();
@@ -47,6 +53,7 @@ private:
     void setupUi();
     void populateQueueList();
     void refreshCategories();
+    void updateDocumentTargetOptions(bool hasPdfDoc, bool hasOfficeDoc);
     QWidget* createCard(const QString &title, QWidget *contentWidget);
 
     Mode m_mode;

@@ -21,6 +21,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSet>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
@@ -29,11 +30,15 @@ QuickConvertDialog::QuickConvertDialog(Mode mode, const QStringList &files, QWid
     , m_mode(mode)
     , m_lang(AppTranslator::getActiveLanguage(m_config.language))
 {
-    QSet<QString> seen;
+    QSet<QString> seenKeys;
     for (const QString &f : files) {
         const QString trimmed = f.trimmed();
-        if (!trimmed.isEmpty() && !seen.contains(trimmed)) {
-            seen.insert(trimmed);
+        if (trimmed.isEmpty()) {
+            continue;
+        }
+        const QString key = dedupKeyForPath(trimmed);
+        if (!seenKeys.contains(key)) {
+            seenKeys.insert(key);
             m_files.append(trimmed);
         }
     }
@@ -79,6 +84,38 @@ QuickConvertDialog::FileCategory QuickConvertDialog::categorizePath(const QStrin
         return FileCategory::Subtitle;
     }
     return FileCategory::Unsupported;
+}
+
+QString QuickConvertDialog::dedupKeyForPath(const QString &path) {
+    const QString trimmed = path.trimmed();
+    if (trimmed.isEmpty()) {
+        return QString();
+    }
+    const QFileInfo fi(trimmed);
+    const QString canon = fi.canonicalFilePath();
+    if (!canon.isEmpty()) {
+        return canon;
+    }
+    const QString abs = QDir::cleanPath(fi.absoluteFilePath());
+    return abs.isEmpty() ? trimmed : abs;
+}
+
+QStringList QuickConvertDialog::buildBatchAddArgs(const QStringList &paths) {
+    QStringList args;
+    args << QStringLiteral("--no-notify")
+         << QStringLiteral("--batch-add")
+         << QStringLiteral("--");
+    args.append(paths);
+    return args;
+}
+
+QStringList QuickConvertDialog::buildBatchRemoveArgs(const QStringList &paths) {
+    QStringList args;
+    args << QStringLiteral("--no-notify")
+         << QStringLiteral("--batch-remove")
+         << QStringLiteral("--");
+    args.append(paths);
+    return args;
 }
 
 QWidget* QuickConvertDialog::createCard(const QString &title, QWidget *contentWidget) {
@@ -145,6 +182,7 @@ void QuickConvertDialog::setupUi() {
         queueLayout->setSpacing(8);
 
         m_queueList = new QListWidget(queueWidget);
+        m_queueList->setObjectName(QStringLiteral("queueList"));
         m_queueList->setSelectionMode(QAbstractItemView::ExtendedSelection);
         m_queueList->setMinimumHeight(140);
         m_queueList->setMaximumHeight(210);
@@ -262,6 +300,10 @@ void QuickConvertDialog::setupUi() {
         {QStringLiteral("HTML"), QStringLiteral("html")},
         {trKey("qc_opt_split_pdf", m_lang), QStringLiteral("split-pdf")}
     });
+    if (m_photoTargetCombo) m_photoTargetCombo->setObjectName(QStringLiteral("photoTargetCombo"));
+    if (m_videoTargetCombo) m_videoTargetCombo->setObjectName(QStringLiteral("videoTargetCombo"));
+    if (m_audioTargetCombo) m_audioTargetCombo->setObjectName(QStringLiteral("audioTargetCombo"));
+    if (m_docTargetCombo) m_docTargetCombo->setObjectName(QStringLiteral("docTargetCombo"));
 
     makeCategoryRow(trKey("qc_cat_subtitles", m_lang), m_subRow, m_subTargetCombo, {
         {QStringLiteral("TXT"), QStringLiteral("txt")},
@@ -397,17 +439,30 @@ void QuickConvertDialog::refreshCategories() {
     m_docCount = 0;
     m_subCount = 0;
     m_unsupportedCount = 0;
+    bool hasPdfDoc = false;
+    bool hasOfficeDoc = false;
 
     for (const QString &path : m_files) {
         switch (categorizePath(path)) {
             case FileCategory::Photo: ++m_photoCount; break;
             case FileCategory::Video: ++m_videoCount; break;
             case FileCategory::Audio: ++m_audioCount; break;
-            case FileCategory::Document: ++m_docCount; break;
+            case FileCategory::Document: {
+                ++m_docCount;
+                const QString ext = QFileInfo(path).suffix().toLower();
+                if (ext == QStringLiteral("pdf")) {
+                    hasPdfDoc = true;
+                } else {
+                    hasOfficeDoc = true;
+                }
+                break;
+            }
             case FileCategory::Subtitle: ++m_subCount; break;
             case FileCategory::Unsupported: ++m_unsupportedCount; break;
         }
     }
+
+    updateDocumentTargetOptions(hasPdfDoc, hasOfficeDoc);
 
     if (m_photoRow) m_photoRow->setVisible(m_photoCount > 0);
     if (m_videoRow) m_videoRow->setVisible(m_videoCount > 0);
@@ -440,6 +495,34 @@ void QuickConvertDialog::refreshCategories() {
     updateConvertButtonState();
 }
 
+void QuickConvertDialog::updateDocumentTargetOptions(bool hasPdfDoc, bool hasOfficeDoc) {
+    if (!m_docTargetCombo) return;
+
+    const QString prevData = m_docTargetCombo->currentData().toString();
+    const QSignalBlocker blocker(m_docTargetCombo);
+    m_docTargetCombo->clear();
+    m_docTargetCombo->addItem(trKey("qc_opt_skip", m_lang), QString());
+
+    if (hasOfficeDoc) {
+        m_docTargetCombo->addItem(QStringLiteral("PDF"), QStringLiteral("pdf"));
+    }
+    if (hasPdfDoc) {
+        m_docTargetCombo->addItem(trKey("qc_opt_compress", m_lang), QStringLiteral("compress"));
+        m_docTargetCombo->addItem(QStringLiteral("PNG"), QStringLiteral("png"));
+        m_docTargetCombo->addItem(QStringLiteral("JPG"), QStringLiteral("jpg"));
+    }
+    if (hasOfficeDoc) {
+        m_docTargetCombo->addItem(QStringLiteral("TXT"), QStringLiteral("txt"));
+        m_docTargetCombo->addItem(QStringLiteral("HTML"), QStringLiteral("html"));
+    }
+    if (hasPdfDoc) {
+        m_docTargetCombo->addItem(trKey("qc_opt_split_pdf", m_lang), QStringLiteral("split-pdf"));
+    }
+
+    const int prevIdx = prevData.isEmpty() ? 0 : m_docTargetCombo->findData(prevData);
+    m_docTargetCombo->setCurrentIndex(prevIdx >= 0 ? prevIdx : 0);
+}
+
 void QuickConvertDialog::updateConvertButtonState() {
     if (!m_convertBtn) return;
     if (m_files.isEmpty()) {
@@ -465,23 +548,35 @@ void QuickConvertDialog::onAddFiles() {
     if (selected.isEmpty()) return;
 
     QStringList newlyAdded;
-    QSet<QString> existing(m_files.begin(), m_files.end());
+    QSet<QString> existingKeys;
+    for (const QString &existingPath : m_files) {
+        const QString key = dedupKeyForPath(existingPath);
+        if (!key.isEmpty()) {
+            existingKeys.insert(key);
+        }
+    }
     for (const QString &path : selected) {
-        const QString canon = QFileInfo(path).canonicalFilePath();
-        const QString normalized = canon.isEmpty() ? path : canon;
-        if (!existing.contains(normalized)) {
-            existing.insert(normalized);
-            m_files.append(normalized);
-            newlyAdded.append(normalized);
+        const QString trimmed = path.trimmed();
+        if (trimmed.isEmpty()) {
+            continue;
+        }
+        const QString key = dedupKeyForPath(trimmed);
+        if (!existingKeys.contains(key)) {
+            existingKeys.insert(key);
+            newlyAdded.append(trimmed);
         }
     }
 
     if (!newlyAdded.isEmpty()) {
         QProcess proc;
-        QStringList args;
-        args << QStringLiteral("--no-notify") << QStringLiteral("--batch-add") << newlyAdded;
-        proc.start(ConfigManager::findKonvertBinary(), args);
-        proc.waitForFinished(2500);
+        proc.start(ConfigManager::findKonvertBinary(), buildBatchAddArgs(newlyAdded));
+        if (!proc.waitForFinished(2500) ||
+            proc.exitStatus() != QProcess::NormalExit ||
+            proc.exitCode() != 0) {
+            QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
+            return;
+        }
+        m_files.append(newlyAdded);
         populateQueueList();
         refreshCategories();
     }
@@ -492,9 +587,24 @@ void QuickConvertDialog::onRemoveSelected() {
     const QList<QListWidgetItem*> selected = m_queueList->selectedItems();
     if (selected.isEmpty()) return;
 
+    QStringList selectedPaths;
     QSet<QString> toRemove;
     for (QListWidgetItem *item : selected) {
-        toRemove.insert(item->data(Qt::UserRole).toString());
+        const QString path = item->data(Qt::UserRole).toString();
+        if (!path.isEmpty() && !toRemove.contains(path)) {
+            toRemove.insert(path);
+            selectedPaths.append(path);
+        }
+    }
+    if (selectedPaths.isEmpty()) return;
+
+    QProcess proc;
+    proc.start(ConfigManager::findKonvertBinary(), buildBatchRemoveArgs(selectedPaths));
+    if (!proc.waitForFinished(2500) ||
+        proc.exitStatus() != QProcess::NormalExit ||
+        proc.exitCode() != 0) {
+        QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
+        return;
     }
 
     QStringList remaining;
@@ -505,19 +615,6 @@ void QuickConvertDialog::onRemoveSelected() {
     }
     m_files = remaining;
 
-    const QString konvertBin = ConfigManager::findKonvertBinary();
-    QProcess clearProc;
-    clearProc.start(konvertBin, {QStringLiteral("--batch-clear")});
-    clearProc.waitForFinished(2000);
-
-    if (!m_files.isEmpty()) {
-        QProcess addProc;
-        QStringList args;
-        args << QStringLiteral("--no-notify") << QStringLiteral("--batch-add") << m_files;
-        addProc.start(konvertBin, args);
-        addProc.waitForFinished(2500);
-    }
-
     populateQueueList();
     refreshCategories();
 }
@@ -525,28 +622,26 @@ void QuickConvertDialog::onRemoveSelected() {
 void QuickConvertDialog::onClearQueue() {
     QProcess proc;
     proc.start(ConfigManager::findKonvertBinary(), {QStringLiteral("--batch-clear")});
-    proc.waitForFinished(2000);
+    if (!proc.waitForFinished(2000) ||
+        proc.exitStatus() != QProcess::NormalExit ||
+        proc.exitCode() != 0) {
+        QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
+        return;
+    }
 
     m_files.clear();
     populateQueueList();
     refreshCategories();
 }
 
-void QuickConvertDialog::onConvertNow() {
-    if (m_files.isEmpty()) return;
-
+QStringList QuickConvertDialog::buildConversionArgs() const {
     QStringList args;
-    bool needLossless = false;
+    if (m_files.isEmpty()) return args;
 
     if (m_photoCount > 0 && m_photoTargetCombo) {
         const QString val = m_photoTargetCombo->currentData().toString();
         if (!val.isEmpty()) {
-            if (val == "jxl_lossless") {
-                args << QStringLiteral("--target-image") << QStringLiteral("jxl");
-                needLossless = true;
-            } else {
-                args << QStringLiteral("--target-image") << val;
-            }
+            args << QStringLiteral("--target-image") << val;
         }
     }
     if (m_videoCount > 0 && m_videoTargetCombo) {
@@ -580,9 +675,6 @@ void QuickConvertDialog::onConvertNow() {
     if (m_namingCombo) {
         args << QStringLiteral("--naming") << m_namingCombo->currentData().toString();
     }
-    if (needLossless) {
-        args << QStringLiteral("--lossless");
-    }
     if (m_deleteOriginalCheck && m_deleteOriginalCheck->isChecked()) {
         args << QStringLiteral("--delete-original");
     } else if (m_deleteOriginalCheck) {
@@ -613,6 +705,13 @@ void QuickConvertDialog::onConvertNow() {
 
     args << QStringLiteral("--");
     args.append(m_files);
+    return args;
+}
+
+void QuickConvertDialog::onConvertNow() {
+    if (m_files.isEmpty()) return;
+
+    const QStringList args = buildConversionArgs();
 
     const QString konvertBin = ConfigManager::findKonvertBinary();
     if (!QProcess::startDetached(konvertBin, args)) {
