@@ -9,17 +9,28 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+pub(super) fn build_ffprobe_duration_command(input_path: &Path) -> Command {
+    let safe_input = crate::converter::sanitize_cli_path(input_path);
+    let mut cmd = Command::new("ffprobe");
+    cmd.args([
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        "-i",
+    ])
+    .arg(safe_input);
+    cmd
+}
+
 pub fn get_video_duration(input_path: &Path) -> Result<f64> {
-    let output = Command::new("ffprobe")
-        .arg("-v")
-        .arg("error")
-        .arg("-show_entries")
-        .arg("format=duration")
-        .arg("-of")
-        .arg("default=noprint_wrappers=1:nokey=1")
-        .arg(input_path)
-        .output()
-        .with_context(|| "ffprobe çalıştırılamadı")?;
+    let mut cmd = build_ffprobe_duration_command(input_path);
+    let output =
+        crate::process::run_tracked_output(&mut cmd).with_context(|| "ffprobe çalıştırılamadı")?;
 
     if !output.status.success() {
         bail!(
@@ -157,10 +168,15 @@ impl Drop for PassLogGuard {
 }
 
 fn configure_cpu_target_size_base(input_path: &Path, video_kbps: u32) -> Command {
+    let safe_input = crate::converter::sanitize_cli_path(input_path);
+    let maxrate_kbps = (f64::from(video_kbps) * 1.25).round() as u64;
+    let bufsize_kbps = u64::from(video_kbps) * 2;
+    let vf = target_size_scale_filter(video_kbps).unwrap_or(super::EVEN_DIMENSIONS_VF);
+
     let mut cmd = Command::new("ffmpeg");
     cmd.arg("-y")
-        .arg("-i")
-        .arg(input_path)
+        .args(["-protocol_whitelist", "file,pipe", "-i"])
+        .arg(safe_input)
         .arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-c:v")
@@ -168,17 +184,15 @@ fn configure_cpu_target_size_base(input_path: &Path, video_kbps: u32) -> Command
         .arg("-b:v")
         .arg(format!("{}k", video_kbps))
         .arg("-maxrate")
-        .arg(format!("{}k", (video_kbps as f64 * 1.25) as u32))
+        .arg(format!("{}k", maxrate_kbps))
         .arg("-bufsize")
-        .arg(format!("{}k", video_kbps * 2))
+        .arg(format!("{}k", bufsize_kbps))
         .arg("-preset")
         .arg("medium")
         .arg("-pix_fmt")
-        .arg("yuv420p");
-
-    if let Some(scale) = target_size_scale_filter(video_kbps) {
-        cmd.arg("-vf").arg(scale);
-    }
+        .arg("yuv420p")
+        .arg("-vf")
+        .arg(vf);
     cmd
 }
 
@@ -226,6 +240,10 @@ pub(super) fn build_target_size_command(
         return cmd;
     }
 
+    let safe_input = crate::converter::sanitize_cli_path(input_path);
+    let maxrate_kbps = (f64::from(video_kbps) * 1.25).round() as u64;
+    let bufsize_kbps = u64::from(video_kbps) * 2;
+
     let mut cmd = Command::new("ffmpeg");
     cmd.arg("-y");
 
@@ -233,16 +251,15 @@ pub(super) fn build_target_size_command(
         cmd.arg("-vaapi_device").arg(active_vaapi_device_path());
     }
 
-    cmd.arg("-i")
-        .arg(input_path)
+    cmd.args(["-protocol_whitelist", "file,pipe", "-i"])
+        .arg(safe_input)
         .arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string());
 
     match hwaccel {
         HwAccel::Nvenc => {
-            if let Some(scale) = scale_filter {
-                cmd.arg("-vf").arg(scale);
-            }
+            cmd.arg("-vf")
+                .arg(scale_filter.unwrap_or(super::EVEN_DIMENSIONS_VF));
             cmd.arg("-c:v")
                 .arg("h264_nvenc")
                 .arg("-preset")
@@ -250,26 +267,29 @@ pub(super) fn build_target_size_command(
                 .arg("-b:v")
                 .arg(format!("{}k", video_kbps))
                 .arg("-maxrate")
-                .arg(format!("{}k", (video_kbps as f64 * 1.25) as u32))
+                .arg(format!("{}k", maxrate_kbps))
                 .arg("-bufsize")
-                .arg(format!("{}k", video_kbps * 2))
+                .arg(format!("{}k", bufsize_kbps))
                 .arg("-pix_fmt")
                 .arg("yuv420p");
         }
         HwAccel::Vaapi => {
-            let vf = if let Some(scale) = scale_filter {
-                format!("{},format=nv12,hwupload", scale)
-            } else {
-                "format=nv12,hwupload".to_string()
-            };
+            let vf = format!(
+                "{},format=nv12,hwupload",
+                scale_filter.unwrap_or(super::EVEN_DIMENSIONS_VF)
+            );
             cmd.arg("-vf")
                 .arg(vf)
                 .arg("-c:v")
                 .arg("h264_vaapi")
+                .arg("-rc_mode")
+                .arg("VBR")
                 .arg("-b:v")
                 .arg(format!("{}k", video_kbps))
                 .arg("-maxrate")
-                .arg(format!("{}k", (video_kbps as f64 * 1.25) as u32));
+                .arg(format!("{}k", maxrate_kbps))
+                .arg("-bufsize")
+                .arg(format!("{}k", bufsize_kbps));
         }
         HwAccel::None => unreachable!(),
     }
@@ -281,6 +301,34 @@ pub(super) fn build_target_size_command(
         .arg(format!("{}k", audio_kbps))
         .arg(output_path);
     cmd
+}
+
+pub(super) fn next_backoff_video_kbps(
+    current_video_kbps: u32,
+    audio_kbps: u32,
+    last_output_bytes: Option<u64>,
+    target_bytes: u64,
+) -> Option<u32> {
+    if current_video_kbps <= 50 {
+        return None;
+    }
+    let fallback = ((f64::from(current_video_kbps)) * 0.8).round() as u32;
+    let next = match last_output_bytes {
+        Some(last_bytes) if last_bytes > target_bytes && target_bytes > 0 => {
+            let ratio = (target_bytes as f64) / (last_bytes as f64);
+            let current_total = (u64::from(current_video_kbps) + u64::from(audio_kbps)) as f64;
+            let target_total = current_total * ratio * 0.95;
+            let proportional = (target_total - f64::from(audio_kbps)).round();
+            let max_step = (f64::from(current_video_kbps) * 0.9).floor();
+            let capped = proportional.min(max_step);
+            if !capped.is_finite() || capped < 50.0 {
+                return None;
+            }
+            (capped as u32).min(current_video_kbps.saturating_sub(1))
+        }
+        _ => fallback,
+    };
+    if next < 50 { None } else { Some(next) }
 }
 
 #[allow(dead_code)]
@@ -340,17 +388,21 @@ pub fn compress_video_to_size_with_progress(
 
     let mut effective_hwaccel = resolve_hwaccel(hwaccel_mode);
 
-    // Tek geçiş hedefi aşabilir: çıktıyı ölç, aşarsa bit hızını düşürüp
+    // Tek geçiş hedefi aşabilir: çıktıyı ölç, aşarsa orantısal geri çekilme ile
     // en fazla 3 kez dene (hedef boyut sözleşmesi).
     let mut video_kbps = initial_video_kbps;
+    let mut last_size: Option<u64> = None;
     let mut best_size: Option<u64> = None;
 
     for attempt in 0..3 {
         if attempt > 0 {
-            video_kbps = (video_kbps as f64 * 0.8).round() as u32;
-            if video_kbps < 50 {
+            let Some(next_kbps) =
+                next_backoff_video_kbps(video_kbps, audio_kbps, last_size, target_bytes)
+            else {
                 break;
-            }
+            };
+            video_kbps = next_kbps;
+            last_size = None;
         }
 
         if effective_hwaccel == HwAccel::None {
@@ -421,9 +473,14 @@ pub fn compress_video_to_size_with_progress(
             continue;
         };
         let size = meta.len();
+        if size == 0 {
+            let _ = fs::remove_file(pending.path());
+            continue;
+        }
         if size <= target_bytes {
             return pending.commit();
         }
+        last_size = Some(size);
         best_size = Some(best_size.map_or(size, |best| best.min(size)));
     }
 
