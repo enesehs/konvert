@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { Locale, Translations } from "./types";
 import { tr } from "./tr";
 import { en } from "./en";
@@ -56,6 +57,7 @@ function detectLocale(): Locale {
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = React.useState<Locale>("en");
+  const pathname = usePathname();
 
   React.useEffect(() => {
     const detected = detectLocale();
@@ -81,13 +83,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const t = DICTIONARIES[locale] || en;
 
   React.useEffect(() => {
-    document.title = t.meta.title;
+    const isRoadmap = pathname === "/roadmap" || pathname === "/roadmap/";
+    document.title = isRoadmap ? t.meta.roadmapTitle : t.meta.title;
     document.documentElement.lang = locale;
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) {
-      metaDesc.setAttribute("content", t.meta.description);
+      metaDesc.setAttribute("content", isRoadmap ? t.meta.roadmapDescription : t.meta.description);
     }
-  }, [locale, t]);
+  }, [locale, t, pathname]);
 
   return (
     <I18nContext.Provider value={{ locale, setLocale, t }}>

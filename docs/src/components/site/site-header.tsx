@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Menu, Moon, Sun, Star, Heart, Languages } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -71,7 +73,7 @@ function ThemeToggle() {
 }
 
 function useKonvertVersion() {
-  const [version, setVersion] = React.useState("v0.5.2");
+  const [version, setVersion] = React.useState("v0.6.0");
 
   React.useEffect(() => {
     let active = true;
@@ -100,6 +102,7 @@ function useKonvertVersion() {
 
 export function SiteHeader() {
   const { t, locale, setLocale } = useI18n();
+  const pathname = usePathname();
   const [scrolled, setScrolled] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const version = useKonvertVersion();
@@ -111,12 +114,15 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const isRoadmap = pathname === "/roadmap" || pathname === "/roadmap/";
+
   const navItems = [
-    { href: "#neden", label: t.nav.why },
-    { href: "#metrikler", label: t.nav.metrics },
-    { href: "#formatlar", label: t.nav.formats },
-    { href: "#kurulum", label: t.nav.install },
-    { href: "#sss", label: t.nav.faq },
+    { href: "/#neden", label: t.nav.why, active: false },
+    { href: "/#formatlar", label: t.nav.formats, active: false },
+    { href: "/#yenilikler", label: t.nav.whatsNew, active: false },
+    { href: "/#kurulum", label: t.nav.install, active: false },
+    { href: "/#sss", label: t.nav.faq, active: false },
+    { href: "/roadmap", label: t.nav.roadmap, active: isRoadmap },
   ];
 
   return (
@@ -129,8 +135,8 @@ export function SiteHeader() {
       )}
     >
       <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between px-5 sm:px-8">
-        <a
-          href="#main"
+        <Link
+          href="/#main"
           className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
           aria-label="Konvert"
         >
@@ -141,17 +147,23 @@ export function SiteHeader() {
           <span className="border-l border-border pl-2.5 font-mono text-[11px] text-muted-foreground select-none">
             {version}
           </span>
-        </a>
+        </Link>
 
-        <nav aria-label={t.nav.mainNavAria} className="hidden items-center gap-1 lg:flex">
+        <nav aria-label={t.nav.mainNavAria} className="hidden items-center gap-0.5 lg:flex">
           {navItems.map((item) => (
-            <a
+            <Link
               key={item.href}
               href={item.href}
-              className="px-3 py-1 font-mono text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
+              aria-current={item.active ? "page" : undefined}
+              className={cn(
+                "px-2.5 py-1 font-mono text-[12px] whitespace-nowrap transition-colors",
+                item.active
+                  ? "text-brand-strong font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
             >
               {item.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -237,14 +249,18 @@ export function SiteHeader() {
 
               <nav aria-label={t.nav.mobileMenu} className="flex flex-col px-3 py-3 space-y-1">
                 {navItems.map((item) => (
-                  <a
+                  <Link
                     key={item.href}
                     href={item.href}
                     onClick={() => setOpen(false)}
-                    className="flex h-10 items-center px-3 font-mono text-[13px] text-foreground transition-colors hover:bg-muted"
+                    aria-current={item.active ? "page" : undefined}
+                    className={cn(
+                      "flex h-10 items-center px-3 font-mono text-[13px] transition-colors hover:bg-muted",
+                      item.active ? "text-brand-strong font-semibold" : "text-foreground"
+                    )}
                   >
                     {item.label}
-                  </a>
+                  </Link>
                 ))}
 
                 <div className="pt-3 mt-2 border-t border-border space-y-2">

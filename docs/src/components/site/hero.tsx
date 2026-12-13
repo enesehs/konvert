@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Check, Copy, Terminal, ExternalLink, ArrowRight, Github } from "lucide-react";
 import { Container } from "./section";
 import { ConvertDemo } from "./convert-demo";
@@ -120,13 +121,13 @@ export function Hero() {
                   </button>
                 </div>
                 <div className="mt-2.5 flex items-center justify-between px-0.5 font-mono text-[11.5px] text-muted-foreground">
-                  <a
-                    href="#kurulum"
+                  <Link
+                    href="/#kurulum"
                     className="inline-flex items-center gap-1 text-muted-foreground hover:text-brand transition-colors"
                   >
                     <span>{t.hero.allInstallOptions}</span>
                     <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </a>
+                  </Link>
 
                   <a
                     href="https://github.com/enesehs/konvert"

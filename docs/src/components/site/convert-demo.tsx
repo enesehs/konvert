@@ -15,7 +15,6 @@ import {
   LayoutGrid,
   List,
   Loader2,
-  Minus,
   MousePointer2,
   RotateCcw,
   Sparkles,

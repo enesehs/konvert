@@ -6,16 +6,18 @@ import {
   FileImage,
   FileText,
   FileVideo,
+  Captions,
   ArrowRight,
   Cpu,
   Layers,
+  Workflow,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Container, Section } from "./section";
 import { Reveal } from "./reveal";
 import { useI18n } from "@/lib/i18n";
 
-type CategoryKey = "image" | "video" | "audio" | "doc";
+type CategoryKey = "image" | "video" | "audio" | "doc" | "subtitles";
 
 export function Formats() {
   const { t } = useI18n();
@@ -36,7 +38,7 @@ export function Formats() {
     {
       id: "image",
       icon: FileImage,
-      engineTitle: "image-rs, ImageMagick & libjxl",
+      engineTitle: "image-rs, ImageMagick, libjxl & rqrr",
       engineDetails: t.formats.engineDetails.image,
       conversions: [
         { from: "PNG", to: "JXL", engine: "cjxl (libjxl)", speed: "~24ms", param: t.formats.params.jxlNextGen },
@@ -49,32 +51,32 @@ export function Formats() {
         { from: "PNG", to: "JPG", engine: "image-rs JpegEncoder", speed: "~16ms", param: t.formats.params.exifStrip },
         { from: "SVG", to: "PNG", engine: "ImageMagick / rsvg-convert", speed: "~15ms", param: t.formats.params.dpiRender },
         { from: "HEIC", to: "JPG", engine: "ImageMagick (libheif)", speed: "~45ms", param: t.formats.params.appleDecode },
-        { from: "AVIF", to: "PNG", engine: "ImageMagick / ravif", speed: "~38ms", param: t.formats.params.hdrDecode },
+        { from: "AVIF", to: "PNG", engine: "ImageMagick / image-rs", speed: "~38ms", param: t.formats.params.hdrDecode },
         { from: "GIF", to: "WEBP", engine: "ImageMagick", speed: "~32ms", param: t.formats.params.animatedFrames },
         { from: "ICO", to: "PNG", engine: "image-rs", speed: "~6ms", param: t.formats.params.extractMultiRes },
-        { from: "BMP", to: "PNG", engine: "image-rs", speed: "~9ms", param: t.formats.params.losslessCompress },
+        { from: "QR", to: "TXT", engine: "rqrr (Pure Rust)", speed: "~8ms", param: t.formats.params.qrDecodeOffline },
       ],
     },
     {
       id: "video",
       icon: FileVideo,
-      engineTitle: "FFmpeg (CPU / VA-API / NVENC)",
+      engineTitle: "FFmpeg (CPU / VA-API / NVENC / SVT-AV1)",
       engineDetails: t.formats.engineDetails.video,
       conversions: [
         { from: "MP4", to: "WEBM", engine: "libvpx-vp9 / VA-API", speed: "~1.2s", param: t.formats.params.crf30Html5 },
         { from: "MKV", to: "MP4", engine: "libx264 / NVENC", speed: "~850ms", param: t.formats.params.universalH264 },
         { from: "MOV", to: "MP4", engine: "libx264 / VA-API", speed: "~850ms", param: t.formats.params.universalH264 },
+        { from: "MP4", to: "3GP", engine: "libx264 baseline / AAC", speed: "~420ms", param: t.formats.params.threeGpMobile },
         { from: "MP4", to: "GIF", engine: "ffmpeg palettegen", speed: "~620ms", param: t.formats.params.fpsLoop },
         { from: "AVI", to: "MP4", engine: "libx264", speed: "~950ms", param: t.formats.params.modernMp4Container },
-        { from: "WEBM", to: "MP4", engine: "libx264", speed: "~780ms", param: t.formats.params.h264Baseline },
-        { from: "MP4", to: "MP3", engine: "libmp3lame", speed: "~95ms", param: t.formats.params.extractAudio320 },
-        { from: "MKV", to: "AV1", engine: "libsvtav1 / NVENC", speed: "~1.8s", param: t.formats.params.av1Opus },
+        { from: "MKV", to: "AV1", engine: "libsvtav1 / AV1 NVENC", speed: "~1.8s", param: t.formats.params.av1Opus },
+        { from: "MP4", to: "MUTE", engine: "ffmpeg stream copy", speed: "~35ms", param: t.formats.params.muteStreamCopy },
       ],
     },
     {
       id: "audio",
       icon: FileAudio,
-      engineTitle: "FFmpeg (LAME / libopus / FLAC)",
+      engineTitle: "FFmpeg (LAME / libopus / FLAC / loudnorm)",
       engineDetails: t.formats.engineDetails.audio,
       conversions: [
         { from: "MP4", to: "MP3", engine: "libmp3lame", speed: "~110ms", param: t.formats.params.cbr320 },
@@ -83,22 +85,35 @@ export function Formats() {
         { from: "WAV", to: "FLAC", engine: "flac", speed: "~90ms", param: t.formats.params.bitPerfect },
         { from: "M4A", to: "MP3", engine: "libmp3lame", speed: "~75ms", param: t.formats.params.aacToMp3 },
         { from: "OGG", to: "MP3", engine: "libmp3lame", speed: "~65ms", param: t.formats.params.universalPlayer },
-        { from: "FLAC", to: "WAV", engine: "pcm_s16le", speed: "~45ms", param: t.formats.params.studioDaw },
         { from: "MP3", to: "OPUS", engine: "libopus", speed: "~55ms", param: t.formats.params.opusUltraClear },
+        { from: "AUDIO", to: "NORM", engine: "ffmpeg loudnorm", speed: "~95ms", param: t.formats.params.ebuR128Norm },
       ],
     },
     {
       id: "doc",
       icon: FileText,
-      engineTitle: "Poppler, Ghostscript & LibreOffice",
+      engineTitle: "Poppler, Ghostscript, qpdf & LibreOffice",
       engineDetails: t.formats.engineDetails.doc,
       conversions: [
         { from: "PDF", to: "PNG", engine: "pdftoppm", speed: `~65ms${t.formats.perPage}`, param: t.formats.params.antiAliased300 },
         { from: "PDF", to: "JPG", engine: "pdftoppm", speed: `~50ms${t.formats.perPage}`, param: t.formats.params.pageByPage },
+        { from: "PDF", to: "SPLIT", engine: "qpdf / pdfseparate / gs", speed: "~40ms", param: t.formats.params.pdfSplitReorder },
         { from: "DOCX", to: "PDF", engine: "LibreOffice soffice", speed: "~180ms", param: t.formats.params.layoutPreserve },
         { from: "DOCX", to: "TXT", engine: "Native ZIP/XML", speed: "~5ms", param: t.formats.params.plainTextUtf8 },
         { from: "UDF", to: "PDF", engine: "Native XML + soffice", speed: "~90ms", param: t.formats.params.udfToPdf },
         { from: "UDF", to: "TXT", engine: "Native ZIP/XML", speed: "~5ms", param: t.formats.params.plainTextUtf8 },
+      ],
+    },
+    {
+      id: "subtitles",
+      icon: Captions,
+      engineTitle: "Pure Rust Subtitle Engine",
+      engineDetails: t.formats.engineDetails.subtitles,
+      conversions: [
+        { from: "SRT", to: "TXT", engine: "Pure Rust parser", speed: "~2ms", param: t.formats.params.srtToTxt },
+        { from: "VTT", to: "TXT", engine: "Pure Rust parser", speed: "~2ms", param: t.formats.params.srtToTxt },
+        { from: "SRT", to: "VTT", engine: "Pure Rust parser", speed: "~2ms", param: t.formats.params.srtToVtt },
+        { from: "VTT", to: "SRT", engine: "Pure Rust parser", speed: "~2ms", param: t.formats.params.vttToSrt },
       ],
     },
   ];
@@ -174,6 +189,7 @@ export function Formats() {
             ))}
           </Tabs>
         </div>
+
         <div className="mt-12 border-t border-border pt-8">
           <div className="flex items-center justify-between font-mono text-[11px] font-semibold text-brand-strong uppercase">
             <span className="flex items-center gap-1.5">
@@ -201,6 +217,36 @@ export function Formats() {
                 </div>
                 <div className="mt-4 border-t border-border pt-2 font-mono text-[10px] text-muted-foreground/60">
                   {t.formats.defaultRayon}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-10 border-t border-border pt-8">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between font-mono text-[11px] font-semibold text-brand-strong uppercase">
+            <span className="flex items-center gap-1.5">
+              <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.formats.capabilitiesTitle}
+            </span>
+            <span className="text-muted-foreground/70 font-normal">
+              {t.formats.capabilitiesTag}
+            </span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {t.formats.capabilities.map((cap) => (
+              <div key={cap.name} className="flex flex-col justify-between rounded-[2px] border border-border bg-card p-5">
+                <div>
+                  <span className="inline-block rounded-[2px] border border-border bg-muted px-2 py-0.5 font-mono text-[10.5px] font-semibold text-brand-strong">
+                    {cap.flag}
+                  </span>
+                  <h3 className="mt-2.5 font-heading font-heading-expanded text-[15px] font-bold text-foreground">
+                    {cap.name}
+                  </h3>
+                  <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+                    {cap.desc}
+                  </p>
                 </div>
               </div>
             ))}
