@@ -38,7 +38,7 @@
 #include <cmath>
 
 #ifndef KONVERT_APP_VERSION
-#define KONVERT_APP_VERSION "v0.1-beta"
+#define KONVERT_APP_VERSION "v0.6.0"
 #endif
 
 #include "mainwindow_helpers.h"
@@ -191,6 +191,7 @@ void MainWindow::setupUi() {
     mainLayout->setContentsMargins(12, 12, 12, 12);
 
     const QString lang = currentLanguage();
+    m_activeUiLanguage = lang;
 
     m_integrationBanner = new QFrame(central);
     m_integrationBanner->setObjectName("integrationBanner");
@@ -351,12 +352,15 @@ void MainWindow::runKonvertCommandAsync(
     }
 
     auto *proc = new QProcess(this);
+    auto *timeoutTimer = new QTimer(proc);
+    timeoutTimer->setSingleShot(true);
     auto completed = QSharedPointer<bool>::create(false);
 
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-        this, [this, proc, btnPtr, completed, cb = onDone](int exitCode, QProcess::ExitStatus exitStatus) {
+        this, [this, proc, timeoutTimer, btnPtr, completed, cb = onDone](int exitCode, QProcess::ExitStatus exitStatus) {
             if (*completed) return;
             *completed = true;
+            timeoutTimer->stop();
             if (btnPtr) {
                 btnPtr->setEnabled(true);
             }
@@ -373,9 +377,10 @@ void MainWindow::runKonvertCommandAsync(
         });
 
     connect(proc, &QProcess::errorOccurred,
-        this, [this, proc, btnPtr, completed, cb = onDone](QProcess::ProcessError) {
+        this, [this, proc, timeoutTimer, btnPtr, completed, cb = onDone](QProcess::ProcessError) {
             if (*completed) return;
             *completed = true;
+            timeoutTimer->stop();
             if (btnPtr) {
                 btnPtr->setEnabled(true);
             }
@@ -384,10 +389,32 @@ void MainWindow::runKonvertCommandAsync(
             if (cb) cb(false, errMsg);
         });
 
+    connect(timeoutTimer, &QTimer::timeout,
+        this, [this, proc, btnPtr, completed, cb = onDone]() {
+            if (*completed) return;
+            *completed = true;
+            if (btnPtr) {
+                btnPtr->setEnabled(true);
+            }
+            if (proc->state() != QProcess::NotRunning) {
+                connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                        proc, &QObject::deleteLater);
+                proc->kill();
+            } else {
+                proc->deleteLater();
+            }
+            if (cb) cb(false, QStringLiteral("Process timed out"));
+        });
+
+    timeoutTimer->start(15000);
     proc->start(ConfigManager::findKonvertBinary(), args);
 }
 
 void MainWindow::saveSettingsNow() {
+    saveSettingsNowWithCallback(nullptr);
+}
+
+void MainWindow::saveSettingsNowWithCallback(std::function<void(bool)> onComplete) {
     if (m_saveTimer && m_saveTimer->isActive()) {
         m_saveTimer->stop();
     }
@@ -396,7 +423,7 @@ void MainWindow::saveSettingsNow() {
         m_reloadGuardTimer->stop();
     }
     const quint64 gen = ++m_saveGeneration;
-    m_config.saveAsync(this, [this, gen](bool ok) {
+    m_config.saveAsync(this, [this, gen, cb = std::move(onComplete)](bool ok) {
         if (!ok && !m_isClosing) {
             const QString lang = currentLanguage();
             QMessageBox::warning(
@@ -415,6 +442,9 @@ void MainWindow::saveSettingsNow() {
                 m_isSavingConfig = false;
             }
         }
+        if (cb) {
+            cb(ok);
+        }
     });
 }
 
@@ -432,6 +462,13 @@ void MainWindow::setupConfigWatcher() {
     const QString configDir = QFileInfo(configPath).absolutePath();
     QDir().mkpath(configDir);
 
+    if (!m_configWatchDebounceTimer) {
+        m_configWatchDebounceTimer = new QTimer(this);
+        m_configWatchDebounceTimer->setSingleShot(true);
+        m_configWatchDebounceTimer->setInterval(250);
+        connect(m_configWatchDebounceTimer, &QTimer::timeout, this, &MainWindow::reloadConfigToUi);
+    }
+
     if (!m_configWatcher) {
         m_configWatcher = new QFileSystemWatcher(this);
     }
@@ -446,10 +483,12 @@ void MainWindow::setupConfigWatcher() {
         if (m_configWatcher && QFile::exists(configPath) && !m_configWatcher->files().contains(configPath)) {
             m_configWatcher->addPath(configPath);
         }
-        if (m_isSavingConfig || (m_saveTimer && m_saveTimer->isActive())) {
+        if (m_isSavingConfig || (m_saveTimer && m_saveTimer->isActive()) || m_config.isSaveInFlight()) {
             return;
         }
-        reloadConfigToUi();
+        if (m_configWatchDebounceTimer) {
+            m_configWatchDebounceTimer->start();
+        }
     };
 
     connect(m_configWatcher, &QFileSystemWatcher::fileChanged, this, [handleFsEvent](const QString &) {
@@ -461,8 +500,30 @@ void MainWindow::setupConfigWatcher() {
 }
 
 void MainWindow::reloadConfigToUi() {
-    m_config.load();
-    applyConfigToUi();
+    if (m_isClosing || m_isSavingConfig || (m_saveTimer && m_saveTimer->isActive()) || m_config.isSaveInFlight()) {
+        return;
+    }
+    const quint64 reloadGen = ++m_reloadGeneration;
+    const quint64 saveGen = m_saveGeneration;
+    m_config.loadAsync(this, [this, reloadGen, saveGen](bool /*ok*/) {
+        if (m_isClosing
+            || reloadGen != m_reloadGeneration
+            || saveGen != m_saveGeneration
+            || m_isSavingConfig
+            || (m_saveTimer && m_saveTimer->isActive())
+            || m_config.isSaveInFlight()) {
+            return;
+        }
+        if (currentLanguage() != m_activeUiLanguage) {
+            const int prevTab = m_rootTabWidget ? m_rootTabWidget->currentIndex() : 0;
+            setupUi();
+            if (m_rootTabWidget && prevTab >= 0 && prevTab < m_rootTabWidget->count()) {
+                m_rootTabWidget->setCurrentIndex(prevTab);
+            }
+        } else {
+            applyConfigToUi();
+        }
+    });
 }
 
 void MainWindow::applyConfigToUi() {
@@ -490,7 +551,12 @@ void MainWindow::applyConfigToUi() {
     }
     if (m_videoPresetCombo) {
         const QSignalBlocker blocker(m_videoPresetCombo);
-        int idx = m_videoPresetCombo->findText(m_config.videoPreset);
+        const QString preset = m_config.videoPreset.trimmed().toLower();
+        int idx = m_videoPresetCombo->findText(preset);
+        if (idx < 0 && !preset.isEmpty()) {
+            m_videoPresetCombo->addItem(preset);
+            idx = m_videoPresetCombo->findText(preset);
+        }
         if (idx >= 0) m_videoPresetCombo->setCurrentIndex(idx);
     }
     if (m_videoLosslessCheck) {
@@ -502,18 +568,24 @@ void MainWindow::applyConfigToUi() {
     }
     if (m_videoHwaccelCombo) {
         const QSignalBlocker blocker(m_videoHwaccelCombo);
-        for (int i = 0; i < m_videoHwaccelCombo->count(); ++i) {
-            if (m_videoHwaccelCombo->itemData(i).toString() == m_config.videoHwaccel) {
-                m_videoHwaccelCombo->setCurrentIndex(i);
-                break;
-            }
+        const QString hwaccel = m_config.videoHwaccel.trimmed().toLower();
+        int idx = m_videoHwaccelCombo->findData(hwaccel);
+        if (idx < 0 && !hwaccel.isEmpty()) {
+            m_videoHwaccelCombo->addItem(hwaccel, hwaccel);
+            idx = m_videoHwaccelCombo->findData(hwaccel);
         }
+        if (idx >= 0) m_videoHwaccelCombo->setCurrentIndex(idx);
     }
 
     if (m_audioBitrateCombo) {
         const QSignalBlocker blocker(m_audioBitrateCombo);
-        int idx = m_audioBitrateCombo->findText(m_config.audioBitrate);
-        if (idx >= 0) m_audioBitrateCombo->setCurrentIndex(idx);
+        const QString bitrate = m_config.audioBitrate.trimmed().toLower();
+        int idx = m_audioBitrateCombo->findText(bitrate);
+        if (idx >= 0) {
+            m_audioBitrateCombo->setCurrentIndex(idx);
+        } else if (!bitrate.isEmpty()) {
+            m_audioBitrateCombo->setEditText(bitrate);
+        }
     }
     if (m_pdfDpiSpin) {
         const QSignalBlocker blocker(m_pdfDpiSpin);

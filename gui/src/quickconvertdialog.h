@@ -1,7 +1,9 @@
 #pragma once
 
 #include <QDialog>
+#include <QPointer>
 #include <QStringList>
+#include <functional>
 #include "configmanager.h"
 
 class QCheckBox;
@@ -9,6 +11,7 @@ class QComboBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
+class QProcess;
 class QPushButton;
 class QSpinBox;
 class QWidget;
@@ -32,7 +35,7 @@ public:
     };
 
     explicit QuickConvertDialog(Mode mode, const QStringList &files, QWidget *parent = nullptr);
-    ~QuickConvertDialog() override = default;
+    ~QuickConvertDialog() override;
 
     static FileCategory categorizePath(const QString &path);
     static QString dedupKeyForPath(const QString &path);
@@ -41,6 +44,7 @@ public:
 
     QStringList buildConversionArgs() const;
     const QStringList& files() const { return m_files; }
+    bool isQueueBusy() const { return m_queueOpInFlight; }
 
 private slots:
     void onAddFiles();
@@ -54,6 +58,8 @@ private:
     void populateQueueList();
     void refreshCategories();
     void updateDocumentTargetOptions(bool hasPdfDoc, bool hasOfficeDoc);
+    void setQueueBusy(bool busy);
+    void runQueueCommandAsync(const QStringList &args, std::function<void(bool)> onDone);
     QWidget* createCard(const QString &title, QWidget *contentWidget);
 
     Mode m_mode;
@@ -72,7 +78,12 @@ private:
 
     // Batch Queue widgets
     QListWidget *m_queueList = nullptr;
+    QPushButton *m_addFilesBtn = nullptr;
+    QPushButton *m_removeSelectedBtn = nullptr;
+    QPushButton *m_clearQueueBtn = nullptr;
     QCheckBox *m_clearOnStartCheck = nullptr;
+    QPointer<QProcess> m_queueProc;
+    bool m_queueOpInFlight = false;
 
     // Target format rows & combos
     QWidget *m_targetsCard = nullptr;

@@ -93,8 +93,11 @@ int main(int argc, char *argv[]) {
             socket.flush();
             socket.waitForBytesWritten(500);
             socket.disconnectFromServer();
+            return 0;
         }
-        return 0;
+        if (!(lock.removeStaleLockFile() && lock.tryLock(100))) {
+            return 0;
+        }
     }
 
     MainWindow window;

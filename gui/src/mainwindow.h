@@ -26,6 +26,10 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override = default;
     void captureScreenshots(const QString &outputDir);
+    static bool showItemInFileManager(
+        const QString &filePath,
+        const QString &dbusService = QStringLiteral("org.freedesktop.FileManager1")
+    );
 
 private slots:
     void onActionCheckChanged();
@@ -58,6 +62,7 @@ private:
     void applyConfigToUi();
     void reloadConfigToUi();
     void flushSettingsSync();
+    void saveSettingsNowWithCallback(std::function<void(bool)> onComplete);
     void runKonvertCommandAsync(QPushButton *btn, const QStringList &args, std::function<void(bool, const QString &)> onDone);
 
     QWidget* createCard(const QString &title, QWidget *contentWidget);
@@ -126,8 +131,11 @@ private:
     QTabWidget *m_rootTabWidget = nullptr;
     QTimer *m_saveTimer = nullptr;
     QTimer *m_reloadGuardTimer = nullptr;
+    QTimer *m_configWatchDebounceTimer = nullptr;
     QFileSystemWatcher *m_configWatcher = nullptr;
     bool m_isSavingConfig = false;
     bool m_isClosing = false;
     quint64 m_saveGeneration = 0;
+    quint64 m_reloadGeneration = 0;
+    QString m_activeUiLanguage;
 };

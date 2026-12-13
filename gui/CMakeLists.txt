@@ -19,7 +19,7 @@ else()
     set(APP_VERSION "v0.6.0")
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network DBus)
 
 add_executable(konvert-settings
     src/main.cpp
@@ -47,7 +47,7 @@ target_compile_options(konvert-settings PRIVATE
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>
 )
 
-target_link_libraries(konvert-settings PRIVATE Qt6::Widgets Qt6::Core Qt6::Gui Qt6::Network)
+target_link_libraries(konvert-settings PRIVATE Qt6::Widgets Qt6::Core Qt6::Gui Qt6::Network Qt6::DBus)
 
 include(CheckIPOSupported)
 check_ipo_supported(RESULT konvert_ipo_ok OUTPUT konvert_ipo_err)

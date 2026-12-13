@@ -38,7 +38,7 @@
 #include <cmath>
 
 #ifndef KONVERT_APP_VERSION
-#define KONVERT_APP_VERSION "v0.1-beta"
+#define KONVERT_APP_VERSION "v0.6.0"
 #endif
 
 #include "mainwindow_helpers.h"
@@ -104,8 +104,8 @@ QWidget* MainWindow::createAboutTab() {
     specGrid->setVerticalSpacing(8);
     specGrid->setHorizontalSpacing(18);
 
-    QString desktopEnv = qgetenv("XDG_CURRENT_DESKTOP");
-    if (desktopEnv.isEmpty()) desktopEnv = "KDE Plasma";
+    QString desktopEnv = QString::fromLocal8Bit(qgetenv("XDG_CURRENT_DESKTOP")).trimmed();
+    if (desktopEnv.isEmpty()) desktopEnv = QStringLiteral("Unknown");
 
     auto addSpecRow = [&](int row, const QString &label, const QString &val) {
         auto *lblK = new QLabel(QString("<b>%1</b>").arg(label), infoWidget);
@@ -118,8 +118,8 @@ QWidget* MainWindow::createAboutTab() {
     QString archStr = QSysInfo::buildCpuArchitecture();
     if (archStr.isEmpty()) archStr = "x86_64";
 
-    addSpecRow(0, trKey("about_spec_version", lang), QString("%1 (%2-linux)").arg(KONVERT_APP_VERSION, archStr));
-    addSpecRow(1, trKey("about_spec_desktop", lang), desktopEnv);
+    addSpecRow(0, trKey("about_spec_version", lang), QString("%1 (%2-linux)").arg(QString(KONVERT_APP_VERSION).toHtmlEscaped(), archStr.toHtmlEscaped()));
+    addSpecRow(1, trKey("about_spec_desktop", lang), desktopEnv.toHtmlEscaped());
     addSpecRow(2, trKey("about_spec_gui", lang), trKey("about_spec_gui_val", lang));
     addSpecRow(3, trKey("about_spec_engine", lang), trKey("about_spec_engine_val", lang));
     addSpecRow(4, trKey("about_spec_homepage", lang), "<a href='https://github.com/enesehs/konvert'>github.com/enesehs/konvert</a>");

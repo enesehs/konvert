@@ -334,14 +334,45 @@ struct ConfigManager::AsyncSaveState {
     QList<QPointer<QEventLoop>> waitLoops;
 };
 
+struct ConfigManager::AsyncLoadState {
+    bool inFlight = false;
+    bool destroyed = false;
+    quint64 generation = 0;
+    ConfigManager *owner = nullptr;
+    QPointer<QProcess> activeProcess;
+    QPointer<QTimer> activeTimer;
+};
+
 ConfigManager::ConfigManager()
     : m_asyncState(QSharedPointer<AsyncSaveState>::create())
+    , m_loadState(QSharedPointer<AsyncLoadState>::create())
 {
+    m_loadState->owner = this;
     resetDefaults();
     load();
 }
 
 ConfigManager::~ConfigManager() {
+    if (m_loadState) {
+        m_loadState->destroyed = true;
+        m_loadState->owner = nullptr;
+        if (m_loadState->activeTimer) {
+            m_loadState->activeTimer->stop();
+            m_loadState->activeTimer->deleteLater();
+            m_loadState->activeTimer.clear();
+        }
+        if (m_loadState->activeProcess) {
+            QProcess *proc = m_loadState->activeProcess;
+            m_loadState->activeProcess.clear();
+            proc->disconnect();
+            if (proc->state() != QProcess::NotRunning) {
+                proc->kill();
+                proc->waitForFinished(500);
+            }
+            proc->deleteLater();
+        }
+        m_loadState->inFlight = false;
+    }
     if (!m_asyncState) {
         return;
     }
@@ -351,15 +382,16 @@ ConfigManager::~ConfigManager() {
     m_asyncState->destroyed = true;
 }
 
-void ConfigManager::resetDefaults() {
-    notificationEnabled = true;
-    outputDirectory.clear();
-    language = "auto";
-    namingMode = "replace";
-    deleteOriginal = false;
-    skipSameExt = false;
-    skipIfLarger = true;
-    enabledActions = {
+ConfigManager::ConfigSnapshot ConfigManager::defaultSnapshot() {
+    ConfigSnapshot snap;
+    snap.notificationEnabled = true;
+    snap.outputDirectory.clear();
+    snap.language = QStringLiteral("auto");
+    snap.namingMode = QStringLiteral("replace");
+    snap.deleteOriginal = false;
+    snap.skipSameExt = false;
+    snap.skipIfLarger = true;
+    snap.enabledActions = {
         "compress_photo", "web_opt", "strip_metadata", "resize_1080p", "merge_to_pdf",
         "to_webp", "to_jpg", "to_png", "to_jxl",
         "rotate_90", "rotate_270", "rotate_180", "flip_h", "flip_v",
@@ -370,17 +402,47 @@ void ConfigManager::resetDefaults() {
         "docx_to_pdf", "docx_to_txt",
         "sub_to_txt"
     };
-    dolphinTopLevel = true;
-    dolphinFlatMenu = false;
-    pinnedActions.clear();
-    imageQuality = 85;
-    imageLossless = false;
-    videoCrf = 23;
-    videoPreset = "medium";
-    videoLossless = false;
-    videoHwaccel = "auto";
-    audioBitrate = "192k";
-    pdfDpi = 300;
+    snap.dolphinTopLevel = true;
+    snap.dolphinFlatMenu = false;
+    snap.pinnedActions.clear();
+    snap.imageQuality = 85;
+    snap.imageLossless = false;
+    snap.videoCrf = 23;
+    snap.videoPreset = QStringLiteral("medium");
+    snap.videoLossless = false;
+    snap.videoHwaccel = QStringLiteral("auto");
+    snap.audioBitrate = QStringLiteral("192k");
+    snap.pdfDpi = 300;
+    return snap;
+}
+
+void ConfigManager::applySnapshot(const ConfigSnapshot &snap) {
+    notificationEnabled = snap.notificationEnabled;
+    outputDirectory = snap.outputDirectory;
+    language = snap.language;
+    namingMode = snap.namingMode;
+    deleteOriginal = snap.deleteOriginal;
+    skipSameExt = snap.skipSameExt;
+    skipIfLarger = snap.skipIfLarger;
+    enabledActions = snap.enabledActions;
+    dolphinTopLevel = snap.dolphinTopLevel;
+    dolphinFlatMenu = snap.dolphinFlatMenu;
+    pinnedActions = snap.pinnedActions;
+    imageQuality = snap.imageQuality;
+    imageLossless = snap.imageLossless;
+    videoCrf = snap.videoCrf;
+    videoPreset = snap.videoPreset;
+    videoLossless = snap.videoLossless;
+    videoHwaccel = snap.videoHwaccel;
+    audioBitrate = snap.audioBitrate;
+    pdfDpi = snap.pdfDpi;
+}
+
+void ConfigManager::resetDefaults() {
+    if (m_loadState) {
+        ++m_loadState->generation;
+    }
+    applySnapshot(defaultSnapshot());
 }
 
 QString ConfigManager::getConfigPath() {
@@ -389,17 +451,21 @@ QString ConfigManager::getConfigPath() {
 }
 
 QString ConfigManager::findKonvertBinary() {
-    const QString appDir = QCoreApplication::applicationDirPath();
-    const QStringList candidates = {
-        QDir(appDir).filePath("konvert"),
-        QDir::homePath() + "/.local/bin/konvert",
-        QStringLiteral("/usr/bin/konvert"),
-        QDir(appDir).filePath("../../target/release/konvert"),
-        QDir(appDir).filePath("../../target/debug/konvert")
-    };
+    const QString appDir = QCoreApplication::instance() ? QCoreApplication::applicationDirPath() : QString();
+    QStringList candidates;
+    if (!appDir.isEmpty()) {
+        candidates << QDir(appDir).filePath("konvert");
+    }
+    candidates << (QDir::homePath() + "/.local/bin/konvert")
+               << QStringLiteral("/usr/local/bin/konvert")
+               << QStringLiteral("/usr/bin/konvert");
+    if (!appDir.isEmpty()) {
+        candidates << QDir(appDir).filePath("../../target/release/konvert")
+                   << QDir(appDir).filePath("../../target/debug/konvert");
+    }
     for (const QString &candidate : candidates) {
         const QFileInfo info(candidate);
-        if (info.exists() && info.isExecutable()) {
+        if (info.exists() && info.isFile() && info.isExecutable()) {
             return info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
         }
     }
@@ -407,7 +473,7 @@ QString ConfigManager::findKonvertBinary() {
     return inPath.isEmpty() ? QStringLiteral("konvert") : inPath;
 }
 
-bool ConfigManager::applyFromJsonBytes(const QByteArray &jsonBytes) {
+bool ConfigManager::applyJsonBytesToSnapshot(const QByteArray &jsonBytes, ConfigSnapshot &snap) {
     QJsonParseError parseErr;
     QJsonDocument doc = QJsonDocument::fromJson(jsonBytes, &parseErr);
     if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
@@ -418,24 +484,24 @@ bool ConfigManager::applyFromJsonBytes(const QByteArray &jsonBytes) {
     if (root.contains("general") && root.value("general").isObject()) {
         const QJsonObject g = root.value("general").toObject();
         if (g.contains("notification_enabled")) {
-            notificationEnabled = g.value("notification_enabled").toBool(notificationEnabled);
+            snap.notificationEnabled = g.value("notification_enabled").toBool(snap.notificationEnabled);
         }
         const QJsonValue outVal = g.value("output_directory");
-        outputDirectory = (outVal.isNull() || outVal.isUndefined()) ? QString() : outVal.toString();
+        snap.outputDirectory = (outVal.isNull() || outVal.isUndefined()) ? QString() : outVal.toString();
         const QJsonValue langVal = g.value("language");
         const QString parsedLang = (langVal.isNull() || langVal.isUndefined()) ? QString() : langVal.toString().trimmed();
-        language = parsedLang.isEmpty() ? QStringLiteral("auto") : parsedLang;
+        snap.language = parsedLang.isEmpty() ? QStringLiteral("auto") : parsedLang;
         const QJsonValue namingVal = g.value("naming_mode");
         const QString parsedNaming = (namingVal.isNull() || namingVal.isUndefined()) ? QString() : namingVal.toString().trimmed().toLower();
-        namingMode = (parsedNaming == "append") ? QStringLiteral("append") : QStringLiteral("replace");
+        snap.namingMode = (parsedNaming == "append") ? QStringLiteral("append") : QStringLiteral("replace");
         if (g.contains("delete_original")) {
-            deleteOriginal = g.value("delete_original").toBool(deleteOriginal);
+            snap.deleteOriginal = g.value("delete_original").toBool(snap.deleteOriginal);
         }
         if (g.contains("skip_same_ext")) {
-            skipSameExt = g.value("skip_same_ext").toBool(skipSameExt);
+            snap.skipSameExt = g.value("skip_same_ext").toBool(snap.skipSameExt);
         }
         if (g.contains("skip_if_larger")) {
-            skipIfLarger = g.value("skip_if_larger").toBool(skipIfLarger);
+            snap.skipIfLarger = g.value("skip_if_larger").toBool(snap.skipIfLarger);
         }
     }
 
@@ -449,13 +515,13 @@ bool ConfigManager::applyFromJsonBytes(const QByteArray &jsonBytes) {
                     list.append(item);
                 }
             }
-            enabledActions = list;
+            snap.enabledActions = list;
         }
         if (ctx.contains("dolphin_top_level")) {
-            dolphinTopLevel = ctx.value("dolphin_top_level").toBool(dolphinTopLevel);
+            snap.dolphinTopLevel = ctx.value("dolphin_top_level").toBool(snap.dolphinTopLevel);
         }
         if (ctx.contains("dolphin_flat_menu")) {
-            dolphinFlatMenu = ctx.value("dolphin_flat_menu").toBool(dolphinFlatMenu);
+            snap.dolphinFlatMenu = ctx.value("dolphin_flat_menu").toBool(snap.dolphinFlatMenu);
         }
         if (ctx.contains("pinned_actions") && ctx.value("pinned_actions").isArray()) {
             QStringList list;
@@ -465,53 +531,47 @@ bool ConfigManager::applyFromJsonBytes(const QByteArray &jsonBytes) {
                     list.append(item);
                 }
             }
-            pinnedActions = list;
+            snap.pinnedActions = list;
         }
     }
 
     if (root.contains("image") && root.value("image").isObject()) {
         const QJsonObject img = root.value("image").toObject();
-        if (img.contains("quality")) imageQuality = img.value("quality").toInt(imageQuality);
-        if (img.contains("lossless")) imageLossless = img.value("lossless").toBool(imageLossless);
+        if (img.contains("quality")) snap.imageQuality = img.value("quality").toInt(snap.imageQuality);
+        if (img.contains("lossless")) snap.imageLossless = img.value("lossless").toBool(snap.imageLossless);
     }
 
     if (root.contains("video") && root.value("video").isObject()) {
         const QJsonObject vid = root.value("video").toObject();
-        if (vid.contains("crf")) videoCrf = vid.value("crf").toInt(videoCrf);
-        if (vid.contains("preset")) videoPreset = vid.value("preset").toString(videoPreset);
-        if (vid.contains("lossless")) videoLossless = vid.value("lossless").toBool(videoLossless);
-        if (vid.contains("hwaccel")) videoHwaccel = vid.value("hwaccel").toString(videoHwaccel);
+        if (vid.contains("crf")) snap.videoCrf = vid.value("crf").toInt(snap.videoCrf);
+        if (vid.contains("preset")) snap.videoPreset = vid.value("preset").toString(snap.videoPreset);
+        if (vid.contains("lossless")) snap.videoLossless = vid.value("lossless").toBool(snap.videoLossless);
+        if (vid.contains("hwaccel")) snap.videoHwaccel = vid.value("hwaccel").toString(snap.videoHwaccel);
     }
 
     if (root.contains("audio") && root.value("audio").isObject()) {
         const QJsonObject aud = root.value("audio").toObject();
-        if (aud.contains("bitrate")) audioBitrate = aud.value("bitrate").toString(audioBitrate);
+        if (aud.contains("bitrate")) snap.audioBitrate = aud.value("bitrate").toString(snap.audioBitrate);
     }
 
     if (root.contains("document") && root.value("document").isObject()) {
         const QJsonObject d = root.value("document").toObject();
-        if (d.contains("pdf_dpi")) pdfDpi = d.value("pdf_dpi").toInt(pdfDpi);
+        if (d.contains("pdf_dpi")) snap.pdfDpi = d.value("pdf_dpi").toInt(snap.pdfDpi);
     }
 
     return true;
 }
 
-bool ConfigManager::load() {
-    resetDefaults();
-
-    // 1. Öncelikli Tek Gerçeklik Kaynağı (SSoT): Rust CLI --dump-config-json
-    QProcess dumpProc;
-    dumpProc.start(findKonvertBinary(), {"--dump-config-json"});
-    if (dumpProc.waitForFinished(2500)
-        && dumpProc.exitStatus() == QProcess::NormalExit
-        && dumpProc.exitCode() == 0
-        && applyFromJsonBytes(dumpProc.readAllStandardOutput()))
-    {
-        return true;
+bool ConfigManager::applyFromJsonBytes(const QByteArray &jsonBytes) {
+    ConfigSnapshot snap = captureSnapshot();
+    if (!applyJsonBytesToSnapshot(jsonBytes, snap)) {
+        return false;
     }
+    applySnapshot(snap);
+    return true;
+}
 
-    // 2. Acil durum yedeği: sertleştirilmiş TOML okuyucu
-    QString path = getConfigPath();
+bool ConfigManager::loadFallbackToSnapshot(const QString &path, ConfigSnapshot &snap) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return false;
@@ -585,9 +645,9 @@ bool ConfigManager::load() {
                     activeContextArray = key;
                 }
             } else if (key == "dolphin_top_level") {
-                dolphinTopLevel = (val == "true");
+                snap.dolphinTopLevel = (val == "true");
             } else if (key == "dolphin_flat_menu") {
-                dolphinFlatMenu = (val == "true");
+                snap.dolphinFlatMenu = (val == "true");
             }
             updateTomlBracketDepth(line, bracketDepth);
             continue;
@@ -609,63 +669,216 @@ bool ConfigManager::load() {
 
         if (currentSection == "general") {
             if (key == "notification_enabled") {
-                notificationEnabled = (val == "true");
+                snap.notificationEnabled = (val == "true");
             } else if (key == "output_directory") {
-                outputDirectory = unquoteTomlString(val);
+                snap.outputDirectory = unquoteTomlString(val);
             } else if (key == "language") {
                 QString parsed = unquoteTomlString(val);
-                language = parsed.isEmpty() ? QStringLiteral("auto") : parsed;
+                snap.language = parsed.isEmpty() ? QStringLiteral("auto") : parsed;
             } else if (key == "naming_mode") {
                 QString parsed = unquoteTomlString(val).trimmed().toLower();
-                namingMode = (parsed == "append") ? QStringLiteral("append") : QStringLiteral("replace");
+                snap.namingMode = (parsed == "append") ? QStringLiteral("append") : QStringLiteral("replace");
             } else if (key == "delete_original") {
-                deleteOriginal = (val == "true");
+                snap.deleteOriginal = (val == "true");
             } else if (key == "skip_same_ext") {
-                skipSameExt = (val == "true");
+                snap.skipSameExt = (val == "true");
             } else if (key == "skip_if_larger") {
-                skipIfLarger = (val == "true");
+                snap.skipIfLarger = (val == "true");
             }
         } else if (currentSection == "image") {
             if (key == "quality") {
                 bool ok = false;
                 int q = val.toInt(&ok);
-                if (ok && q >= 1 && q <= 100) imageQuality = q;
+                if (ok && q >= 1 && q <= 100) snap.imageQuality = q;
             } else if (key == "lossless") {
-                imageLossless = (val == "true");
+                snap.imageLossless = (val == "true");
             }
         } else if (currentSection == "video") {
             if (key == "crf") {
                 bool ok = false;
                 int c = val.toInt(&ok);
-                if (ok && c >= 0 && c <= 51) videoCrf = c;
+                if (ok && c >= 0 && c <= 51) snap.videoCrf = c;
             } else if (key == "preset") {
-                videoPreset = unquoteTomlString(val);
+                snap.videoPreset = unquoteTomlString(val);
             } else if (key == "lossless") {
-                videoLossless = (val == "true");
+                snap.videoLossless = (val == "true");
             } else if (key == "hwaccel") {
-                videoHwaccel = unquoteTomlString(val);
+                snap.videoHwaccel = unquoteTomlString(val);
             }
         } else if (currentSection == "audio") {
             if (key == "bitrate") {
-                audioBitrate = unquoteTomlString(val);
+                snap.audioBitrate = unquoteTomlString(val);
             }
         } else if (currentSection == "document") {
             if (key == "pdf_dpi") {
                 bool ok = false;
                 int d = val.toInt(&ok);
-                if (ok && d >= 1 && d <= 2400) pdfDpi = d;
+                if (ok && d >= 1 && d <= 2400) snap.pdfDpi = d;
             }
         }
     }
 
     if (seenEnabledActions) {
-        enabledActions = parsedActions;
+        snap.enabledActions = parsedActions;
     }
     if (seenPinnedActions) {
-        pinnedActions = parsedPinned;
+        snap.pinnedActions = parsedPinned;
     }
 
     return true;
+}
+
+bool ConfigManager::load() {
+    resetDefaults();
+    ConfigSnapshot snap = defaultSnapshot();
+
+    // 1. Öncelikli Tek Gerçeklik Kaynağı (SSoT): Rust CLI --dump-config-json
+    QProcess dumpProc;
+    dumpProc.start(findKonvertBinary(), {"--dump-config-json"});
+    if (dumpProc.waitForFinished(2500)
+        && dumpProc.exitStatus() == QProcess::NormalExit
+        && dumpProc.exitCode() == 0
+        && applyJsonBytesToSnapshot(dumpProc.readAllStandardOutput(), snap))
+    {
+        applySnapshot(snap);
+        return true;
+    }
+
+    // 2. Acil durum yedeği: sertleştirilmiş TOML okuyucu
+    if (!loadFallbackToSnapshot(getConfigPath(), snap)) {
+        return false;
+    }
+    applySnapshot(snap);
+    return true;
+}
+
+bool ConfigManager::isLoadInFlight() const {
+    return m_loadState && m_loadState->inFlight;
+}
+
+void ConfigManager::loadAsync(QObject *context, std::function<void(bool)> callback) {
+    if (!m_loadState) {
+        m_loadState = QSharedPointer<AsyncLoadState>::create();
+        m_loadState->owner = this;
+    }
+
+    const quint64 gen = ++m_loadState->generation;
+    if (m_loadState->activeTimer) {
+        m_loadState->activeTimer->stop();
+        m_loadState->activeTimer->deleteLater();
+        m_loadState->activeTimer.clear();
+    }
+    if (m_loadState->activeProcess) {
+        QProcess *prevProc = m_loadState->activeProcess;
+        m_loadState->activeProcess.clear();
+        prevProc->disconnect();
+        if (prevProc->state() != QProcess::NotRunning) {
+            QObject::connect(prevProc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                             prevProc, &QObject::deleteLater);
+            prevProc->kill();
+        } else {
+            prevProc->deleteLater();
+        }
+    }
+
+    const bool hasContext = (context != nullptr);
+    QPointer<QObject> contextPtr(context);
+
+    if (!QCoreApplication::instance()) {
+        ConfigSnapshot snap = defaultSnapshot();
+        const bool ok = loadFallbackToSnapshot(getConfigPath(), snap);
+        if (ok) {
+            applySnapshot(snap);
+        }
+        m_loadState->inFlight = false;
+        if (callback && (!hasContext || !contextPtr.isNull())) {
+            callback(ok);
+        }
+        return;
+    }
+
+    const QSharedPointer<AsyncLoadState> state = m_loadState;
+    state->inFlight = true;
+
+    auto *proc = new QProcess();
+    auto *timeoutTimer = new QTimer();
+    timeoutTimer->setSingleShot(true);
+    state->activeProcess = proc;
+    state->activeTimer = timeoutTimer;
+
+    auto settled = QSharedPointer<bool>::create(false);
+    const QString configPath = getConfigPath();
+
+    auto finalize = [state, proc, timeoutTimer, gen, hasContext, contextPtr, callback = std::move(callback)](bool ok, const ConfigSnapshot &snap) {
+        timeoutTimer->stop();
+        timeoutTimer->deleteLater();
+        if (state->activeProcess == proc) {
+            state->activeProcess.clear();
+        }
+        if (state->activeTimer == timeoutTimer) {
+            state->activeTimer.clear();
+        }
+        if (proc->state() == QProcess::NotRunning) {
+            proc->deleteLater();
+        } else {
+            QObject::connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                             proc, &QObject::deleteLater);
+        }
+
+        if (state->destroyed || !state->owner || gen != state->generation) {
+            return;
+        }
+        state->inFlight = false;
+        if (state->owner->isSaveInFlight()) {
+            return;
+        }
+        state->owner->applySnapshot(snap);
+        if (callback && (!hasContext || !contextPtr.isNull())) {
+            callback(ok);
+        }
+    };
+
+    QObject::connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), proc,
+        [proc, settled, configPath, finalize](int exitCode, QProcess::ExitStatus exitStatus) {
+            if (*settled) return;
+            *settled = true;
+            ConfigSnapshot snap = defaultSnapshot();
+            bool ok = (exitStatus == QProcess::NormalExit && exitCode == 0 &&
+                       applyJsonBytesToSnapshot(proc->readAllStandardOutput(), snap));
+            if (!ok) {
+                ok = loadFallbackToSnapshot(configPath, snap);
+            }
+            finalize(ok, snap);
+        });
+
+    QObject::connect(proc, &QProcess::errorOccurred, proc,
+        [proc, settled, configPath, finalize](QProcess::ProcessError err) {
+            if (*settled) return;
+            if (err != QProcess::FailedToStart && proc->state() != QProcess::NotRunning) {
+                return;
+            }
+            *settled = true;
+            ConfigSnapshot snap = defaultSnapshot();
+            const bool ok = loadFallbackToSnapshot(configPath, snap);
+            finalize(ok, snap);
+        });
+
+    QObject::connect(timeoutTimer, &QTimer::timeout, timeoutTimer,
+        [proc, settled, configPath, finalize]() {
+            if (*settled) return;
+            *settled = true;
+            if (proc->state() != QProcess::NotRunning) {
+                QObject::connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                                 proc, &QObject::deleteLater);
+                proc->kill();
+            }
+            ConfigSnapshot snap = defaultSnapshot();
+            const bool ok = loadFallbackToSnapshot(configPath, snap);
+            finalize(ok, snap);
+        });
+
+    timeoutTimer->start(2500);
+    proc->start(findKonvertBinary(), {QStringLiteral("--dump-config-json")});
 }
 
 ConfigManager::ConfigSnapshot ConfigManager::captureSnapshot() const {
@@ -762,6 +975,9 @@ QByteArray ConfigManager::buildConfigJson() const {
 }
 
 bool ConfigManager::save() {
+    if (m_loadState) {
+        ++m_loadState->generation;
+    }
     if (isSaveInFlight()) {
         flushAsyncSaves(5000);
     }
@@ -891,6 +1107,9 @@ void ConfigManager::startAsyncProcess(const QSharedPointer<AsyncSaveState> &stat
 }
 
 void ConfigManager::saveAsync(QObject *context, std::function<void(bool)> callback) {
+    if (m_loadState) {
+        ++m_loadState->generation;
+    }
     if (!m_asyncState) {
         m_asyncState = QSharedPointer<AsyncSaveState>::create();
     }

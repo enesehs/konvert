@@ -18,6 +18,9 @@
 #include <QPixmap>
 #include <QTextBrowser>
 #include <QFontDatabase>
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDesktopServices>
 #include <QUrl>
 #include <QProcess>
@@ -38,10 +41,37 @@
 #include <cmath>
 
 #ifndef KONVERT_APP_VERSION
-#define KONVERT_APP_VERSION "v0.1-beta"
+#define KONVERT_APP_VERSION "v0.6.0"
 #endif
 
 #include "mainwindow_helpers.h"
+
+bool MainWindow::showItemInFileManager(const QString &filePath, const QString &dbusService) {
+    if (filePath.isEmpty() || !QFile::exists(filePath)) {
+        return false;
+    }
+
+    QDBusInterface fm(
+        dbusService,
+        QStringLiteral("/org/freedesktop/FileManager1"),
+        QStringLiteral("org.freedesktop.FileManager1"),
+        QDBusConnection::sessionBus()
+    );
+    fm.setTimeout(2000);
+    if (fm.isValid()) {
+        const QStringList uris = { QUrl::fromLocalFile(filePath).toString() };
+        const QDBusMessage reply = fm.call(QStringLiteral("ShowItems"), uris, QStringLiteral(""));
+        if (reply.type() == QDBusMessage::ReplyMessage) {
+            return true;
+        }
+    }
+
+    const QString parentDir = QFileInfo(filePath).dir().absolutePath();
+    if (!parentDir.isEmpty()) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(parentDir));
+    }
+    return false;
+}
 
 QWidget* MainWindow::createHistoryTab() {
     const QString lang = currentLanguage();
@@ -152,12 +182,8 @@ QWidget* MainWindow::createHistoryTab() {
     m_previewDolphinBtn->setIcon(QIcon::fromTheme("system-file-manager-symbolic"));
     m_previewDolphinBtn->setEnabled(false);
     connect(m_previewDolphinBtn, &QPushButton::clicked, this, [this]() {
-        if (!m_selectedOutputPath.isEmpty()) {
-            if (QFile::exists(m_selectedOutputPath)) {
-                if (!QProcess::startDetached("dolphin", {"--select", m_selectedOutputPath})) {
-                    QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m_selectedOutputPath).dir().absolutePath()));
-                }
-            }
+        if (!m_selectedOutputPath.isEmpty() && QFile::exists(m_selectedOutputPath)) {
+            showItemInFileManager(m_selectedOutputPath);
         }
     });
     btnRow->addWidget(m_previewDolphinBtn);
