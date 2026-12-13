@@ -109,6 +109,7 @@ pub fn parse_image_format(target: &str) -> Option<ImageFormat> {
         "png" => Some(ImageFormat::Png),
         "jpg" | "jpeg" => Some(ImageFormat::Jpeg),
         "webp" => Some(ImageFormat::WebP),
+        "gif" => Some(ImageFormat::Gif),
         "bmp" => Some(ImageFormat::Bmp),
         "ico" => Some(ImageFormat::Ico),
         "tiff" | "tif" => Some(ImageFormat::Tiff),
@@ -127,8 +128,9 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
         .to_lowercase();
 
     if ext == "jxl" {
+        let safe_input = crate::converter::sanitize_cli_path(input_path);
         let mut cmd = Command::new("djxl");
-        cmd.arg(input_path)
+        cmd.arg(&safe_input)
             .arg("-")
             .arg("--output_format")
             .arg("png");
@@ -150,7 +152,7 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
 
         image::load_from_memory(&output.stdout).with_context(|| "djxl çıktısı bellekten okunamadı")
     } else if ext == "svg" {
-        let safe_input = crate::converter::sanitize_cli_path(input_path);
+        let safe_input = crate::converter::im_input_arg(input_path);
         let mut magick_cmd = Command::new("magick");
         magick_cmd
             .arg("-background")
@@ -189,7 +191,7 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
         image::load_from_memory(&output.stdout)
             .with_context(|| "SVG raster çıktısı bellekten okunamadı")
     } else if ext == "heic" || ext == "heif" || ext == "avif" {
-        let safe_input = crate::converter::sanitize_cli_path(input_path);
+        let safe_input = crate::converter::im_input_arg(input_path);
         let mut magick_cmd = Command::new("magick");
         magick_cmd.arg(&safe_input).arg("-auto-orient").arg("png:-");
         let output = match crate::process::run_tracked_output(&mut magick_cmd) {
@@ -249,6 +251,22 @@ where
     Ok(img)
 }
 
+fn image_needs_orientation_bake(input_path: &Path) -> bool {
+    let Ok(file) = File::open(input_path) else {
+        return false;
+    };
+    let Ok(reader) = image::ImageReader::new(std::io::BufReader::new(file)).with_guessed_format()
+    else {
+        return false;
+    };
+    let Ok(mut decoder) = reader.into_decoder() else {
+        return false;
+    };
+    decoder
+        .orientation()
+        .is_ok_and(|o| o != image::metadata::Orientation::NoTransforms)
+}
+
 pub fn convert_image(
     input_path: &Path,
     target_ext: &str,
@@ -279,8 +297,9 @@ pub fn convert_image(
         let mut vectorized = false;
         if crate::deps::command_exists("potrace") {
             crate::process::wait_if_paused_or_cancelled()?;
-            let safe_input = crate::converter::sanitize_cli_path(input_path);
+            let safe_input = crate::converter::im_input_arg(input_path);
             let magick_args = [
+                "-auto-orient",
                 "-background",
                 "white",
                 "-alpha",
@@ -315,7 +334,7 @@ pub fn convert_image(
             if let Ok(mut m_child) = magick_child
                 && let Some(m_out) = m_child.stdout.take()
             {
-                let _m_guard = crate::process::register_running_child(m_child.id());
+                let m_guard = crate::process::register_running_child(m_child.id());
                 let mut p_cmd = Command::new("potrace");
                 p_cmd
                     .args(["-s", "-", "-o"])
@@ -325,13 +344,16 @@ pub fn convert_image(
                 crate::process::configure_tracked_command(&mut p_cmd);
                 let potrace_status = match p_cmd.spawn() {
                     Ok(mut p_child) => {
-                        let _p_guard = crate::process::register_running_child(p_child.id());
-                        p_child.wait()
+                        let p_guard = crate::process::register_running_child(p_child.id());
+                        let status = p_child.wait();
+                        drop(p_guard);
+                        status
                     }
                     Err(e) => Err(e),
                 };
 
                 let magick_ok = matches!(m_child.wait(), Ok(st) if st.success());
+                drop(m_guard);
                 let potrace_ok = matches!(potrace_status, Ok(st) if st.success());
                 if crate::process::is_job_cancelled() {
                     return Err(crate::process::cancelled_error());
@@ -351,8 +373,10 @@ pub fn convert_image(
         }
 
         if !vectorized {
+            let im_input = crate::converter::im_input_arg(input_path);
             let im_res = crate::converter::run_imagemagick(&[
-                input_path.as_os_str(),
+                im_input.as_os_str(),
+                std::ffi::OsStr::new("-auto-orient"),
                 pending.path().as_os_str(),
             ]);
 
@@ -389,8 +413,10 @@ pub fn convert_image(
     if target_lower == "heic" || target_lower == "heif" {
         let pending = crate::converter::PendingOutput::new(&output_path);
         let q_str = quality.unwrap_or(85).to_string();
+        let im_input = crate::converter::im_input_arg(input_path);
         let res = crate::converter::run_imagemagick(&[
-            input_path.as_os_str(),
+            im_input.as_os_str(),
+            std::ffi::OsStr::new("-auto-orient"),
             std::ffi::OsStr::new("-quality"),
             std::ffi::OsStr::new(&q_str),
             pending.path().as_os_str(),
@@ -415,8 +441,9 @@ pub fn convert_image(
             if !lossless {
                 let pending = crate::converter::PendingOutput::new(&output_path);
                 let q_str = quality.unwrap_or(82).to_string();
+                let im_input = crate::converter::im_input_arg(input_path);
                 let res = crate::converter::run_imagemagick(&[
-                    input_path.as_os_str(),
+                    im_input.as_os_str(),
                     std::ffi::OsStr::new("-auto-orient"),
                     std::ffi::OsStr::new("-quality"),
                     std::ffi::OsStr::new(&q_str),
@@ -440,18 +467,18 @@ pub fn convert_image(
         }
         ImageFormat::Png => {
             let img = open_dynamic_image(input_path)?;
-            crate::converter::write_file_atomic(&output_path, |writer| {
+            return write_atomic_with_post(&output_path, true, |writer| {
                 img.write_to(writer, ImageFormat::Png)
                     .with_context(|| format!("Görsel kaydedilemedi: {}", output_path.display()))?;
                 Ok(())
-            })?;
-            optimize_png_with_oxipng(&output_path);
+            });
         }
         ImageFormat::Ico => {
             let pending = crate::converter::PendingOutput::new(&output_path);
             let im_input = imagemagick_first_frame_arg(input_path);
             let res = crate::converter::run_imagemagick(&[
                 im_input.as_os_str(),
+                std::ffi::OsStr::new("-auto-orient"),
                 std::ffi::OsStr::new("-resize"),
                 std::ffi::OsStr::new("256x256>"),
                 pending.path().as_os_str(),
@@ -481,6 +508,7 @@ pub fn convert_image(
             let im_input = imagemagick_first_frame_arg(input_path);
             let res = crate::converter::run_imagemagick(&[
                 im_input.as_os_str(),
+                std::ffi::OsStr::new("-auto-orient"),
                 pending.path().as_os_str(),
             ]);
             match res {
@@ -527,21 +555,32 @@ pub fn convert_image(
 }
 
 fn imagemagick_first_frame_arg(input_path: &Path) -> std::ffi::OsString {
-    let sanitized = crate::converter::sanitize_cli_path(input_path);
+    let mut os = crate::converter::im_input_arg(input_path);
     let is_multiframe = input_path
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "gif" | "tif" | "tiff"));
-    let mut os = sanitized.into_os_string();
+        .is_some_and(|e| {
+            matches!(
+                e.to_ascii_lowercase().as_str(),
+                "gif" | "tif" | "tiff" | "ico"
+            )
+        });
     if is_multiframe {
         os.push("[0]");
     }
     os
 }
 
-fn optimize_png_with_oxipng(path: &Path) {
-    if !crate::deps::command_exists("oxipng") || crate::process::is_job_cancelled() {
-        return;
+fn optimize_png_with_oxipng(path: &Path) -> Result<()> {
+    optimize_png_with_oxipng_with(path, crate::process::global_job_control())
+}
+
+fn optimize_png_with_oxipng_with(path: &Path, ctrl: &crate::process::JobControl) -> Result<()> {
+    if ctrl.is_cancelled() {
+        return Err(crate::process::cancelled_error());
+    }
+    if !crate::deps::command_exists("oxipng") {
+        return Ok(());
     }
     let safe_path = crate::converter::sanitize_cli_path(path);
     let mut cmd = Command::new("oxipng");
@@ -549,7 +588,49 @@ fn optimize_png_with_oxipng(path: &Path) {
         .arg(&safe_path)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let _ = crate::process::run_tracked_status(&mut cmd);
+    if let Err(err) = crate::process::run_tracked_status_with(ctrl, &mut cmd)
+        && crate::process::is_cancelled_error(&err)
+    {
+        return Err(err);
+    }
+    Ok(())
+}
+
+fn write_atomic_with_post<F>(output_path: &Path, optimize_png: bool, write: F) -> Result<PathBuf>
+where
+    F: FnOnce(&mut std::io::BufWriter<File>) -> Result<()>,
+{
+    write_atomic_with_post_with(
+        output_path,
+        optimize_png,
+        crate::process::global_job_control(),
+        write,
+    )
+}
+
+fn write_atomic_with_post_with<F>(
+    output_path: &Path,
+    optimize_png: bool,
+    ctrl: &crate::process::JobControl,
+    write: F,
+) -> Result<PathBuf>
+where
+    F: FnOnce(&mut std::io::BufWriter<File>) -> Result<()>,
+{
+    use std::io::Write;
+
+    let pending = crate::converter::PendingOutput::new(output_path);
+    {
+        let file = File::create(pending.path())
+            .with_context(|| format!("Dosya oluşturulamadı: {}", pending.path().display()))?;
+        let mut writer = std::io::BufWriter::with_capacity(64 * 1024, file);
+        write(&mut writer)?;
+        writer.flush().context("Tampon diske yazılamadı")?;
+    }
+    if optimize_png {
+        optimize_png_with_oxipng_with(pending.path(), ctrl)?;
+    }
+    pending.commit()
 }
 
 /// Maps 1..=100 quality to libjxl Butteraugli distance (`-d`), matching
@@ -689,6 +770,21 @@ pub fn encode_webp_optimized(
     custom_output_dir: Option<&Path>,
     suffix: &str,
 ) -> Result<PathBuf> {
+    encode_webp_optimized_with(input_path, quality, custom_output_dir, suffix, |args| {
+        crate::converter::run_imagemagick(args)
+    })
+}
+
+fn encode_webp_optimized_with<R>(
+    input_path: &Path,
+    quality: Option<u8>,
+    custom_output_dir: Option<&Path>,
+    suffix: &str,
+    run_im: R,
+) -> Result<PathBuf>
+where
+    R: FnOnce(&[&std::ffi::OsStr]) -> Result<()>,
+{
     let output_path = claim_output_path(determine_suffixed_output_path(
         input_path,
         suffix,
@@ -699,8 +795,9 @@ pub fn encode_webp_optimized(
 
     let q_str = quality.unwrap_or(82).to_string();
     let pending = crate::converter::PendingOutput::new(&output_path);
-    let im_res = crate::converter::run_imagemagick(&[
-        input_path.as_os_str(),
+    let im_input = crate::converter::im_input_arg(input_path);
+    let im_res = run_im(&[
+        im_input.as_os_str(),
         std::ffi::OsStr::new("-auto-orient"),
         std::ffi::OsStr::new("-strip"),
         std::ffi::OsStr::new("-quality"),
@@ -727,9 +824,26 @@ pub fn encode_webp_optimized(
             "png" | "jpg" | "jpeg" | "tif" | "tiff" | "webp"
         )
     {
+        let (_guard, cwebp_input): (Option<TempFileGuard>, PathBuf) =
+            if image_needs_orientation_bake(input_path) {
+                static CWEBP_ORIENT_COUNTER: std::sync::atomic::AtomicUsize =
+                    std::sync::atomic::AtomicUsize::new(0);
+                let cnt = CWEBP_ORIENT_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let temp_png = std::env::temp_dir().join(format!(
+                    "konvert_cwebp_orient_{}_{}.png",
+                    std::process::id(),
+                    cnt
+                ));
+                let guard = TempFileGuard(temp_png.clone());
+                let img = open_dynamic_image(input_path)?;
+                img.save_with_format(&temp_png, ImageFormat::Png)?;
+                (Some(guard), temp_png)
+            } else {
+                (None, crate::converter::sanitize_cli_path(input_path))
+            };
         let mut cmd = Command::new("cwebp");
         cmd.args(["-q", &q_str, "-mt"])
-            .arg(crate::converter::sanitize_cli_path(input_path))
+            .arg(&cwebp_input)
             .arg("-o")
             .arg(pending.path())
             .stdout(Stdio::null())
@@ -803,8 +917,9 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
 
     // ImageMagick ile -auto-orient uygulayarak EXIF yönünü piksele göm, ardından tüm etiketleri temizle!
     let pending = crate::converter::PendingOutput::new(&output_path);
+    let im_input = crate::converter::im_input_arg(input_path);
     let im_res = crate::converter::run_imagemagick(&[
-        input_path.as_os_str(),
+        im_input.as_os_str(),
         std::ffi::OsStr::new("-auto-orient"),
         std::ffi::OsStr::new("-strip"),
         pending.path().as_os_str(),
@@ -816,7 +931,7 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
     }
     if im_res.is_ok() && pending.path().exists() {
         if ext == "png" {
-            optimize_png_with_oxipng(pending.path());
+            optimize_png_with_oxipng(pending.path())?;
         }
         return pending.commit();
     }
@@ -826,7 +941,7 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
         bail!("Desteklenmeyen hedef formatı: .{}", ext);
     };
     let img = open_dynamic_image(input_path)?;
-    crate::converter::write_file_atomic(&output_path, |writer| {
+    write_atomic_with_post(&output_path, fmt == ImageFormat::Png, |writer| {
         match fmt {
             ImageFormat::Jpeg => {
                 let rgb = flatten_to_rgb8(&img);
@@ -840,9 +955,6 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
         }
         Ok(())
     })?;
-    if fmt == ImageFormat::Png {
-        optimize_png_with_oxipng(&output_path);
-    }
 
     Ok(output_path)
 }
@@ -874,13 +986,22 @@ pub fn resize_image(
             crate::converter::ResizeSpec::Fit720p => "1280x720>".to_string(),
         };
         let pending = crate::converter::PendingOutput::new(&output_path);
-        let im_res = crate::converter::run_imagemagick(&[
-            input_path.as_os_str(),
-            std::ffi::OsStr::new("-auto-orient"),
-            std::ffi::OsStr::new("-resize"),
-            std::ffi::OsStr::new(&im_resize_arg),
-            pending.path().as_os_str(),
-        ]);
+        let im_input = crate::converter::im_input_arg(input_path);
+        let mut im_args: Vec<std::ffi::OsString> = vec![
+            im_input,
+            std::ffi::OsStr::new("-auto-orient").to_os_string(),
+        ];
+        if out_ext == "gif" {
+            im_args.push(std::ffi::OsStr::new("-coalesce").to_os_string());
+        }
+        im_args.push(std::ffi::OsStr::new("-resize").to_os_string());
+        im_args.push(std::ffi::OsStr::new(&im_resize_arg).to_os_string());
+        if out_ext == "gif" {
+            im_args.push(std::ffi::OsStr::new("-layers").to_os_string());
+            im_args.push(std::ffi::OsStr::new("Optimize").to_os_string());
+        }
+        im_args.push(pending.path().as_os_str().to_os_string());
+        let im_res = crate::converter::run_imagemagick(&im_args);
         if let Err(ref err) = im_res
             && crate::process::is_cancelled_error(err)
         {
@@ -915,7 +1036,7 @@ pub fn resize_image(
     let Some(fmt) = parse_image_format(out_ext) else {
         bail!("Desteklenmeyen hedef formatı: .{}", out_ext);
     };
-    crate::converter::write_file_atomic(&output_path, |writer| {
+    write_atomic_with_post(&output_path, fmt == ImageFormat::Png, |writer| {
         match fmt {
             ImageFormat::Jpeg => {
                 let rgb = flatten_to_rgb8(&resized);
@@ -929,9 +1050,6 @@ pub fn resize_image(
         }
         Ok(())
     })?;
-    if fmt == ImageFormat::Png {
-        optimize_png_with_oxipng(&output_path);
-    }
 
     Ok(output_path)
 }
@@ -959,7 +1077,7 @@ fn write_dynamic_image_to_path(
     let Some(fmt) = parse_image_format(out_ext) else {
         bail!("Desteklenmeyen hedef formatı: .{}", out_ext);
     };
-    crate::converter::write_file_atomic(output_path, |writer| {
+    write_atomic_with_post(output_path, fmt == ImageFormat::Png, |writer| {
         match fmt {
             ImageFormat::Jpeg => {
                 let rgb = flatten_to_rgb8(img);
@@ -973,9 +1091,6 @@ fn write_dynamic_image_to_path(
         }
         Ok(())
     })?;
-    if fmt == ImageFormat::Png {
-        optimize_png_with_oxipng(output_path);
-    }
     Ok(())
 }
 
@@ -988,6 +1103,28 @@ fn transform_image_with_im_fallback<F>(
 ) -> Result<PathBuf>
 where
     F: FnOnce(DynamicImage) -> DynamicImage,
+{
+    transform_image_with_im_runner(
+        input_path,
+        suffix,
+        custom_output_dir,
+        im_op_args,
+        |args| crate::converter::run_imagemagick(args),
+        in_memory_op,
+    )
+}
+
+fn transform_image_with_im_runner<F, R>(
+    input_path: &Path,
+    suffix: &str,
+    custom_output_dir: Option<&Path>,
+    im_op_args: &[&str],
+    run_im: R,
+    in_memory_op: F,
+) -> Result<PathBuf>
+where
+    F: FnOnce(DynamicImage) -> DynamicImage,
+    R: FnOnce(&[std::ffi::OsString]) -> Result<()>,
 {
     let ext = input_path
         .extension()
@@ -1004,9 +1141,12 @@ where
     ));
     ensure_parent_dir(&output_path)?;
 
-    if matches!(ext.as_str(), "svg" | "heic" | "heif" | "jxl" | "avif") {
+    if matches!(
+        ext.as_str(),
+        "svg" | "heic" | "heif" | "jxl" | "avif" | "gif" | "webp"
+    ) {
         let pending = crate::converter::PendingOutput::new(&output_path);
-        let safe_input = crate::converter::sanitize_cli_path(input_path);
+        let safe_input = crate::converter::im_input_arg(input_path);
         let mut args: Vec<std::ffi::OsString> = Vec::new();
         if ext == "svg" {
             args.push(std::ffi::OsStr::new("-background").to_os_string());
@@ -1014,24 +1154,44 @@ where
             args.push(std::ffi::OsStr::new("-density").to_os_string());
             args.push(std::ffi::OsStr::new("300").to_os_string());
         }
-        args.push(safe_input.into_os_string());
+        args.push(safe_input);
         args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
+        if ext == "gif" {
+            args.push(std::ffi::OsStr::new("-coalesce").to_os_string());
+        }
         for a in im_op_args {
             args.push(std::ffi::OsStr::new(a).to_os_string());
         }
+        if ext == "gif" {
+            args.push(std::ffi::OsStr::new("-layers").to_os_string());
+            args.push(std::ffi::OsStr::new("Optimize").to_os_string());
+        }
         args.push(pending.path().as_os_str().to_os_string());
 
-        let im_res = crate::converter::run_imagemagick(&args);
-        if let Err(ref err) = im_res
-            && crate::process::is_cancelled_error(err)
-        {
-            return Err(crate::process::cancelled_error());
-        }
-        if im_res.is_ok() && pending.path().exists() {
-            return pending.commit();
-        }
-        if ext != "jxl" && ext != "avif" {
-            return Err(im_res.unwrap_err());
+        let im_res = run_im(&args);
+        match im_res {
+            Ok(()) if pending.path().exists() => {
+                if out_ext == "png" {
+                    optimize_png_with_oxipng(pending.path())?;
+                }
+                return pending.commit();
+            }
+            Ok(()) => {
+                if matches!(ext.as_str(), "svg" | "heic" | "heif") {
+                    bail!(
+                        "ImageMagick çıktı dosyasını oluşturamadı: {}",
+                        output_path.display()
+                    );
+                }
+            }
+            Err(err) => {
+                if crate::process::is_cancelled_error(&err) {
+                    return Err(err);
+                }
+                if matches!(ext.as_str(), "svg" | "heic" | "heif") {
+                    return Err(err);
+                }
+            }
         }
     }
 
@@ -1154,9 +1314,11 @@ pub fn decode_qr_image(input_path: &Path) -> Result<String> {
 }
 
 fn build_gs_merge_command(inputs: &[PathBuf], output_path: &Path) -> Command {
+    let safe_out = crate::converter::sanitize_cli_path(output_path);
+    let out_escaped = safe_out.to_string_lossy().replace('%', "%%");
     let mut cmd = Command::new("gs");
     cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"]);
-    cmd.arg(format!("-sOutputFile={}", output_path.display()));
+    cmd.arg(format!("-sOutputFile={}", out_escaped));
     cmd.arg("-f");
     for pdf in inputs {
         cmd.arg(crate::converter::sanitize_cli_path(pdf));
@@ -1236,12 +1398,12 @@ pub fn merge_images_to_pdf(
         let _guard = TempChunkDir(temp_path.clone());
 
         let mut chunk_pdfs = Vec::new();
-        for (i, chunk) in safe_images.chunks(50).enumerate() {
+        for (i, chunk) in images.chunks(50).enumerate() {
             crate::process::wait_if_paused_or_cancelled()?;
             let chunk_pdf = temp_path.join(format!("chunk_{:04}.pdf", i));
             let mut chunk_args: Vec<std::ffi::OsString> = chunk
                 .iter()
-                .map(|img| img.as_os_str().to_os_string())
+                .map(|img| crate::converter::im_input_arg(img))
                 .collect();
             chunk_args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
             chunk_args.push(chunk_pdf.as_os_str().to_os_string());
@@ -1270,7 +1432,7 @@ pub fn merge_images_to_pdf(
         } else {
             let mut final_args: Vec<std::ffi::OsString> = chunk_pdfs
                 .iter()
-                .map(|p| p.as_os_str().to_os_string())
+                .map(|p| crate::converter::im_input_arg(p))
                 .collect();
             final_args.push(pending.path().as_os_str().to_os_string());
             crate::converter::run_imagemagick(&final_args).map_err(|e| {
@@ -1284,36 +1446,44 @@ pub fn merge_images_to_pdf(
         return pending.commit();
     }
 
-    let mut args: Vec<std::ffi::OsString> = safe_images
+    let mut args: Vec<std::ffi::OsString> = images
         .iter()
-        .map(|img| img.as_os_str().to_os_string())
+        .map(|img| crate::converter::im_input_arg(img))
         .collect();
     args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
     args.push(pending.path().as_os_str().to_os_string());
 
-    crate::converter::run_imagemagick(&args)
-        .with_context(|| "Görseller PDF olarak birleştirilemedi")?;
+    crate::converter::run_imagemagick(&args).map_err(|e| {
+        if crate::process::is_cancelled_error(&e) {
+            e
+        } else {
+            e.context("Görseller PDF olarak birleştirilemedi")
+        }
+    })?;
 
     pending.commit()
 }
 
 pub fn image_to_pdf(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
-    let target_dir = get_output_dir(input_path, custom_output_dir);
-    let stem = input_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("image");
-    let output_path = claim_output_path(target_dir.join(format!("{}.pdf", stem)));
+    let output_path =
+        claim_output_path(determine_output_path(input_path, "pdf", custom_output_dir));
     ensure_parent_dir(&output_path)?;
 
     let pending = crate::converter::PendingOutput::new(&output_path);
+    let im_input = crate::converter::im_input_arg(input_path);
     let args = [
-        input_path.as_os_str().to_os_string(),
+        im_input,
         std::ffi::OsStr::new("-auto-orient").to_os_string(),
         pending.path().as_os_str().to_os_string(),
     ];
 
-    crate::converter::run_imagemagick(&args).with_context(|| "Görsel PDF'e dönüştürülemedi")?;
+    crate::converter::run_imagemagick(&args).map_err(|e| {
+        if crate::process::is_cancelled_error(&e) {
+            e
+        } else {
+            e.context("Görsel PDF'e dönüştürülemedi")
+        }
+    })?;
 
     pending.commit()
 }
@@ -1351,9 +1521,11 @@ pub fn compress_image_to_size(
         .unwrap_or("jpg")
         .to_lowercase();
 
-    // Kayıpsız formatlar kaliteyle küçülmez; hedef küçükse WebP formatına geç
-    let target_ext = if matches!(ext.as_str(), "png" | "bmp" | "tiff" | "tif" | "qoi")
-        && current_bytes > target_bytes
+    // Kayıpsız / vektör / palet formatları kaliteyle küçülmez; hedef küçükse WebP formatına geç
+    let target_ext = if matches!(
+        ext.as_str(),
+        "png" | "bmp" | "tiff" | "tif" | "qoi" | "svg" | "ico" | "gif"
+    ) && current_bytes > target_bytes
     {
         "webp"
     } else {
@@ -1376,15 +1548,20 @@ pub fn compress_image_to_size(
 
     let pending = crate::converter::PendingOutput::new(&output_path);
     let mut first_error: Option<anyhow::Error> = None;
-    let mut last_reached_size: u64 = 0;
+    let mut min_reached_size: Option<u64> = None;
 
     let mut try_encode =
         |scale: Option<&str>, quality: Option<u8>, define: Option<&str>| -> Option<u64> {
-            let mut args: Vec<std::ffi::OsString> = vec![
-                input_path.as_os_str().to_os_string(),
-                std::ffi::OsStr::new("-auto-orient").to_os_string(),
-                std::ffi::OsStr::new("-strip").to_os_string(),
-            ];
+            let mut args: Vec<std::ffi::OsString> = Vec::new();
+            if ext == "svg" {
+                args.push(std::ffi::OsStr::new("-background").to_os_string());
+                args.push(std::ffi::OsStr::new("none").to_os_string());
+                args.push(std::ffi::OsStr::new("-density").to_os_string());
+                args.push(std::ffi::OsStr::new("300").to_os_string());
+            }
+            args.push(imagemagick_first_frame_arg(input_path));
+            args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
+            args.push(std::ffi::OsStr::new("-strip").to_os_string());
             if let Some(sc) = scale {
                 args.push(std::ffi::OsStr::new("-resize").to_os_string());
                 args.push(std::ffi::OsStr::new(sc).to_os_string());
@@ -1402,8 +1579,9 @@ pub fn compress_image_to_size(
             match crate::converter::run_imagemagick(&args) {
                 Ok(()) => match fs::metadata(pending.path()) {
                     Ok(meta) if meta.len() > 0 => {
-                        last_reached_size = meta.len();
-                        Some(meta.len())
+                        let len = meta.len();
+                        min_reached_size = Some(min_reached_size.map_or(len, |prev| prev.min(len)));
+                        Some(len)
                     }
                     _ => None,
                 },
@@ -1489,10 +1667,7 @@ pub fn compress_image_to_size(
     if crate::process::is_job_cancelled() {
         return Err(crate::process::cancelled_error());
     }
-    let reached_size = fs::metadata(pending.path())
-        .map(|m| m.len())
-        .unwrap_or(0)
-        .max(last_reached_size);
+    let reached_size = min_reached_size.unwrap_or(0);
     drop(pending);
     if reached_size == 0
         && let Some(err) = first_error
@@ -1943,6 +2118,508 @@ mod tests {
         let blank_path = dir.join("blank.png");
         DynamicImage::new_rgb8(64, 64).save(&blank_path).unwrap();
         assert!(decode_qr_image(&blank_path).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_imagemagick_first_frame_arg_escapes_globs_before_frame_zero() {
+        assert_eq!(
+            imagemagick_first_frame_arg(Path::new("photo [1].jpg")),
+            std::ffi::OsString::from("./photo \\[1\\].jpg")
+        );
+        assert_eq!(
+            imagemagick_first_frame_arg(Path::new("photo [1].gif")),
+            std::ffi::OsString::from("./photo \\[1\\].gif[0]")
+        );
+        assert_eq!(
+            imagemagick_first_frame_arg(Path::new("scan?.ico")),
+            std::ffi::OsString::from("./scan\\?.ico[0]")
+        );
+        assert_eq!(
+            imagemagick_first_frame_arg(Path::new("-out.png")),
+            std::ffi::OsString::from("./-out.png")
+        );
+        assert_eq!(
+            imagemagick_first_frame_arg(Path::new("out:2026.png")),
+            std::ffi::OsString::from("./out:2026.png")
+        );
+    }
+
+    #[test]
+    fn test_special_filenames_photo_bracket_scan_question_dash_and_colon() {
+        let dir = unique_test_dir("special_names");
+        let names = ["photo [1].jpg", "scan?.png", "-out.png", "out:2026.png"];
+
+        for name in names {
+            let src = dir.join(name);
+            let mut img = image::RgbImage::new(24, 16);
+            for p in img.pixels_mut() {
+                *p = image::Rgb([12, 120, 220]);
+            }
+            let fmt = if name.ends_with(".jpg") {
+                ImageFormat::Jpeg
+            } else {
+                ImageFormat::Png
+            };
+            DynamicImage::ImageRgb8(img)
+                .save_with_format(&src, fmt)
+                .unwrap();
+
+            let webp_out = convert_image(&src, "webp", Some(80), false, None).unwrap();
+            assert!(webp_out.exists(), "webp output missing for {name}");
+            let decoded = image::open(&webp_out).unwrap();
+            assert_eq!(decoded.dimensions(), (24, 16));
+
+            if name.ends_with(".jpg") {
+                let png_out = convert_image(&src, "png", None, false, None).unwrap();
+                assert!(png_out.exists(), "png output missing for {name}");
+            }
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_gs_percent_dir_safety_command_and_merge() {
+        let cmd = build_gs_merge_command(
+            &[PathBuf::from("-dNOSAFER"), PathBuf::from("50% off/doc.pdf")],
+            Path::new("/tmp/50% off/-out:2026.pdf"),
+        );
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(args.contains(&"-sOutputFile=/tmp/50%% off/-out:2026.pdf".to_string()));
+        assert!(args.contains(&"./50% off/doc.pdf".to_string()));
+
+        let rel_cmd = build_gs_merge_command(&[PathBuf::from("a.pdf")], Path::new("-out.pdf"));
+        let rel_args: Vec<String> = rel_cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(rel_args.contains(&"-sOutputFile=./-out.pdf".to_string()));
+
+        if crate::deps::command_exists("gs") && crate::deps::imagemagick_available() {
+            let root = unique_test_dir("gs_pct_dir");
+            let pct_dir = root.join("50% off");
+            fs::create_dir_all(&pct_dir).unwrap();
+            let img1 = pct_dir.join("a.png");
+            let img2 = pct_dir.join("b.png");
+            DynamicImage::new_rgb8(16, 16).save(&img1).unwrap();
+            DynamicImage::new_rgb8(16, 16).save(&img2).unwrap();
+            let pdf1 = image_to_pdf(&img1, None).unwrap();
+            let pdf2 = image_to_pdf(&img2, None).unwrap();
+            let merged = merge_images_to_pdf(&[pdf1, pdf2], None).unwrap();
+            assert!(merged.exists());
+            assert_eq!(merged.parent(), Some(pct_dir.as_path()));
+            let _ = fs::remove_dir_all(&root);
+        }
+    }
+
+    #[test]
+    fn test_gif_rotate_and_flip_preserves_frames_and_dimensions() {
+        let dir = unique_test_dir("gif_rot_flip");
+        let gif_path = dir.join("anim.gif");
+        {
+            let file = File::create(&gif_path).unwrap();
+            let mut enc = image::codecs::gif::GifEncoder::new(file);
+            for color in [[255u8, 0, 0, 255], [0, 0, 255, 255]] {
+                let mut rgba = image::RgbaImage::from_pixel(20, 10, image::Rgba(color));
+                rgba.put_pixel(0, 0, image::Rgba([0, 255, 0, 255]));
+                enc.encode_frame(image::Frame::new(rgba)).unwrap();
+            }
+        }
+
+        let rotated = rotate_image(&gif_path, crate::converter::RotateAngle::Deg90, None).unwrap();
+        assert!(rotated.exists());
+        assert_eq!(rotated.extension().and_then(|e| e.to_str()), Some("gif"));
+        let decoded = image::open(&rotated).unwrap();
+        assert_eq!(decoded.dimensions(), (10, 20));
+        if crate::deps::imagemagick_available() {
+            use image::AnimationDecoder;
+            let dec = image::codecs::gif::GifDecoder::new(std::io::BufReader::new(
+                File::open(&rotated).unwrap(),
+            ))
+            .unwrap();
+            let frames: Vec<_> = dec.into_frames().collect_frames().unwrap();
+            assert_eq!(frames.len(), 2);
+            assert_eq!(frames[0].buffer().dimensions(), (10, 20));
+            assert_eq!(frames[1].buffer().dimensions(), (10, 20));
+        }
+
+        let flipped = flip_image(&gif_path, crate::converter::FlipAxis::Horizontal, None).unwrap();
+        assert!(flipped.exists());
+        assert_eq!(image::open(&flipped).unwrap().dimensions(), (20, 10));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_lossy_webp_rotate_stays_lossy_when_imagemagick_present() {
+        if !crate::deps::imagemagick_available() {
+            return;
+        }
+        let dir = unique_test_dir("webp_lossy_rot");
+        let src_png = dir.join("noise.png");
+        let mut img = image::RgbImage::new(160, 80);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            let v = ((x.wrapping_mul(73) ^ y.wrapping_mul(197)) % 256) as u8;
+            *px = image::Rgb([v, v.wrapping_mul(3), v.wrapping_add(40)]);
+        }
+        DynamicImage::ImageRgb8(img).save(&src_png).unwrap();
+
+        let lossy_webp = convert_image(&src_png, "webp", Some(75), false, None).unwrap();
+        let lossless_webp = dir.join("lossless_ref.webp");
+        image::open(&src_png)
+            .unwrap()
+            .save_with_format(&lossless_webp, ImageFormat::WebP)
+            .unwrap();
+
+        let rotated =
+            rotate_image(&lossy_webp, crate::converter::RotateAngle::Deg90, None).unwrap();
+        assert_eq!(image::open(&rotated).unwrap().dimensions(), (80, 160));
+        let rot_len = fs::metadata(&rotated).unwrap().len();
+        let lossless_len = fs::metadata(&lossless_webp).unwrap().len();
+        assert!(
+            rot_len < lossless_len,
+            "rotated lossy WebP ({rot_len} B) should be smaller than lossless ref ({lossless_len} B)"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_exif_orientation_preserved_across_bmp_ico_webp() {
+        let dir = unique_test_dir("exif_orient");
+        let jpg_path = dir.join("portrait_exif.jpg");
+        let bytes = jpeg_with_exif_orientation(120, 60, 6);
+        fs::write(&jpg_path, &bytes).unwrap();
+
+        assert!(image_needs_orientation_bake(&jpg_path));
+
+        for target in ["bmp", "ico", "webp"] {
+            let out = convert_image(&jpg_path, target, Some(80), false, None).unwrap();
+            assert!(out.exists(), "output missing for {target}");
+            let dims = image::open(&out).unwrap().dimensions();
+            assert_eq!(dims, (60, 120), "EXIF orientation lost for {target}");
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_image_to_pdf_honors_naming_mode_append() {
+        if !crate::deps::imagemagick_available() {
+            return;
+        }
+        let dir = unique_test_dir("pdf_append");
+        let src = dir.join("photo.png");
+        DynamicImage::new_rgb8(16, 16).save(&src).unwrap();
+
+        let _guard = crate::converter::enter_output_policy(crate::converter::OutputPolicy {
+            naming: crate::converter::NamingMode::Append,
+            ..Default::default()
+        });
+        let out = image_to_pdf(&src, None).unwrap();
+        assert_eq!(
+            out.file_name().and_then(|n| n.to_str()),
+            Some("photo.png.pdf")
+        );
+        assert!(out.exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_compress_image_to_size_svg_ico_gif_and_min_tracking() {
+        if !crate::deps::imagemagick_available() {
+            return;
+        }
+        let dir = unique_test_dir("target_size_formats");
+
+        // SVG with large XML payload (~8 KB) -> compressed to WebP under 2000 bytes
+        let svg_path = dir.join("vector.svg");
+        let padding = "svg-metadata ".repeat(600);
+        let svg_body = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\">\
+             <desc>{}</desc><rect width=\"64\" height=\"64\" fill=\"#ff0000\"/></svg>",
+            padding
+        );
+        fs::write(&svg_path, svg_body).unwrap();
+        let svg_res = compress_image_to_size(&svg_path, 2000, None).unwrap();
+        assert_eq!(svg_res.extension().and_then(|e| e.to_str()), Some("webp"));
+        assert!(fs::metadata(&svg_res).unwrap().len() <= 2000);
+
+        // Animated GIF -> WebP using [0] frame selection
+        let gif_path = dir.join("anim.gif");
+        {
+            let file = File::create(&gif_path).unwrap();
+            let mut enc = image::codecs::gif::GifEncoder::new(file);
+            for c in 0..8u8 {
+                let mut rgba = image::RgbaImage::new(64, 64);
+                for (x, y, px) in rgba.enumerate_pixels_mut() {
+                    *px = image::Rgba([
+                        ((x + c as u32 * 17) % 256) as u8,
+                        ((y * 3) % 256) as u8,
+                        128,
+                        255,
+                    ]);
+                }
+                enc.encode_frame(image::Frame::new(rgba)).unwrap();
+            }
+        }
+        let gif_orig_len = fs::metadata(&gif_path).unwrap().len();
+        let gif_target = (gif_orig_len / 2).max(500);
+        let gif_res = compress_image_to_size(&gif_path, gif_target, None).unwrap();
+        assert_eq!(gif_res.extension().and_then(|e| e.to_str()), Some("webp"));
+        assert!(fs::metadata(&gif_res).unwrap().len() <= gif_target);
+
+        // ICO -> WebP
+        let ico_path = dir.join("icon.ico");
+        let mut ico_img = image::RgbaImage::new(64, 64);
+        for (x, y, px) in ico_img.enumerate_pixels_mut() {
+            *px = image::Rgba([(x * 4) as u8, (y * 4) as u8, 200, 255]);
+        }
+        DynamicImage::ImageRgba8(ico_img)
+            .save_with_format(&ico_path, ImageFormat::Ico)
+            .unwrap();
+        let ico_orig_len = fs::metadata(&ico_path).unwrap().len();
+        let ico_target = (ico_orig_len / 2).max(400);
+        let ico_res = compress_image_to_size(&ico_path, ico_target, None).unwrap();
+        assert_eq!(ico_res.extension().and_then(|e| e.to_str()), Some("webp"));
+        assert!(fs::metadata(&ico_res).unwrap().len() <= ico_target);
+
+        // Impossible tiny target (1 byte) must fail cleanly reporting a reachable min size
+        let noisy_jpg = dir.join("noisy.jpg");
+        let mut noisy = image::RgbImage::new(80, 80);
+        for (x, y, px) in noisy.enumerate_pixels_mut() {
+            *px = image::Rgb([
+                ((x * 37 + y * 13) % 256) as u8,
+                ((x * 19 + y * 53) % 256) as u8,
+                ((x * 11 + y * 97) % 256) as u8,
+            ]);
+        }
+        DynamicImage::ImageRgb8(noisy)
+            .save_with_format(&noisy_jpg, ImageFormat::Jpeg)
+            .unwrap();
+        let err = compress_image_to_size(&noisy_jpg, 1, None).unwrap_err();
+        let err_str = err.to_string();
+        assert!(
+            !err_str.contains("0 B"),
+            "minimum size tracking reported 0 B: {err_str}"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    static PATH_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[cfg(unix)]
+    struct PathGuard(Option<std::ffi::OsString>);
+
+    #[cfg(unix)]
+    impl Drop for PathGuard {
+        fn drop(&mut self) {
+            // SAFETY: Tests holding PATH_TEST_LOCK serialize PATH mutations.
+            unsafe {
+                match &self.0 {
+                    Some(val) => std::env::set_var("PATH", val),
+                    None => std::env::remove_var("PATH"),
+                }
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    fn prepend_stub_bin(stub_dir: &Path) -> PathGuard {
+        let orig = std::env::var_os("PATH");
+        let mut new_path = std::ffi::OsString::from(stub_dir.as_os_str());
+        if let Some(ref existing) = orig {
+            new_path.push(":");
+            new_path.push(existing);
+        }
+        // SAFETY: Tests holding PATH_TEST_LOCK serialize PATH mutations.
+        unsafe {
+            std::env::set_var("PATH", &new_path);
+        }
+        PathGuard(orig)
+    }
+
+    #[cfg(unix)]
+    fn write_exec_script(path: &Path, body: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::write(path, body).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_oxipng_runs_before_commit_and_propagates_cancellation() {
+        let _lock = PATH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = unique_test_dir("oxipng_stub");
+        let stub_dir = dir.join("bin");
+        fs::create_dir_all(&stub_dir).unwrap();
+
+        let final_out = dir.join("sample.png");
+        let marker_file = dir.join("oxipng_seen_arg.txt");
+        let stub_script = stub_dir.join("oxipng");
+        write_exec_script(
+            &stub_script,
+            &format!(
+                "#!/bin/sh\n\
+                 target=\"\"\n\
+                 for arg in \"$@\"; do target=\"$arg\"; done\n\
+                 case \"$target\" in\n\
+                   *sample.png*)\n\
+                     if [ -e \"{final}\" ]; then\n\
+                       echo \"COMMITTED_EARLY\" > \"{marker}\"\n\
+                       exit 2\n\
+                     fi\n\
+                     printf '%s' \"$target\" > \"{marker}\"\n\
+                     ;;\n\
+                 esac\n\
+                 exit 0\n",
+                final = final_out.display(),
+                marker = marker_file.display(),
+            ),
+        );
+
+        let _path_guard = prepend_stub_bin(&stub_dir);
+
+        // 1. Pre-commit verification via convert_image (JPG -> PNG)
+        let src_jpg = dir.join("sample.jpg");
+        DynamicImage::new_rgb8(12, 12)
+            .save_with_format(&src_jpg, ImageFormat::Jpeg)
+            .unwrap();
+        let committed = convert_image(&src_jpg, "png", None, false, None).unwrap();
+        assert_eq!(committed, final_out);
+        assert!(committed.exists());
+        let recorded_arg = fs::read_to_string(&marker_file).unwrap();
+        assert_ne!(recorded_arg, "COMMITTED_EARLY");
+        assert!(
+            recorded_arg.contains(".konvert-tmp-"),
+            "oxipng must run on staging path before commit, got: {recorded_arg}"
+        );
+
+        // 2. Cancellation propagation verification using isolated JobControl
+        let cancel_out = dir.join("cancelled.png");
+        let started_marker = dir.join("oxipng_started.txt");
+        write_exec_script(
+            &stub_script,
+            &format!(
+                "#!/bin/sh\n\
+                 touch \"{started}\"\n\
+                 sleep 2\n\
+                 exit 0\n",
+                started = started_marker.display(),
+            ),
+        );
+
+        let ctrl = crate::process::JobControl::new();
+        let ctrl_clone = ctrl.clone();
+        let started_clone = started_marker.clone();
+        let canceller = std::thread::spawn(move || {
+            for _ in 0..200 {
+                if started_clone.exists() {
+                    ctrl_clone.request_cancel();
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            ctrl_clone.request_cancel();
+        });
+
+        let err = write_atomic_with_post_with(&cancel_out, true, &ctrl, |writer| {
+            DynamicImage::new_rgb8(8, 8)
+                .write_to(writer, ImageFormat::Png)
+                .map_err(anyhow::Error::from)
+        })
+        .unwrap_err();
+        canceller.join().unwrap();
+
+        assert!(
+            crate::process::is_cancelled_error(&err),
+            "expected JobCancelledError, got: {err:#}"
+        );
+        assert!(
+            !cancel_out.exists(),
+            "cancelled PNG optimization must not commit output"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_rotate_missing_output_does_not_panic() {
+        let dir = unique_test_dir("rotate_no_panic");
+        let fake_heic = dir.join("photo.heic");
+        fs::write(&fake_heic, b"dummy").unwrap();
+        let res = transform_image_with_im_runner(
+            &fake_heic,
+            "rotated_90",
+            None,
+            &["-rotate", "90"],
+            |_| Ok(()),
+            |img| img.rotate90(),
+        );
+        assert!(
+            res.is_err(),
+            "missing output after ok status must return clean Err without panicking"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_encode_webp_cwebp_fallback_bakes_exif_orientation() {
+        let _lock = PATH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = unique_test_dir("cwebp_orient");
+        let stub_dir = dir.join("bin");
+        fs::create_dir_all(&stub_dir).unwrap();
+
+        let captured_dims = dir.join("cwebp_input_dims.png");
+        let stub_cwebp = stub_dir.join("cwebp");
+        // Stub cwebp records input path and copies a valid dummy WebP output
+        write_exec_script(
+            &stub_cwebp,
+            &format!(
+                "#!/bin/sh\n\
+                 in_file=\"\"\n\
+                 out_file=\"\"\n\
+                 prev=\"\"\n\
+                 for arg in \"$@\"; do\n\
+                   if [ \"$prev\" = \"-o\" ]; then\n\
+                     out_file=\"$arg\"\n\
+                   elif [ \"$prev\" != \"-q\" ] && [ \"$arg\" != \"-q\" ] && [ \"$arg\" != \"-mt\" ] && [ \"$arg\" != \"-o\" ]; then\n\
+                     in_file=\"$arg\"\n\
+                   fi\n\
+                   prev=\"$arg\"\n\
+                 done\n\
+                 cp \"$in_file\" \"{copied}\"\n\
+                 printf 'RIFF\\x00\\x00\\x00\\x00WEBP' > \"$out_file\"\n\
+                 exit 0\n",
+                copied = captured_dims.display(),
+            ),
+        );
+        let _path_guard = prepend_stub_bin(&stub_dir);
+
+        let jpg_path = dir.join("portrait.jpg");
+        fs::write(&jpg_path, jpeg_with_exif_orientation(120, 60, 6)).unwrap();
+
+        let out = encode_webp_optimized_with(&jpg_path, Some(82), None, "compressed", |_| {
+            bail!("simulated missing imagemagick")
+        })
+        .unwrap();
+        assert!(out.exists());
+        let cwebp_received = image::open(&captured_dims).unwrap();
+        assert_eq!(
+            cwebp_received.dimensions(),
+            (60, 120),
+            "cwebp fallback must receive EXIF-oriented pixels"
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }
