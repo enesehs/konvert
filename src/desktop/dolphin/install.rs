@@ -28,8 +28,7 @@ pub(super) const SYSTEM_DOLPHIN_PLUGIN_PATHS: &[&str] = &[
     "/usr/local/lib/aarch64-linux-gnu/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
 ];
 
-const SYSTEM_LEGACY_SERVICE_MENU_SENTINEL: &str =
-    "/usr/share/kio/servicemenus/konvert_photos.desktop";
+pub(crate) const SYSTEM_SERVICE_MENUS_DIR: &str = "/usr/share/kio/servicemenus";
 
 fn is_konvert_desktop_file(name: &str) -> bool {
     (name.starts_with("konvert_") || name.starts_with("konvert-") || name == "konvert.desktop")
@@ -124,8 +123,23 @@ pub(crate) fn find_inactive_user_dolphin_plugin_path() -> Option<PathBuf> {
         .find(|plugin_so| plugin_so.is_file())
 }
 
+pub(crate) fn has_konvert_desktop_files_in_dir(dir: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        let name = e.file_name();
+        let s = name.to_string_lossy();
+        is_konvert_desktop_file(&s)
+    })
+}
+
 pub(crate) fn has_legacy_system_service_menus() -> bool {
-    Path::new(SYSTEM_LEGACY_SERVICE_MENU_SENTINEL).exists()
+    has_konvert_desktop_files_in_dir(Path::new(SYSTEM_SERVICE_MENUS_DIR))
+}
+
+pub(crate) fn has_system_service_menu_files() -> bool {
+    has_legacy_system_service_menus()
 }
 
 pub(super) fn remove_konvert_desktop_files_in_dir(dir: &Path) -> bool {
@@ -150,21 +164,15 @@ pub fn get_service_menus_dir() -> Result<PathBuf> {
 }
 
 pub(crate) fn has_user_service_menu_files() -> bool {
-    let Ok(dir) = get_service_menus_dir() else {
-        return false;
-    };
-    let Ok(entries) = fs::read_dir(dir) else {
-        return false;
-    };
-    entries.flatten().any(|e| {
-        let name = e.file_name();
-        let s = name.to_string_lossy();
-        is_konvert_desktop_file(&s)
-    })
+    get_service_menus_dir()
+        .ok()
+        .is_some_and(|dir| has_konvert_desktop_files_in_dir(&dir))
 }
 
 pub fn is_dolphin_installed() -> bool {
-    is_dolphin_native_plugin_active() || has_user_service_menu_files()
+    is_dolphin_native_plugin_active()
+        || has_user_service_menu_files()
+        || has_system_service_menu_files()
 }
 
 fn write_staged_file(staging_dir: &Path, file_name: &str, content: &str) -> Result<()> {

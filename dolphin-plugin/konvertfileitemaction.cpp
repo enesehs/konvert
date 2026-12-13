@@ -1,5 +1,6 @@
 #include "konvertfileitemaction.h"
 #include "actions_data.h"
+#include "formats_data.h"
 
 #include <KFileItem>
 #include <KFileItemListProperties>
@@ -461,163 +462,9 @@ bool parseTomlArrayChunk(QStringView chunk, QStringList &target)
     return false;
 }
 
-std::optional<Category> categorizeExtension(const QString &ext)
-{
-    if (ext.isEmpty()) {
-        return std::nullopt;
-    }
-
-    // Matches supported extensions in src/converter/ (excludes unsupported .doc, .ssa, .ass)
-    static constexpr std::array<std::pair<QLatin1StringView, Category>, 40> kExtMap = {{
-        // photos
-        {QLatin1StringView("png"), Category::Photos},
-        {QLatin1StringView("jpg"), Category::Photos},
-        {QLatin1StringView("jpeg"), Category::Photos},
-        {QLatin1StringView("webp"), Category::Photos},
-        {QLatin1StringView("avif"), Category::Photos},
-        {QLatin1StringView("jxl"), Category::Photos},
-        {QLatin1StringView("bmp"), Category::Photos},
-        {QLatin1StringView("ico"), Category::Photos},
-        {QLatin1StringView("tiff"), Category::Photos},
-        {QLatin1StringView("tif"), Category::Photos},
-        {QLatin1StringView("qoi"), Category::Photos},
-        {QLatin1StringView("svg"), Category::Photos},
-        {QLatin1StringView("heic"), Category::Photos},
-        {QLatin1StringView("heif"), Category::Photos},
-        {QLatin1StringView("gif"), Category::Photos},
-        // videos
-        {QLatin1StringView("mp4"), Category::Videos},
-        {QLatin1StringView("mkv"), Category::Videos},
-        {QLatin1StringView("webm"), Category::Videos},
-        {QLatin1StringView("avi"), Category::Videos},
-        {QLatin1StringView("mov"), Category::Videos},
-        {QLatin1StringView("flv"), Category::Videos},
-        {QLatin1StringView("wmv"), Category::Videos},
-        {QLatin1StringView("m4v"), Category::Videos},
-        {QLatin1StringView("ts"), Category::Videos},
-        {QLatin1StringView("3gp"), Category::Videos},
-        {QLatin1StringView("3g2"), Category::Videos},
-        // music
-        {QLatin1StringView("mp3"), Category::Music},
-        {QLatin1StringView("wav"), Category::Music},
-        {QLatin1StringView("flac"), Category::Music},
-        {QLatin1StringView("ogg"), Category::Music},
-        {QLatin1StringView("m4a"), Category::Music},
-        {QLatin1StringView("aac"), Category::Music},
-        {QLatin1StringView("opus"), Category::Music},
-        {QLatin1StringView("wma"), Category::Music},
-        {QLatin1StringView("aiff"), Category::Music},
-        // pdf
-        {QLatin1StringView("pdf"), Category::Pdf},
-        // udf
-        {QLatin1StringView("udf"), Category::Udf},
-        // word
-        {QLatin1StringView("docx"), Category::Word},
-        // subtitles
-        {QLatin1StringView("srt"), Category::Subtitles},
-        {QLatin1StringView("vtt"), Category::Subtitles},
-    }};
-
-    for (const auto &[mappedExt, cat] : kExtMap) {
-        if (ext == mappedExt) {
-            return cat;
-        }
-    }
-    return std::nullopt;
-}
-
-struct MimeMapping {
-    QLatin1StringView mime;
-    Category category;
-    QLatin1StringView canonicalExt;
-};
-
-static constexpr std::array<MimeMapping, 45> kMimeMap = {{
-    // photos
-    {QLatin1StringView("image/png"), Category::Photos, QLatin1StringView("png")},
-    {QLatin1StringView("image/jpeg"), Category::Photos, QLatin1StringView("jpg")},
-    {QLatin1StringView("image/webp"), Category::Photos, QLatin1StringView("webp")},
-    {QLatin1StringView("image/avif"), Category::Photos, QLatin1StringView("avif")},
-    {QLatin1StringView("image/jxl"), Category::Photos, QLatin1StringView("jxl")},
-    {QLatin1StringView("image/bmp"), Category::Photos, QLatin1StringView("bmp")},
-    {QLatin1StringView("image/x-ms-bmp"), Category::Photos, QLatin1StringView("bmp")},
-    {QLatin1StringView("image/x-icon"), Category::Photos, QLatin1StringView("ico")},
-    {QLatin1StringView("image/vnd.microsoft.icon"), Category::Photos, QLatin1StringView("ico")},
-    {QLatin1StringView("image/tiff"), Category::Photos, QLatin1StringView("tiff")},
-    {QLatin1StringView("image/qoi"), Category::Photos, QLatin1StringView("qoi")},
-    {QLatin1StringView("image/x-qoi"), Category::Photos, QLatin1StringView("qoi")},
-    {QLatin1StringView("image/svg+xml"), Category::Photos, QLatin1StringView("svg")},
-    {QLatin1StringView("image/heic"), Category::Photos, QLatin1StringView("heic")},
-    {QLatin1StringView("image/heif"), Category::Photos, QLatin1StringView("heif")},
-    {QLatin1StringView("image/gif"), Category::Photos, QLatin1StringView("gif")},
-    // videos
-    {QLatin1StringView("video/mp4"), Category::Videos, QLatin1StringView("mp4")},
-    {QLatin1StringView("video/x-matroska"), Category::Videos, QLatin1StringView("mkv")},
-    {QLatin1StringView("video/webm"), Category::Videos, QLatin1StringView("webm")},
-    {QLatin1StringView("video/avi"), Category::Videos, QLatin1StringView("avi")},
-    {QLatin1StringView("video/x-msvideo"), Category::Videos, QLatin1StringView("avi")},
-    {QLatin1StringView("video/msvideo"), Category::Videos, QLatin1StringView("avi")},
-    {QLatin1StringView("video/quicktime"), Category::Videos, QLatin1StringView("mov")},
-    {QLatin1StringView("video/x-flv"), Category::Videos, QLatin1StringView("flv")},
-    {QLatin1StringView("video/x-ms-wmv"), Category::Videos, QLatin1StringView("wmv")},
-    {QLatin1StringView("video/x-m4v"), Category::Videos, QLatin1StringView("m4v")},
-    {QLatin1StringView("video/mp2t"), Category::Videos, QLatin1StringView("ts")},
-    {QLatin1StringView("video/3gpp"), Category::Videos, QLatin1StringView("3gp")},
-    {QLatin1StringView("video/3gpp2"), Category::Videos, QLatin1StringView("3g2")},
-    // music
-    {QLatin1StringView("audio/mpeg"), Category::Music, QLatin1StringView("mp3")},
-    {QLatin1StringView("audio/mp3"), Category::Music, QLatin1StringView("mp3")},
-    {QLatin1StringView("audio/wav"), Category::Music, QLatin1StringView("wav")},
-    {QLatin1StringView("audio/x-wav"), Category::Music, QLatin1StringView("wav")},
-    {QLatin1StringView("audio/vnd.wave"), Category::Music, QLatin1StringView("wav")},
-    {QLatin1StringView("audio/flac"), Category::Music, QLatin1StringView("flac")},
-    {QLatin1StringView("audio/x-flac"), Category::Music, QLatin1StringView("flac")},
-    {QLatin1StringView("audio/ogg"), Category::Music, QLatin1StringView("ogg")},
-    {QLatin1StringView("audio/x-vorbis+ogg"), Category::Music, QLatin1StringView("ogg")},
-    {QLatin1StringView("audio/mp4"), Category::Music, QLatin1StringView("m4a")},
-    {QLatin1StringView("audio/x-m4a"), Category::Music, QLatin1StringView("m4a")},
-    {QLatin1StringView("audio/aac"), Category::Music, QLatin1StringView("aac")},
-    {QLatin1StringView("audio/x-aac"), Category::Music, QLatin1StringView("aac")},
-    {QLatin1StringView("audio/opus"), Category::Music, QLatin1StringView("opus")},
-    {QLatin1StringView("audio/x-opus+ogg"), Category::Music, QLatin1StringView("opus")},
-    {QLatin1StringView("audio/x-ms-wma"), Category::Music, QLatin1StringView("wma")},
-}};
-
-// Note: audio/x-aiff, application/pdf, application/x-udf, docx, srt, vtt checked below
-std::optional<std::pair<Category, QString>> categorizeMimeType(const QString &mime)
-{
-    if (mime.isEmpty()) {
-        return std::nullopt;
-    }
-    for (const MimeMapping &entry : kMimeMap) {
-        if (mime == entry.mime) {
-            return std::make_pair(entry.category, QString(entry.canonicalExt));
-        }
-    }
-    if (mime == QLatin1String("audio/x-aiff")) {
-        return std::make_pair(Category::Music, QStringLiteral("aiff"));
-    }
-    if (mime == QLatin1String("application/pdf")) {
-        return std::make_pair(Category::Pdf, QStringLiteral("pdf"));
-    }
-    if (mime == QLatin1String("application/x-udf")) {
-        return std::make_pair(Category::Udf, QStringLiteral("udf"));
-    }
-    if (mime == QLatin1String("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
-        return std::make_pair(Category::Word, QStringLiteral("docx"));
-    }
-    if (mime == QLatin1String("application/x-subrip")) {
-        return std::make_pair(Category::Subtitles, QStringLiteral("srt"));
-    }
-    if (mime == QLatin1String("text/vtt")) {
-        return std::make_pair(Category::Subtitles, QStringLiteral("vtt"));
-    }
-    return std::nullopt;
-}
-
 std::optional<Category> categorizeItem(const QString &mime, QString &extInOut)
 {
-    if (const auto fromMime = categorizeMimeType(mime)) {
+    if (const auto fromMime = konvert::formats::categorizeMimeType(mime)) {
         if (extInOut.isEmpty()) {
             extInOut = fromMime->second;
         }
@@ -625,66 +472,12 @@ std::optional<Category> categorizeItem(const QString &mime, QString &extInOut)
     }
     if (!extInOut.isEmpty()) {
         // Avoid misdetecting Qt Linguist / TypeScript .ts text files as MPEG-TS video.
-        if (extInOut == QLatin1String("ts")
-            && (mime.startsWith(QLatin1String("text/")) || mime.contains(QLatin1String("linguist")))) {
+        if (konvert::formats::isExcludedMimeForExtension(extInOut, mime)) {
             return std::nullopt;
         }
-        return categorizeExtension(extInOut);
+        return konvert::formats::categorizeExtension(extInOut);
     }
     return std::nullopt;
-}
-
-bool isRedundantTarget(std::string_view actionId, const QString &singleExt)
-{
-    if (singleExt.isEmpty()) {
-        return false;
-    }
-
-    // Matches REDUNDANT_TARGET_EXTS in src/desktop/nautilus.rs
-    struct RedundantEntry {
-        std::string_view actionId;
-        QLatin1StringView ext1;
-        QLatin1StringView ext2;
-    };
-
-    static constexpr std::array<RedundantEntry, 23> kRedundant = {{
-        {"to_webp", QLatin1StringView("webp"), QLatin1StringView("")},
-        {"to_jpg", QLatin1StringView("jpg"), QLatin1StringView("jpeg")},
-        {"to_png", QLatin1StringView("png"), QLatin1StringView("")},
-        {"to_avif", QLatin1StringView("avif"), QLatin1StringView("")},
-        {"to_jxl", QLatin1StringView("jxl"), QLatin1StringView("")},
-        {"to_svg", QLatin1StringView("svg"), QLatin1StringView("")},
-        {"to_ico", QLatin1StringView("ico"), QLatin1StringView("")},
-        {"to_heic", QLatin1StringView("heic"), QLatin1StringView("heif")},
-        {"to_bmp", QLatin1StringView("bmp"), QLatin1StringView("")},
-        {"to_mp4", QLatin1StringView("mp4"), QLatin1StringView("")},
-        {"to_webm", QLatin1StringView("webm"), QLatin1StringView("")},
-        {"to_mkv", QLatin1StringView("mkv"), QLatin1StringView("")},
-        {"to_gif", QLatin1StringView("gif"), QLatin1StringView("")},
-        {"to_3gp", QLatin1StringView("3gp"), QLatin1StringView("3g2")},
-        {"to_mp3", QLatin1StringView("mp3"), QLatin1StringView("")},
-        {"to_opus", QLatin1StringView("opus"), QLatin1StringView("")},
-        {"to_flac", QLatin1StringView("flac"), QLatin1StringView("")},
-        {"to_wav", QLatin1StringView("wav"), QLatin1StringView("")},
-        {"to_ogg", QLatin1StringView("ogg"), QLatin1StringView("")},
-        {"to_aac", QLatin1StringView("aac"), QLatin1StringView("")},
-        {"to_m4a", QLatin1StringView("m4a"), QLatin1StringView("")},
-        {"sub_to_srt", QLatin1StringView("srt"), QLatin1StringView("")},
-        {"sub_to_vtt", QLatin1StringView("vtt"), QLatin1StringView("")},
-    }};
-
-    for (const RedundantEntry &entry : kRedundant) {
-        if (entry.actionId == actionId) {
-            if (singleExt == entry.ext1) {
-                return true;
-            }
-            if (!entry.ext2.isEmpty() && singleExt == entry.ext2) {
-                return true;
-            }
-            return false;
-        }
-    }
-    return false;
 }
 
 QStringList splitCmdArgs(const char *rawArgs)
@@ -1138,7 +931,7 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
             if (urlCount < action.min_urls) {
                 continue;
             }
-            if (isRedundantTarget(action.id, singleExt)) {
+            if (konvert::formats::isRedundantTarget(action.id, singleExt)) {
                 continue;
             }
             const auto groupIdx = static_cast<std::size_t>(action.group);

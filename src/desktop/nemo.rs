@@ -13,17 +13,13 @@ use super::{quote_desktop_exec, resolve_exec_command};
 static NEMO_TMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 fn nemo_extensions(category: &str) -> &'static str {
-    match category {
-        "photos" => "png;jpg;jpeg;webp;avif;jxl;bmp;ico;tiff;tif;qoi;svg;heic;heif;gif;",
-        "videos" => "mp4;mkv;webm;avi;mov;flv;wmv;m4v;ts;3gp;3g2;",
-        "music" => "mp3;wav;flac;ogg;m4a;aac;opus;wma;aiff;",
-        "pdf" => "pdf;",
-        "udf" => "udf;",
-        "word" => "docx;",
-        "documents" => "pdf;udf;docx;",
-        "subtitles" => "srt;vtt;",
-        _ => "any;",
+    if category == "documents" {
+        return crate::formats_generated::NEMO_DOCUMENTS_EXTENSIONS_LINE;
     }
+    crate::formats_generated::MediaCategory::from_key(category).map_or(
+        "any;",
+        crate::formats_generated::MediaCategory::nemo_extensions_line,
+    )
 }
 
 fn quote_exec(exec: &str) -> String {

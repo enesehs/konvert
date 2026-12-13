@@ -9,7 +9,6 @@ pub fn get_thunar_uca_path() -> Result<PathBuf> {
     Ok(path)
 }
 
-#[allow(dead_code)]
 pub fn is_thunar_installed() -> bool {
     if let Ok(path) = get_thunar_uca_path()
         && path.exists()
@@ -41,10 +40,6 @@ fn quote_exec_for_shell(exec: &str) -> String {
     }
 }
 
-fn generate_thunar_actions(exec: &str, enabled_action_ids: &[String]) -> String {
-    generate_thunar_actions_with_cmd(&[exec.to_string()], enabled_action_ids)
-}
-
 fn generate_thunar_actions_with_cmd(
     exec_parts: &[String],
     enabled_action_ids: &[String],
@@ -74,19 +69,11 @@ fn generate_thunar_actions_with_cmd(
         if !enabled_action_ids.iter().any(|id| id == action.id) {
             continue;
         }
-        let (patterns, file_type) = match action.category {
-            "photos" => ("*", "    <image-files/>\n"),
-            "videos" => ("*", "    <video-files/>\n"),
-            "music" => ("*", "    <audio-files/>\n"),
-            "pdf" => ("*.pdf;*.PDF", "    <other-files/>\n"),
-            "udf" => ("*.udf;*.UDF", "    <other-files/>\n"),
-            "word" => ("*.docx;*.DOCX", "    <other-files/>\n"),
-            "subtitles" => (
-                "*.srt;*.SRT;*.vtt;*.VTT",
-                "    <text-files/>\n    <other-files/>\n",
-            ),
-            _ => ("*", "    <other-files/>\n"),
-        };
+        let (patterns, file_type) =
+            crate::formats_generated::MediaCategory::from_key(action.category)
+                .map_or(("*", "    <other-files/>\n"), |cat| {
+                    (cat.thunar_patterns(), cat.thunar_file_types())
+                });
         let range_tag = action
             .min_urls
             .map(|min| format!("    <range>{min}-</range>\n"))
@@ -426,7 +413,8 @@ mod tests {
             "merge_pdfs".to_string(),
             "to_mp3".to_string(),
         ];
-        let xml = generate_thunar_actions("/opt/My Apps/100%/konvert", &ids);
+        let xml =
+            generate_thunar_actions_with_cmd(&["/opt/My Apps/100%/konvert".to_string()], &ids);
         assert!(xml.contains("&apos;/opt/My Apps/100%%/konvert&apos;"));
         assert!(xml.contains("<unique-id>konvert-quick-convert</unique-id>"));
         assert!(xml.contains("<unique-id>konvert-batch-add</unique-id>"));

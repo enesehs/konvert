@@ -3,7 +3,6 @@ use directories::BaseDirs;
 use std::fs;
 use std::path::PathBuf;
 
-#[allow(dead_code)]
 pub fn get_desktop_entry_path() -> Result<PathBuf> {
     let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
     let path = base_dirs
@@ -39,7 +38,6 @@ Keywords=convert;donusturucu;settings;ayar;konvertieren;conversion;
     )
 }
 
-#[allow(dead_code)]
 pub fn install_desktop_entry(exec_path: Option<&str>) -> Result<PathBuf> {
     let path = get_desktop_entry_path()?;
     if let Some(parent) = path.parent() {

@@ -6,6 +6,7 @@ pub mod deps;
 pub mod desktop;
 pub mod dispatcher;
 pub mod doctor;
+pub mod formats_generated;
 pub mod gui;
 pub mod history;
 pub mod i18n;
