@@ -13,12 +13,15 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_JSON = ROOT / "i18n" / "translations.json"
 RUST_OUT = ROOT / "src" / "i18n_generated.rs"
 GUI_OUT = ROOT / "gui" / "src" / "translator.h"
+RUST_SRC_DIR = ROOT / "src"
+GUI_SRC_DIR = ROOT / "gui" / "src"
 
 RUST_LANGS = [
     ("tr", "Language::Tr"),
@@ -218,6 +221,47 @@ def render_gui(data: dict) -> str:
     return "\n".join(lines)
 
 
+def strip_line_comments(text: str) -> str:
+    """Remove single-line // comments so doc examples do not produce false positives."""
+    return re.sub(r"//.*", "", text)
+
+
+def find_missing_referenced_keys(data: dict) -> list[str]:
+    cli_keys = set(data.get("cli", {}).keys())
+    gui_tr_keys = set(data.get("gui", {}).get("tr", {}).keys())
+    missing: list[str] = []
+
+    rust_pattern = re.compile(r'(?<![.\w])(?:(?:crate::)?i18n::)?t\(\s*"([A-Za-z0-9_]+)"\s*\)')
+    doctor_purpose_pattern = re.compile(r'"(doctor_purpose_[A-Za-z0-9_]+)"')
+    for rs_path in sorted(RUST_SRC_DIR.rglob("*.rs")):
+        if rs_path == RUST_OUT:
+            continue
+        cleaned = strip_line_comments(rs_path.read_text(encoding="utf-8"))
+        for match in rust_pattern.finditer(cleaned):
+            key = match.group(1)
+            if key not in cli_keys:
+                missing.append(f"rust:{rs_path.relative_to(ROOT)}:{key}")
+        if rs_path == RUST_SRC_DIR / "doctor.rs":
+            for match in doctor_purpose_pattern.finditer(cleaned):
+                key = match.group(1)
+                if key not in cli_keys:
+                    missing.append(f"rust:{rs_path.relative_to(ROOT)}:{key}")
+
+    cpp_pattern = re.compile(r'\b(?:AppTranslator::tr|trKey)\(\s*"([A-Za-z0-9_]+)"')
+    for cpp_path in sorted(
+        list(GUI_SRC_DIR.rglob("*.cpp")) + list(GUI_SRC_DIR.rglob("*.h"))
+    ):
+        if cpp_path == GUI_OUT:
+            continue
+        cleaned = strip_line_comments(cpp_path.read_text(encoding="utf-8"))
+        for match in cpp_pattern.finditer(cleaned):
+            key = match.group(1)
+            if key not in gui_tr_keys:
+                missing.append(f"gui:{cpp_path.relative_to(ROOT)}:{key}")
+
+    return sorted(set(missing))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated files are up to date")
@@ -240,7 +284,18 @@ def main() -> int:
             )
             print("Run: python3 scripts/gen-i18n.py", file=sys.stderr)
             return 1
-        print("[OK] Generated i18n files match i18n/translations.json")
+
+        missing_keys = find_missing_referenced_keys(data)
+        if missing_keys:
+            print(
+                "ERROR: Translation keys referenced in source are missing from i18n/translations.json:",
+                file=sys.stderr,
+            )
+            for item in missing_keys:
+                print(f"  - {item}", file=sys.stderr)
+            return 1
+
+        print("[OK] Generated i18n files and source key references match i18n/translations.json")
         return 0
 
     RUST_OUT.write_text(rust_src, encoding="utf-8")

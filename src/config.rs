@@ -2,7 +2,7 @@ use anyhow::Result;
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub fn validate_custom_profile(name: &str, profile: &ProfileConfig) -> Result<String> {
     let trimmed = name.trim();
@@ -293,7 +293,63 @@ where
     Option::<String>::deserialize(deserializer).map(Some)
 }
 
+fn migrate_action_list(actions: &mut Vec<String>) {
+    let mut seen = std::collections::HashSet::with_capacity(actions.len());
+    let mut migrated = Vec::with_capacity(actions.len());
+    for action in actions.drain(..) {
+        let normalized = match action.as_str() {
+            "discord_8mb_video" => "discord_20mb_video".to_string(),
+            "discord_8mb_photo" => "discord_20mb_photo".to_string(),
+            _ => action,
+        };
+        if seen.insert(normalized.clone()) {
+            migrated.push(normalized);
+        }
+    }
+    *actions = migrated;
+}
+
+#[cfg(unix)]
+fn acquire_config_lock(config_path: &Path, exclusive: bool) -> Result<fs::File> {
+    use std::os::unix::io::AsRawFd;
+
+    if let Some(parent) = config_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let lock_path = config_path.with_extension("toml.lock");
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)?;
+    let op = if exclusive {
+        libc::LOCK_EX
+    } else {
+        libc::LOCK_SH
+    };
+    loop {
+        // SAFETY: `file.as_raw_fd()` is a valid open descriptor locked via POSIX `flock` and unlocked on drop.
+        let rc = unsafe { libc::flock(file.as_raw_fd(), op) };
+        if rc == 0 {
+            break;
+        }
+        let err = std::io::Error::last_os_error();
+        if err.raw_os_error() == Some(libc::EINTR) {
+            continue;
+        }
+        return Err(err.into());
+    }
+    Ok(file)
+}
+
 impl Config {
+    pub fn migrate_legacy_actions(&mut self) {
+        migrate_action_list(&mut self.context_menu.enabled_actions);
+        migrate_action_list(&mut self.context_menu.pinned_actions);
+    }
     pub fn get_profile(&self, name: &str) -> Option<ProfileConfig> {
         if let Some(custom) = self.profiles.get(name) {
             return Some(custom.clone());
@@ -379,20 +435,28 @@ impl Config {
         Self::load_inner(false)
     }
 
+    pub fn load_from_path(path: &std::path::Path) -> Self {
+        Self::load_inner_from_path(path, true)
+    }
+
+    pub fn load_readonly_from_path(path: &std::path::Path) -> Self {
+        Self::load_inner_from_path(path, false)
+    }
+
     fn load_inner(allow_writes: bool) -> Self {
-        if let Some(path) = Self::config_path()
-            && path.exists()
-        {
-            match fs::read_to_string(&path) {
+        if let Some(path) = Self::config_path() {
+            Self::load_inner_from_path(&path, allow_writes)
+        } else {
+            Self::default()
+        }
+    }
+
+    fn load_inner_from_path(path: &std::path::Path, allow_writes: bool) -> Self {
+        if path.exists() {
+            match fs::read_to_string(path) {
                 Ok(content) => match toml::from_str::<Config>(&content) {
                     Ok(mut cfg) => {
-                        for action in &mut cfg.context_menu.enabled_actions {
-                            if action == "discord_8mb_video" {
-                                *action = "discord_20mb_video".to_string();
-                            } else if action == "discord_8mb_photo" {
-                                *action = "discord_20mb_photo".to_string();
-                            }
-                        }
+                        cfg.migrate_legacy_actions();
                         return cfg;
                     }
                     Err(err) => {
@@ -404,17 +468,44 @@ impl Config {
                             );
                             return Self::default();
                         }
-                        // Bozuk ayar dosyasını sessizce ezmek yerine yedekle.
-                        let bak = path.with_extension("toml.bak");
-                        eprintln!(
-                            "Uyarı: {} ayrıştırılamadı ({}). Yedekleniyor: {}",
-                            path.display(),
-                            err,
-                            bak.display()
-                        );
-                        if fs::rename(&path, &bak).is_err() {
-                            return Self::default();
+
+                        #[cfg(unix)]
+                        let _lock_file = match acquire_config_lock(path, true) {
+                            Ok(file) => file,
+                            Err(lock_err) => {
+                                eprintln!(
+                                    "Uyarı: {} için kilit alınamadı ({}). Varsayılan ayarlar kullanılacak.",
+                                    path.display(),
+                                    lock_err
+                                );
+                                return Self::default();
+                            }
+                        };
+
+                        if path.exists() {
+                            if let Ok(rechecked) = fs::read_to_string(path)
+                                && let Ok(mut cfg) = toml::from_str::<Config>(&rechecked)
+                            {
+                                cfg.migrate_legacy_actions();
+                                return cfg;
+                            }
+
+                            // Bozuk ayar dosyasını sessizce ezmek yerine kilit altında yedekle.
+                            let bak = path.with_extension("toml.bak");
+                            eprintln!(
+                                "Uyarı: {} ayrıştırılamadı ({}). Yedekleniyor: {}",
+                                path.display(),
+                                err,
+                                bak.display()
+                            );
+                            if fs::rename(path, &bak).is_err() {
+                                return Self::default();
+                            }
                         }
+
+                        let default_config = Self::default();
+                        let _ = default_config.save_to_path_unlocked(path);
+                        return default_config;
                     }
                 },
                 Err(err) => {
@@ -430,39 +521,35 @@ impl Config {
 
         let default_config = Self::default();
         if allow_writes {
-            let _ = default_config.save();
+            let _ = default_config.save_to_path(path);
         }
         default_config
     }
 
     pub fn save(&self) -> Result<()> {
         if let Some(path) = Self::config_path() {
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let toml_str = self.to_toml_string()?;
-
-            #[cfg(unix)]
-            let _lock_file = {
-                use std::os::unix::io::AsRawFd;
-                let lock_path = path.with_extension("toml.lock");
-                let file = fs::OpenOptions::new()
-                    .create(true)
-                    .read(true)
-                    .write(true)
-                    .truncate(false)
-                    .open(&lock_path)?;
-                // SAFETY: Valid file descriptor locked exclusively for config write; unlocked on drop.
-                unsafe {
-                    libc::flock(file.as_raw_fd(), libc::LOCK_EX);
-                }
-                file
-            };
-
-            let tmp = path.with_extension(format!("toml.{}.tmp", std::process::id()));
-            fs::write(&tmp, toml_str)?;
-            fs::rename(&tmp, &path)?;
+            self.save_to_path(&path)?;
         }
+        Ok(())
+    }
+
+    pub fn save_to_path(&self, path: &std::path::Path) -> Result<()> {
+        #[cfg(unix)]
+        let _lock_file = acquire_config_lock(path, true)?;
+
+        self.save_to_path_unlocked(path)
+    }
+
+    fn save_to_path_unlocked(&self, path: &std::path::Path) -> Result<()> {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let toml_str = self.to_toml_string()?;
+        let tmp = path.with_extension(format!("toml.{}.tmp", std::process::id()));
+        fs::write(&tmp, toml_str)?;
+        fs::rename(&tmp, path)?;
         Ok(())
     }
 
@@ -1277,5 +1364,90 @@ lossless = true
         assert!(mut_cfg.context_menu.dolphin_top_level);
         assert!(!mut_cfg.context_menu.dolphin_flat_menu);
         assert_eq!(mut_cfg.context_menu.pinned_actions, vec!["to_avif"]);
+    }
+
+    fn unique_config_test_dir(tag: &str) -> PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static CNT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_cfg_test_{}_{}_{}",
+            tag,
+            std::process::id(),
+            CNT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn test_pinned_and_enabled_actions_migration_and_dedup_preserves_order() {
+        let dir = unique_config_test_dir("migrate_dedup");
+        let cfg_path = dir.join("config.toml");
+        let raw = r#"
+[context_menu]
+enabled_actions = [
+    "to_webp",
+    "discord_8mb_video",
+    "to_mp4",
+    "discord_20mb_video",
+    "discord_8mb_photo",
+    "to_webp",
+    "discord_20mb_photo"
+]
+pinned_actions = [
+    "discord_8mb_photo",
+    "to_avif",
+    "discord_8mb_video",
+    "discord_20mb_photo",
+    "to_avif",
+    "discord_20mb_video"
+]
+"#;
+        fs::write(&cfg_path, raw).unwrap();
+
+        let loaded = Config::load_from_path(&cfg_path);
+        assert_eq!(
+            loaded.context_menu.enabled_actions,
+            vec![
+                "to_webp",
+                "discord_20mb_video",
+                "to_mp4",
+                "discord_20mb_photo"
+            ]
+        );
+        assert_eq!(
+            loaded.context_menu.pinned_actions,
+            vec!["discord_20mb_photo", "to_avif", "discord_20mb_video"]
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_corrupt_config_backup_and_recovery_uses_lock() {
+        let dir = unique_config_test_dir("corrupt_lock");
+        let cfg_path = dir.join("config.toml");
+        let bak_path = dir.join("config.toml.bak");
+        let lock_path = dir.join("config.toml.lock");
+        let corrupt_payload = "[[[ broken toml ===";
+        fs::write(&cfg_path, corrupt_payload).unwrap();
+
+        // Read-only load leaves corrupt file untouched and does not create backup.
+        let ro = Config::load_readonly_from_path(&cfg_path);
+        assert_eq!(ro.general.naming_mode, "replace");
+        assert!(!bak_path.exists());
+        assert_eq!(fs::read_to_string(&cfg_path).unwrap(), corrupt_payload);
+
+        // Writable load backs up corrupt file under config.toml.lock and writes clean defaults.
+        let recovered = Config::load_from_path(&cfg_path);
+        assert_eq!(recovered.general.naming_mode, "replace");
+        assert!(bak_path.exists());
+        assert_eq!(fs::read_to_string(&bak_path).unwrap(), corrupt_payload);
+        assert!(lock_path.exists());
+        let valid_again: Config = toml::from_str(&fs::read_to_string(&cfg_path).unwrap()).unwrap();
+        assert_eq!(valid_again.image.quality, 85);
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

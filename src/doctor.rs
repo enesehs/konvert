@@ -15,6 +15,14 @@ pub struct ToolCheck {
     pub fedora_pkg: &'static str,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
+pub struct ImageMagickFormatSupport {
+    pub heic_read: bool,
+    pub heic_write: bool,
+    pub avif_read: bool,
+    pub avif_write: bool,
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct DoctorReport {
     pub os: String,
@@ -23,6 +31,8 @@ pub struct DoctorReport {
     pub hwaccel: String,
     pub dolphin_integration: String,
     pub dolphin_native_plugin_active: bool,
+    pub imagemagick_heif: Option<ImageMagickFormatSupport>,
+    pub imagemagick_heif_summary: String,
     pub tools: Vec<ToolCheck>,
     pub all_required_installed: bool,
     pub missing_required: Vec<&'static str>,
@@ -224,14 +234,7 @@ pub fn diagnose() -> DoctorReport {
             required: req,
             installed: is_installed,
             version,
-            purpose: {
-                let translated = crate::i18n::t(purpose);
-                if translated.is_empty() && cmd == "qpdf" {
-                    "Split and reorder PDF pages"
-                } else {
-                    translated
-                }
-            },
+            purpose: crate::i18n::t(purpose),
             arch_pkg: arch,
             deb_pkg: deb,
             fedora_pkg: fedora,
@@ -240,7 +243,15 @@ pub fn diagnose() -> DoctorReport {
 
     let all_required_installed = missing_required.is_empty();
     let ffmpeg_installed = tools.iter().any(|t| t.command == "ffmpeg" && t.installed);
+    let magick_installed = tools.iter().any(|t| t.command == "magick" && t.installed);
     let hwaccel = detect_hwaccel_summary(ffmpeg_installed);
+    let imagemagick_heif = if magick_installed {
+        query_imagemagick_formats().map(|out| parse_imagemagick_heif_support(&out))
+    } else {
+        None
+    };
+    let imagemagick_heif_summary =
+        format_imagemagick_heif_summary(magick_installed, imagemagick_heif.as_ref());
     let dolphin_native_path = crate::desktop::dolphin::find_dolphin_native_plugin_path();
     let dolphin_native_plugin_active = dolphin_native_path.is_some();
     let dolphin_service_dir = crate::desktop::dolphin::get_service_menus_dir().ok();
@@ -262,10 +273,112 @@ pub fn diagnose() -> DoctorReport {
         hwaccel,
         dolphin_integration,
         dolphin_native_plugin_active,
+        imagemagick_heif,
+        imagemagick_heif_summary,
         tools,
         all_required_installed,
         missing_required,
         missing_optional,
+    }
+}
+
+fn query_imagemagick_formats() -> Option<String> {
+    for (bin, args) in [
+        ("magick", ["-list", "format"]),
+        ("identify", ["-list", "format"]),
+        ("convert", ["-list", "format"]),
+    ] {
+        let Ok(out) = Command::new(bin).args(args).output() else {
+            continue;
+        };
+        if out.status.success() && !out.stdout.is_empty() {
+            return Some(String::from_utf8_lossy(&out.stdout).into_owned());
+        }
+    }
+    None
+}
+
+fn is_im_mode_token(tok: &str) -> bool {
+    let b = tok.as_bytes();
+    b.len() == 3
+        && matches!(b[0], b'r' | b'-')
+        && matches!(b[1], b'w' | b'-')
+        && matches!(b[2], b'+' | b'-')
+}
+
+pub fn parse_imagemagick_heif_support(output: &str) -> ImageMagickFormatSupport {
+    let mut support = ImageMagickFormatSupport::default();
+    for line in output.lines() {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        if tokens.len() < 2 {
+            continue;
+        }
+        let fmt = tokens[0].trim_end_matches('*').to_ascii_uppercase();
+        if !matches!(fmt.as_str(), "HEIC" | "HEIF" | "AVIF") {
+            continue;
+        }
+        let mut mode_candidates = tokens
+            .iter()
+            .skip(1)
+            .take(3)
+            .filter(|t| is_im_mode_token(t));
+        let Some(mode) = mode_candidates
+            .clone()
+            .find(|t| **t != "---")
+            .or_else(|| mode_candidates.next())
+        else {
+            continue;
+        };
+        let bytes = mode.as_bytes();
+        let can_read = bytes[0] == b'r';
+        let can_write = bytes[1] == b'w';
+        match fmt.as_str() {
+            "HEIC" | "HEIF" => {
+                support.heic_read |= can_read;
+                support.heic_write |= can_write;
+            }
+            "AVIF" => {
+                support.avif_read |= can_read;
+                support.avif_write |= can_write;
+            }
+            _ => {}
+        }
+    }
+    support
+}
+
+fn format_rw_mode(read: bool, write: bool) -> &'static str {
+    match (read, write) {
+        (true, true) => "read/write",
+        (true, false) => "read-only",
+        (false, true) => "write-only",
+        (false, false) => "unsupported",
+    }
+}
+
+pub fn format_imagemagick_heif_summary(
+    magick_installed: bool,
+    support: Option<&ImageMagickFormatSupport>,
+) -> String {
+    if !magick_installed {
+        return "ImageMagick missing (HEIC/AVIF unavailable)".to_string();
+    }
+    let Some(s) = support else {
+        return "Unknown (failed to query `-list format`)".to_string();
+    };
+    if s.heic_read && s.heic_write && s.avif_read && s.avif_write {
+        return "libheif active (HEIC: read/write, AVIF: read/write)".to_string();
+    }
+    let heic_mode = format_rw_mode(s.heic_read, s.heic_write);
+    let avif_mode = format_rw_mode(s.avif_read, s.avif_write);
+    if !s.heic_read && !s.heic_write && !s.avif_read && !s.avif_write {
+        "libheif missing (HEIC: unsupported, AVIF: unsupported — install libheif delegate)"
+            .to_string()
+    } else {
+        format!(
+            "Partial libheif support (HEIC: {}, AVIF: {})",
+            heic_mode, avif_mode
+        )
     }
 }
 
@@ -359,6 +472,7 @@ pub fn print_doctor_report(report: &DoctorReport) {
     println!("{} {}", t("doctor_desktop"), report.desktop);
     println!("{} {}", t("doctor_hwaccel"), report.hwaccel);
     println!("Dolphin Menu:        {}", report.dolphin_integration);
+    println!("ImageMagick HEIC/AVIF: {}", report.imagemagick_heif_summary);
     if let Some(cfg) = &report.config_path {
         println!("{} {}", t("doctor_config"), cfg);
     }
@@ -549,5 +663,60 @@ mod tests {
         );
         assert!(inactive_hint.contains(".desktop ServiceMenu"));
         assert!(inactive_hint.contains("QT_PLUGIN_PATH"));
+    }
+
+    #[test]
+    fn test_parse_imagemagick_heif_support_and_summary() {
+        let full_output = "\
+   Format  Module    Mode  Description
+-------------------------------------------------------------------------------
+     AVCI  HEIC      rw+   AVC Image File Format (1.19.7)
+     AVIF  HEIC      rw+   AV1 Image File Format (1.19.7)
+     HEIC  HEIC      rw+   High Efficiency Image Format (1.19.7)
+     HEIF  HEIC      rw+   High Efficiency Image Format (1.19.7)
+     JPEG* JPEG      rw-   Joint Photographic Experts Group JFIF format
+";
+        let full = parse_imagemagick_heif_support(full_output);
+        assert_eq!(
+            full,
+            ImageMagickFormatSupport {
+                heic_read: true,
+                heic_write: true,
+                avif_read: true,
+                avif_write: true,
+            }
+        );
+        assert_eq!(
+            format_imagemagick_heif_summary(true, Some(&full)),
+            "libheif active (HEIC: read/write, AVIF: read/write)"
+        );
+
+        let partial_output = "\
+     HEIC*           rw-   High Efficiency Image Format
+     AVIF  ---       r--   AV1 Image File Format
+";
+        let partial = parse_imagemagick_heif_support(partial_output);
+        assert_eq!(
+            partial,
+            ImageMagickFormatSupport {
+                heic_read: true,
+                heic_write: true,
+                avif_read: true,
+                avif_write: false,
+            }
+        );
+        assert_eq!(
+            format_imagemagick_heif_summary(true, Some(&partial)),
+            "Partial libheif support (HEIC: read/write, AVIF: read-only)"
+        );
+
+        let missing_output = "\
+     JPEG* JPEG      rw-   Joint Photographic Experts Group JFIF format
+     PNG*  PNG       rw-   Portable Network Graphics
+";
+        let missing = parse_imagemagick_heif_support(missing_output);
+        assert_eq!(missing, ImageMagickFormatSupport::default());
+        assert!(format_imagemagick_heif_summary(true, Some(&missing)).contains("libheif missing"));
+        assert!(format_imagemagick_heif_summary(false, None).contains("ImageMagick missing"));
     }
 }

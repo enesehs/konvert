@@ -138,10 +138,10 @@ pub fn handle_desktop_integrations(
             eprintln!("Removal failed ({}): {}", name, err);
         }
         if report.affected.is_empty() && !report.failed.is_empty() {
-            notifier.error(t("notify_failed"), "No integration could be removed.");
+            notifier.error(t("notify_failed"), t("err_no_integrations_removed"));
             bail!(
                 "{} ({} {})",
-                t("err_no_integrations_installed"),
+                t("err_no_integrations_removed"),
                 report.failed.len(),
                 t("label_failed")
             );

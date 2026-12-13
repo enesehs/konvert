@@ -128,13 +128,64 @@
       "es": "Comandos para instalar paquetes faltantes:",
       "en": "Commands to install missing packages:"
     },
+    "doctor_all_ok": {
+      "tr": "Tüm zorunlu ve isteğe bağlı bileşenler hazır.",
+      "de": "Alle erforderlichen und optionalen Komponenten sind bereit.",
+      "fr": "Tous les composants requis et optionnels sont prêts.",
+      "es": "Todos los componentes obligatorios y opcionales están listos.",
+      "it": "Tutti i componenti obbligatori e opzionali sono pronti.",
+      "ru": "Все обязательные и дополнительные компоненты готовы.",
+      "zh": "所有必需和可选组件均已就绪。",
+      "ja": "すべての必須および任意のコンポーネントの準備が整っています。",
+      "en": "All required and optional components are ready."
+    },
+    "doctor_missing_optional": {
+      "tr": "Tüm zorunlu bileşenler kurulu. Bazı isteğe bağlı araçlar eksik.",
+      "de": "Alle erforderlichen Komponenten sind installiert. Einige optionale Werkzeuge fehlen.",
+      "fr": "Tous les composants requis sont installés. Certains outils optionnels sont manquants.",
+      "es": "Todos los componentes obligatorios están instalados. Faltan algunas herramientas opcionales.",
+      "it": "Tutti i componenti obbligatori sono installati. Mancano alcuni strumenti opzionali.",
+      "ru": "Все обязательные компоненты установлены. Некоторые дополнительные инструменты отсутствуют.",
+      "zh": "所有必需组件已安装，缺少部分可选工具。",
+      "ja": "必須コンポーネントはすべてインストール済みです。一部の任意ツールが不足しています。",
+      "en": "All required components are installed. Some optional tools are missing."
+    },
+    "doctor_missing_required": {
+      "tr": "Bir veya daha fazla zorunlu bağımlılık eksik.",
+      "de": "Eine oder mehrere erforderliche Abhängigkeiten fehlen.",
+      "fr": "Une ou plusieurs dépendances requises sont manquantes.",
+      "es": "Faltan una o más dependencias obligatorias.",
+      "it": "Mancano una o più dipendenze obbligatorie.",
+      "ru": "Отсутствует одна или несколько обязательных зависимостей.",
+      "zh": "缺少一个或多个必需依赖项。",
+      "ja": "1つ以上の必須依存関係が不足しています。",
+      "en": "One or more required dependencies are missing."
+    },
     "err_missing_deps": {
       "zh": "缺少必需的依赖项；无法继续转换。",
       "en": "Required dependencies are missing; conversions cannot proceed."
     },
     "err_no_integrations_installed": {
+      "tr": "Hiçbir masaüstü entegrasyonu kurulamadı.",
+      "de": "Keine Desktop-Integration konnte installiert werden.",
+      "fr": "Aucune intégration de bureau n'a pu être installée.",
+      "es": "No se pudo instalar ninguna integración de escritorio.",
+      "it": "Impossibile installare alcuna integrazione desktop.",
+      "ru": "Не удалось установить ни одну интеграцию рабочего стола.",
       "zh": "未能安装任何桌面集成。",
+      "ja": "デスクトップ統合をインストールできませんでした。",
       "en": "No desktop integration could be installed."
+    },
+    "err_no_integrations_removed": {
+      "tr": "Hiçbir masaüstü entegrasyonu kaldırılamadı.",
+      "de": "Keine Desktop-Integration konnte entfernt werden.",
+      "fr": "Aucune intégration de bureau n'a pu être supprimée.",
+      "es": "No se pudo eliminar ninguna integración de escritorio.",
+      "it": "Impossibile rimuovere alcuna integrazione desktop.",
+      "ru": "Не удалось удалить ни одну интеграцию рабочего стола.",
+      "zh": "未能移除任何桌面集成。",
+      "ja": "デスクトップ統合を削除できませんでした。",
+      "en": "No desktop integration could be removed."
     },
     "action_compress": {
       "tr": "Sıkıştırma",
@@ -293,6 +344,39 @@
       "tr": "Ghostscript PDF sıkıştırma başarısız oldu",
       "en": "Ghostscript PDF compression failed"
     },
+    "err_gs_not_installed": {
+      "tr": "Ghostscript (gs) kurulu değil",
+      "de": "Ghostscript (gs) ist nicht installiert",
+      "fr": "Ghostscript (gs) n'est pas installé",
+      "es": "Ghostscript (gs) no está instalado",
+      "it": "Ghostscript (gs) non è installato",
+      "ru": "Ghostscript (gs) не установлен",
+      "zh": "未安装 Ghostscript (gs)",
+      "ja": "Ghostscript (gs) がインストールされていません",
+      "en": "Ghostscript (gs) is not installed"
+    },
+    "err_soffice_failed": {
+      "tr": "LibreOffice belge dönüştürme başarısız oldu",
+      "de": "LibreOffice-Dokumentkonvertierung fehlgeschlagen",
+      "fr": "Échec de la conversion du document via LibreOffice",
+      "es": "Error al convertir el documento con LibreOffice",
+      "it": "Conversione del documento con LibreOffice non riuscita",
+      "ru": "Ошибка конвертации документа в LibreOffice",
+      "zh": "LibreOffice 文档转换失败",
+      "ja": "LibreOffice による文書変換に失敗しました",
+      "en": "LibreOffice document conversion failed"
+    },
+    "err_video_target_size_failed": {
+      "tr": "Video hedef boyuta göre kodlanamadı",
+      "de": "Video konnte nicht auf die Zielgröße kodiert werden",
+      "fr": "Impossible d'encoder la vidéo à la taille cible",
+      "es": "No se pudo codificar el video al tamaño objetivo",
+      "it": "Impossibile codificare il video alla dimensione target",
+      "ru": "Не удалось закодировать видео до целевого размера",
+      "zh": "无法将视频编码为目标大小",
+      "ja": "目標サイズでの動画エンコードに失敗しました",
+      "en": "Failed to encode video to target size"
+    },
     "err_ffmpeg_failed": {
       "tr": "ffmpeg işlemi başarısız sonuçlandı",
       "en": "FFmpeg process failed"
@@ -348,6 +432,39 @@
     },
     "err_unsupported_audio_to_video": {
       "en": "Audio waveform video requires a valid audio file"
+    },
+    "err_unsupported_web_opt": {
+      "tr": "Web optimizasyonu yalnızca görsel ve videolar için desteklenir",
+      "de": "Web-Optimierung wird nur für Bilder und Videos unterstützt",
+      "fr": "L'optimisation Web n'est prise en charge que pour les images et les vidéos",
+      "es": "La optimización web solo es compatible con imágenes y videos",
+      "it": "L'ottimizzazione web è supportata solo per immagini e video",
+      "ru": "Оптимизация для Web поддерживается только для изображений и видео",
+      "zh": "网页优化仅支持图像和视频",
+      "ja": "ウェブ最適化は画像と動画にのみ対応しています",
+      "en": "Web optimization is only supported for images and videos"
+    },
+    "err_unsupported_audio_extract": {
+      "tr": "Ses çıkarma yalnızca video dosyaları için desteklenir",
+      "de": "Audio-Extraktion wird nur für Videodateien unterstützt",
+      "fr": "L'extraction audio n'est prise en charge que pour les fichiers vidéo",
+      "es": "La extracción de audio solo es compatible con archivos de video",
+      "it": "L'estrazione audio è supportata solo per i file video",
+      "ru": "Извлечение аудио поддерживается только для видеофайлов",
+      "zh": "音频提取仅支持视频文件",
+      "ja": "音声抽出は動画ファイルにのみ対応しています",
+      "en": "Audio extraction is only supported for video files"
+    },
+    "err_unsupported_frame_extract": {
+      "tr": "Kare çıkarma yalnızca video dosyaları için desteklenir",
+      "de": "Frame-Extraktion wird nur für Videodateien unterstützt",
+      "fr": "L'extraction d'images n'est prise en charge que pour les fichiers vidéo",
+      "es": "La extracción de fotogramas solo es compatible con archivos de video",
+      "it": "L'estrazione dei fotogrammi è supportata solo per i file video",
+      "ru": "Извлечение кадров поддерживается только для видеофайлов",
+      "zh": "帧提取仅支持视频文件",
+      "ja": "フレーム抽出は動画ファイルにのみ対応しています",
+      "en": "Frame extraction is only supported for video files"
     },
     "err_job_cancelled": {
       "tr": "Dönüştürme kullanıcı tarafından iptal edildi",
@@ -605,6 +722,17 @@
       "ru": "Рендеринг страниц PDF в PNG/JPG",
       "zh": "将 PDF 页面渲染为高分辨率 PNG/JPG",
       "ja": "PDF ページを高解像度 PNG/JPG に書き出し"
+    },
+    "doctor_purpose_qpdf": {
+      "en": "Split and reorder PDF pages",
+      "tr": "PDF sayfalarını bölme ve yeniden sıralama",
+      "de": "PDF-Seiten teilen und neu anordnen",
+      "fr": "Diviser et réorganiser les pages PDF",
+      "es": "Dividir y reordenar páginas PDF",
+      "it": "Dividere e riordinare le pagine PDF",
+      "ru": "Разделение и изменение порядка страниц PDF",
+      "zh": "拆分并重新排列 PDF 页面",
+      "ja": "PDF ページの分割と並べ替え"
     },
     "doctor_purpose_soffice": {
       "en": "Convert DOCX and UYAP (UDF) documents to PDF",
