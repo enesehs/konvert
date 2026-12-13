@@ -21,8 +21,10 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSet>
+#include <QSharedPointer>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QTimer>
 #include <QVBoxLayout>
 
 QuickConvertDialog::QuickConvertDialog(Mode mode, const QStringList &files, QWidget *parent)
@@ -53,6 +55,16 @@ QuickConvertDialog::QuickConvertDialog(Mode mode, const QStringList &files, QWid
 
     setupUi();
     refreshCategories();
+}
+
+QuickConvertDialog::~QuickConvertDialog() {
+    if (m_queueProc) {
+        m_queueProc->disconnect();
+        if (m_queueProc->state() != QProcess::NotRunning) {
+            m_queueProc->kill();
+            m_queueProc->waitForFinished(500);
+        }
+    }
 }
 
 QuickConvertDialog::FileCategory QuickConvertDialog::categorizePath(const QString &path) {
@@ -189,17 +201,20 @@ void QuickConvertDialog::setupUi() {
         queueLayout->addWidget(m_queueList);
 
         auto *queueBtnRow = new QHBoxLayout();
-        auto *addBtn = new QPushButton(QIcon::fromTheme("list-add-symbolic"), trKey("qc_btn_add_files", m_lang), queueWidget);
-        connect(addBtn, &QPushButton::clicked, this, &QuickConvertDialog::onAddFiles);
-        queueBtnRow->addWidget(addBtn);
+        m_addFilesBtn = new QPushButton(QIcon::fromTheme("list-add-symbolic"), trKey("qc_btn_add_files", m_lang), queueWidget);
+        m_addFilesBtn->setObjectName(QStringLiteral("addFilesBtn"));
+        connect(m_addFilesBtn, &QPushButton::clicked, this, &QuickConvertDialog::onAddFiles);
+        queueBtnRow->addWidget(m_addFilesBtn);
 
-        auto *removeBtn = new QPushButton(QIcon::fromTheme("list-remove-symbolic"), trKey("qc_btn_remove_selected", m_lang), queueWidget);
-        connect(removeBtn, &QPushButton::clicked, this, &QuickConvertDialog::onRemoveSelected);
-        queueBtnRow->addWidget(removeBtn);
+        m_removeSelectedBtn = new QPushButton(QIcon::fromTheme("list-remove-symbolic"), trKey("qc_btn_remove_selected", m_lang), queueWidget);
+        m_removeSelectedBtn->setObjectName(QStringLiteral("removeSelectedBtn"));
+        connect(m_removeSelectedBtn, &QPushButton::clicked, this, &QuickConvertDialog::onRemoveSelected);
+        queueBtnRow->addWidget(m_removeSelectedBtn);
 
-        auto *clearBtn = new QPushButton(QIcon::fromTheme("edit-clear-all-symbolic", QIcon::fromTheme("edit-clear-symbolic")), trKey("qc_btn_clear_queue", m_lang), queueWidget);
-        connect(clearBtn, &QPushButton::clicked, this, &QuickConvertDialog::onClearQueue);
-        queueBtnRow->addWidget(clearBtn);
+        m_clearQueueBtn = new QPushButton(QIcon::fromTheme("edit-clear-all-symbolic", QIcon::fromTheme("edit-clear-symbolic")), trKey("qc_btn_clear_queue", m_lang), queueWidget);
+        m_clearQueueBtn->setObjectName(QStringLiteral("clearQueueBtn"));
+        connect(m_clearQueueBtn, &QPushButton::clicked, this, &QuickConvertDialog::onClearQueue);
+        queueBtnRow->addWidget(m_clearQueueBtn);
         queueBtnRow->addStretch();
         queueLayout->addLayout(queueBtnRow);
 
@@ -310,6 +325,7 @@ void QuickConvertDialog::setupUi() {
         {QStringLiteral("SRT"), QStringLiteral("srt")},
         {QStringLiteral("VTT"), QStringLiteral("vtt")}
     });
+    if (m_subTargetCombo) m_subTargetCombo->setObjectName(QStringLiteral("subTargetCombo"));
 
     m_targetsCard = createCard(trKey("qc_card_targets", m_lang), targetsWidget);
     layout->addWidget(m_targetsCard);
@@ -452,7 +468,7 @@ void QuickConvertDialog::refreshCategories() {
                 const QString ext = QFileInfo(path).suffix().toLower();
                 if (ext == QStringLiteral("pdf")) {
                     hasPdfDoc = true;
-                } else {
+                } else if (ext == QStringLiteral("docx") || ext == QStringLiteral("udf")) {
                     hasOfficeDoc = true;
                 }
                 break;
@@ -525,7 +541,7 @@ void QuickConvertDialog::updateDocumentTargetOptions(bool hasPdfDoc, bool hasOff
 
 void QuickConvertDialog::updateConvertButtonState() {
     if (!m_convertBtn) return;
-    if (m_files.isEmpty()) {
+    if (m_queueOpInFlight || m_files.isEmpty()) {
         m_convertBtn->setEnabled(false);
         return;
     }
@@ -539,13 +555,80 @@ void QuickConvertDialog::updateConvertButtonState() {
     m_convertBtn->setEnabled(hasPhoto || hasVideo || hasAudio || hasDoc || hasSub);
 }
 
+void QuickConvertDialog::setQueueBusy(bool busy) {
+    m_queueOpInFlight = busy;
+    if (m_addFilesBtn) m_addFilesBtn->setEnabled(!busy);
+    if (m_removeSelectedBtn) m_removeSelectedBtn->setEnabled(!busy);
+    if (m_clearQueueBtn) m_clearQueueBtn->setEnabled(!busy);
+    if (m_queueList) m_queueList->setEnabled(!busy);
+    if (m_clearOnStartCheck) m_clearOnStartCheck->setEnabled(!busy);
+    updateConvertButtonState();
+}
+
+void QuickConvertDialog::runQueueCommandAsync(const QStringList &args, std::function<void(bool)> onDone) {
+    if (m_queueOpInFlight) {
+        return;
+    }
+    setQueueBusy(true);
+
+    auto *proc = new QProcess(this);
+    m_queueProc = proc;
+    auto *timeoutTimer = new QTimer(proc);
+    timeoutTimer->setSingleShot(true);
+    auto settled = QSharedPointer<bool>::create(false);
+
+    auto finish = [this, proc, timeoutTimer, settled, cb = std::move(onDone)](bool ok) {
+        if (*settled) return;
+        *settled = true;
+        timeoutTimer->stop();
+        if (m_queueProc == proc) {
+            m_queueProc.clear();
+        }
+        setQueueBusy(false);
+        if (proc->state() == QProcess::NotRunning) {
+            proc->deleteLater();
+        } else {
+            connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                    proc, &QObject::deleteLater);
+        }
+        if (cb) {
+            cb(ok);
+        }
+    };
+
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+        [finish](int exitCode, QProcess::ExitStatus exitStatus) {
+            finish(exitStatus == QProcess::NormalExit && exitCode == 0);
+        });
+
+    connect(proc, &QProcess::errorOccurred, this,
+        [proc, finish](QProcess::ProcessError err) {
+            if (err != QProcess::FailedToStart && proc->state() != QProcess::NotRunning) {
+                return;
+            }
+            finish(false);
+        });
+
+    connect(timeoutTimer, &QTimer::timeout, this,
+        [proc, finish]() {
+            if (proc->state() != QProcess::NotRunning) {
+                proc->kill();
+            }
+            finish(false);
+        });
+
+    timeoutTimer->start(5000);
+    proc->start(ConfigManager::findKonvertBinary(), args);
+}
+
 void QuickConvertDialog::onAddFiles() {
+    if (m_queueOpInFlight) return;
     const QStringList selected = QFileDialog::getOpenFileNames(
         this,
         trKey("qc_select_files", m_lang),
         QDir::homePath()
     );
-    if (selected.isEmpty()) return;
+    if (selected.isEmpty() || m_queueOpInFlight) return;
 
     QStringList newlyAdded;
     QSet<QString> existingKeys;
@@ -568,22 +651,30 @@ void QuickConvertDialog::onAddFiles() {
     }
 
     if (!newlyAdded.isEmpty()) {
-        QProcess proc;
-        proc.start(ConfigManager::findKonvertBinary(), buildBatchAddArgs(newlyAdded));
-        if (!proc.waitForFinished(2500) ||
-            proc.exitStatus() != QProcess::NormalExit ||
-            proc.exitCode() != 0) {
-            QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
-            return;
-        }
-        m_files.append(newlyAdded);
-        populateQueueList();
-        refreshCategories();
+        runQueueCommandAsync(buildBatchAddArgs(newlyAdded), [this, newlyAdded](bool ok) {
+            if (!ok) {
+                QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
+                return;
+            }
+            QSet<QString> existing;
+            for (const QString &p : m_files) {
+                existing.insert(dedupKeyForPath(p));
+            }
+            for (const QString &p : newlyAdded) {
+                const QString k = dedupKeyForPath(p);
+                if (!existing.contains(k)) {
+                    existing.insert(k);
+                    m_files.append(p);
+                }
+            }
+            populateQueueList();
+            refreshCategories();
+        });
     }
 }
 
 void QuickConvertDialog::onRemoveSelected() {
-    if (!m_queueList) return;
+    if (m_queueOpInFlight || !m_queueList) return;
     const QList<QListWidgetItem*> selected = m_queueList->selectedItems();
     if (selected.isEmpty()) return;
 
@@ -598,40 +689,35 @@ void QuickConvertDialog::onRemoveSelected() {
     }
     if (selectedPaths.isEmpty()) return;
 
-    QProcess proc;
-    proc.start(ConfigManager::findKonvertBinary(), buildBatchRemoveArgs(selectedPaths));
-    if (!proc.waitForFinished(2500) ||
-        proc.exitStatus() != QProcess::NormalExit ||
-        proc.exitCode() != 0) {
-        QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
-        return;
-    }
-
-    QStringList remaining;
-    for (const QString &path : m_files) {
-        if (!toRemove.contains(path)) {
-            remaining.append(path);
+    runQueueCommandAsync(buildBatchRemoveArgs(selectedPaths), [this, toRemove](bool ok) {
+        if (!ok) {
+            QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
+            return;
         }
-    }
-    m_files = remaining;
+        QStringList remaining;
+        for (const QString &path : m_files) {
+            if (!toRemove.contains(path)) {
+                remaining.append(path);
+            }
+        }
+        m_files = remaining;
 
-    populateQueueList();
-    refreshCategories();
+        populateQueueList();
+        refreshCategories();
+    });
 }
 
 void QuickConvertDialog::onClearQueue() {
-    QProcess proc;
-    proc.start(ConfigManager::findKonvertBinary(), {QStringLiteral("--batch-clear")});
-    if (!proc.waitForFinished(2000) ||
-        proc.exitStatus() != QProcess::NormalExit ||
-        proc.exitCode() != 0) {
-        QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
-        return;
-    }
-
-    m_files.clear();
-    populateQueueList();
-    refreshCategories();
+    if (m_queueOpInFlight) return;
+    runQueueCommandAsync({QStringLiteral("--batch-clear")}, [this](bool ok) {
+        if (!ok) {
+            QMessageBox::warning(this, windowTitle(), trKey("qc_err_launch", m_lang));
+            return;
+        }
+        m_files.clear();
+        populateQueueList();
+        refreshCategories();
+    });
 }
 
 QStringList QuickConvertDialog::buildConversionArgs() const {
@@ -720,9 +806,7 @@ void QuickConvertDialog::onConvertNow() {
     }
 
     if (m_mode == Mode::BatchQueue && m_clearOnStartCheck && m_clearOnStartCheck->isChecked()) {
-        QProcess clearProc;
-        clearProc.start(konvertBin, {QStringLiteral("--batch-clear")});
-        clearProc.waitForFinished(1500);
+        QProcess::startDetached(konvertBin, {QStringLiteral("--batch-clear")});
     }
 
     accept();

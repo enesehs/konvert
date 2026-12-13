@@ -38,10 +38,36 @@
 #include <cmath>
 
 #ifndef KONVERT_APP_VERSION
-#define KONVERT_APP_VERSION "v0.1-beta"
+#define KONVERT_APP_VERSION "v0.6.0"
 #endif
 
 #include "mainwindow_helpers.h"
+
+static bool normalizeValidAudioBitrate(const QString &raw, QString &normalizedOut) {
+    const QString trimmed = raw.trimmed().toLower();
+    if (trimmed.isEmpty()) {
+        return false;
+    }
+    if (trimmed.endsWith(QLatin1Char('k'))) {
+        bool ok = false;
+        const double val = trimmed.left(trimmed.size() - 1).toDouble(&ok);
+        if (ok && std::isfinite(val) && val > 0.0 && val <= 1024.0) {
+            normalizedOut = trimmed;
+            return true;
+        }
+        return false;
+    }
+    if (trimmed.endsWith(QLatin1Char('m'))) {
+        bool ok = false;
+        const double val = trimmed.left(trimmed.size() - 1).toDouble(&ok);
+        if (ok && std::isfinite(val) && val > 0.0 && val <= 10.0) {
+            normalizedOut = trimmed;
+            return true;
+        }
+        return false;
+    }
+    return false;
+}
 
 QWidget* MainWindow::createConvertTab() {
     const QString lang = currentLanguage();
@@ -481,7 +507,7 @@ QWidget* MainWindow::createVideosTab() {
 
     m_videoPresetCombo = new QComboBox(compWidget);
     presetLabel->setBuddy(m_videoPresetCombo);
-    m_videoPresetCombo->addItems({"ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"});
+    m_videoPresetCombo->addItems({"ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", "placebo"});
     if (m_videoPresetCombo->findText(m_config.videoPreset) < 0 && !m_config.videoPreset.isEmpty()) {
         m_videoPresetCombo->addItem(m_config.videoPreset);
     }
@@ -504,15 +530,15 @@ QWidget* MainWindow::createVideosTab() {
     m_videoHwaccelCombo->addItem("NVIDIA NVENC", "nvenc");
     m_videoHwaccelCombo->addItem("VA-API (Intel / AMD)", "vaapi");
     m_videoHwaccelCombo->addItem(trKey("hwaccel_none", lang), "none");
+    m_videoHwaccelCombo->addItem(QStringLiteral("CPU"), "cpu");
 
-    int hwIdx = 0;
-    for (int i = 0; i < m_videoHwaccelCombo->count(); ++i) {
-        if (m_videoHwaccelCombo->itemData(i).toString() == m_config.videoHwaccel) {
-            hwIdx = i;
-            break;
-        }
+    const QString configuredHwaccel = m_config.videoHwaccel.trimmed().toLower();
+    int hwIdx = m_videoHwaccelCombo->findData(configuredHwaccel);
+    if (hwIdx < 0 && !configuredHwaccel.isEmpty()) {
+        m_videoHwaccelCombo->addItem(configuredHwaccel, configuredHwaccel);
+        hwIdx = m_videoHwaccelCombo->findData(configuredHwaccel);
     }
-    m_videoHwaccelCombo->setCurrentIndex(hwIdx);
+    m_videoHwaccelCombo->setCurrentIndex(hwIdx >= 0 ? hwIdx : 0);
     connect(m_videoHwaccelCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
         m_config.videoHwaccel = m_videoHwaccelCombo->itemData(idx).toString();
         saveSettings();
@@ -647,18 +673,54 @@ QWidget* MainWindow::createMusicTab() {
     bitrateRow->addWidget(bitrateLabel);
 
     m_audioBitrateCombo = new QComboBox(audioWidget);
+    m_audioBitrateCombo->setEditable(true);
+    m_audioBitrateCombo->setInsertPolicy(QComboBox::NoInsert);
     bitrateLabel->setBuddy(m_audioBitrateCombo);
-    m_audioBitrateCombo->addItems({"128k", "192k", "256k", "320k"});
-    const QString configuredBitrate =
-        m_config.audioBitrate.contains("320") ? "320k" : m_config.audioBitrate;
-    if (m_audioBitrateCombo->findText(configuredBitrate) < 0 && !configuredBitrate.isEmpty()) {
-        m_audioBitrateCombo->addItem(configuredBitrate);
+    m_audioBitrateCombo->addItems({"96k", "128k", "192k", "256k", "320k"});
+    const QString configuredBitrate = m_config.audioBitrate.trimmed().toLower();
+    const int bitrateIdx = m_audioBitrateCombo->findText(configuredBitrate);
+    if (bitrateIdx >= 0) {
+        m_audioBitrateCombo->setCurrentIndex(bitrateIdx);
+    } else if (!configuredBitrate.isEmpty()) {
+        m_audioBitrateCombo->setEditText(configuredBitrate);
     }
-    m_audioBitrateCombo->setCurrentText(configuredBitrate);
     connect(m_audioBitrateCombo, &QComboBox::currentTextChanged, this, [this](const QString &text) {
-        m_config.audioBitrate = text;
-        saveSettings();
+        QString normalized;
+        if (normalizeValidAudioBitrate(text, normalized)) {
+            m_config.audioBitrate = normalized;
+            saveSettings();
+        }
     });
+    if (auto *edit = m_audioBitrateCombo->lineEdit()) {
+        connect(edit, &QLineEdit::editingFinished, this, [this]() {
+            if (!m_audioBitrateCombo) return;
+            const QString raw = m_audioBitrateCombo->currentText().trimmed().toLower();
+            QString normalized;
+            if (normalizeValidAudioBitrate(raw, normalized)) {
+                if (m_audioBitrateCombo->currentText() != normalized) {
+                    const QSignalBlocker blocker(m_audioBitrateCombo);
+                    m_audioBitrateCombo->setEditText(normalized);
+                }
+                if (m_config.audioBitrate != normalized) {
+                    m_config.audioBitrate = normalized;
+                    saveSettings();
+                }
+            } else {
+                bool ok = false;
+                const double plainNum = raw.toDouble(&ok);
+                if (ok && std::isfinite(plainNum) && plainNum > 0.0 && plainNum <= 1024.0) {
+                    normalized = raw + QLatin1Char('k');
+                    const QSignalBlocker blocker(m_audioBitrateCombo);
+                    m_audioBitrateCombo->setEditText(normalized);
+                    m_config.audioBitrate = normalized;
+                    saveSettings();
+                } else {
+                    const QSignalBlocker blocker(m_audioBitrateCombo);
+                    m_audioBitrateCombo->setEditText(m_config.audioBitrate);
+                }
+            }
+        });
+    }
     bitrateRow->addWidget(m_audioBitrateCombo);
     audioLayout->addLayout(bitrateRow);
 
@@ -777,7 +839,7 @@ QWidget* MainWindow::createDocumentsTab() {
 
     m_pdfDpiSpin = new QSpinBox(docWidget);
     dpiLabel->setBuddy(m_pdfDpiSpin);
-    m_pdfDpiSpin->setRange(72, 1200);
+    m_pdfDpiSpin->setRange(36, 1200);
     m_pdfDpiSpin->setValue(m_config.pdfDpi);
     connect(m_pdfDpiSpin, &QSpinBox::valueChanged, this, [this](int val) {
         m_config.pdfDpi = val;

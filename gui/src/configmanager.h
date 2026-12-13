@@ -17,6 +17,8 @@ public:
 
     void resetDefaults();
     bool load();
+    void loadAsync(QObject *context, std::function<void(bool)> callback);
+    bool isLoadInFlight() const;
     bool save();
     void saveAsync(QObject *context, std::function<void(bool)> callback);
     bool flushAsyncSaves(int timeoutMs = 5000);
@@ -60,8 +62,13 @@ public:
 private:
     struct ConfigSnapshot;
     struct AsyncSaveState;
+    struct AsyncLoadState;
 
+    static ConfigSnapshot defaultSnapshot();
     ConfigSnapshot captureSnapshot() const;
+    void applySnapshot(const ConfigSnapshot &snap);
+    static bool applyJsonBytesToSnapshot(const QByteArray &jsonBytes, ConfigSnapshot &snap);
+    static bool loadFallbackToSnapshot(const QString &path, ConfigSnapshot &snap);
     static QByteArray buildConfigJsonFromSnapshot(const ConfigSnapshot &snap);
     static bool saveFallbackFromSnapshot(const ConfigSnapshot &snap);
     static void startAsyncProcess(const QSharedPointer<AsyncSaveState> &state);
@@ -71,4 +78,5 @@ private:
     bool saveFallback();
 
     QSharedPointer<AsyncSaveState> m_asyncState;
+    QSharedPointer<AsyncLoadState> m_loadState;
 };

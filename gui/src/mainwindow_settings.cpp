@@ -40,7 +40,7 @@
 #include <cmath>
 
 #ifndef KONVERT_APP_VERSION
-#define KONVERT_APP_VERSION "v0.1-beta"
+#define KONVERT_APP_VERSION "v0.6.0"
 #endif
 
 #include "mainwindow_helpers.h"
@@ -298,7 +298,7 @@ QWidget* MainWindow::createSettingsTab() {
         trKey("btn_revert_defaults", lang),
         genWidget
     );
-    connect(revertDefaultsBtn, &QPushButton::clicked, this, [this]() {
+    connect(revertDefaultsBtn, &QPushButton::clicked, this, [this, revertDefaultsBtn]() {
         const QString activeLang = currentLanguage();
         auto reply = QMessageBox::question(
             this,
@@ -311,22 +311,32 @@ QWidget* MainWindow::createSettingsTab() {
         }
         const QString prevLang = activeLang;
         const int prevTab = m_rootTabWidget ? m_rootTabWidget->currentIndex() : 0;
+        QPointer<QPushButton> btnPtr(revertDefaultsBtn);
+        if (btnPtr) {
+            btnPtr->setEnabled(false);
+        }
         m_config.resetDefaults();
-        saveSettingsNow();
-        applyConfigToUi();
-        if (currentLanguage() != prevLang) {
-            QTimer::singleShot(0, this, [this, prevTab]() {
+        saveSettingsNowWithCallback([this, prevLang, prevTab, btnPtr](bool ok) {
+            if (btnPtr) {
+                btnPtr->setEnabled(true);
+            }
+            if (m_isClosing || !ok) {
+                return;
+            }
+            if (currentLanguage() != prevLang) {
                 setupUi();
                 if (m_rootTabWidget && prevTab >= 0 && prevTab < m_rootTabWidget->count()) {
                     m_rootTabWidget->setCurrentIndex(prevTab);
                 }
-            });
-        }
-        QMessageBox::information(
-            this,
-            trKey("btn_revert_defaults", currentLanguage()),
-            trKey("msg_revert_defaults_ok", currentLanguage())
-        );
+            } else {
+                applyConfigToUi();
+            }
+            QMessageBox::information(
+                this,
+                trKey("btn_revert_defaults", currentLanguage()),
+                trKey("msg_revert_defaults_ok", currentLanguage())
+            );
+        });
     });
     revertRow->addWidget(revertDefaultsBtn);
     genLayout->addLayout(revertRow);
@@ -424,6 +434,8 @@ QWidget* MainWindow::createSettingsTab() {
         if (reply == QMessageBox::Yes) {
             runKonvertCommandAsync(uninstallBtn, {"--uninstall-all"}, [this, lang](bool ok, const QString &out) {
                 if (ok) {
+                    m_integrationBannerDismissed = false;
+                    checkIntegrationStatusAsync();
                     QString msg = out.isEmpty() ? trKey("msg_uninstall_ok", lang) : out;
                     QMessageBox::information(this, trKey("btn_uninstall_integration", lang), msg);
                 } else {
@@ -493,16 +505,18 @@ QWidget* MainWindow::createSettingsTab() {
         dlg.resize(440, 460);
 
         auto *dlgLayout = new QVBoxLayout(&dlg);
-        auto *descLbl = new QLabel(trKey("dlg_pin_actions_desc", activeLang), &dlg);
-        descLbl->setWordWrap(true);
-        dlgLayout->addWidget(descLbl);
 
         QList<QCheckBox*> pinChecks;
         if (m_config.enabledActions.isEmpty()) {
             auto *emptyLbl = new QLabel(trKey("dlg_pin_actions_empty", activeLang), &dlg);
             emptyLbl->setWordWrap(true);
             dlgLayout->addWidget(emptyLbl);
+            dlgLayout->addStretch();
         } else {
+            auto *descLbl = new QLabel(trKey("dlg_pin_actions_desc", activeLang), &dlg);
+            descLbl->setWordWrap(true);
+            dlgLayout->addWidget(descLbl);
+
             auto *pinScroll = new QScrollArea(&dlg);
             pinScroll->setWidgetResizable(true);
             auto *listWidget = new QWidget(pinScroll);
