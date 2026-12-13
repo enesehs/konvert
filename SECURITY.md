@@ -6,8 +6,8 @@ Only the latest minor release series receives security fixes:
 
 | Version | Supported |
 | ------- | --------- |
-| 0.6.x   | :white_check_mark: |
-| < 0.6.0 | :x: |
+| 0.6.x   | Yes |
+| < 0.6.0 | No |
 
 ## Reporting a Vulnerability
 
