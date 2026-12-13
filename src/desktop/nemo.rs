@@ -1,12 +1,14 @@
 use anyhow::{Context, Result};
 use directories::BaseDirs;
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::dolphin::{ALL_ACTIONS, MenuGroup};
+use super::{quote_desktop_exec, resolve_exec_command};
 
 static NEMO_TMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -25,11 +27,15 @@ fn nemo_extensions(category: &str) -> &'static str {
 }
 
 fn quote_exec(exec: &str) -> String {
-    if exec.contains(' ') {
-        format!("\"{}\"", exec.replace('"', "\\\""))
-    } else {
-        exec.to_string()
-    }
+    quote_desktop_exec(exec)
+}
+
+fn join_nemo_exec(parts: &[String]) -> String {
+    parts
+        .iter()
+        .map(|part| quote_exec(part))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub fn get_nemo_actions_dir() -> Result<PathBuf> {
@@ -65,19 +71,30 @@ fn action_file_name(id: &str) -> String {
 }
 
 fn write_nemo_action_file(path: &Path, content: &str) -> Result<()> {
-    fs::write(path, content)?;
-    if let Ok(mut perms) = fs::metadata(path).map(|m| m.permissions()) {
+    let seq = NEMO_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("konvert_action");
+    let tmp = path.with_file_name(format!(".{}.{}.{}.tmp", file_name, std::process::id(), seq));
+    fs::write(&tmp, content)
+        .with_context(|| format!("Geçici nemo action dosyası yazılamadı: {}", tmp.display()))?;
+    if let Ok(mut perms) = fs::metadata(&tmp).map(|m| m.permissions()) {
         perms.set_mode(0o644);
-        let _ = fs::set_permissions(path, perms);
+        let _ = fs::set_permissions(&tmp, perms);
     }
+    fs::rename(&tmp, path)
+        .with_context(|| format!("Nemo action dosyası güncellenemedi: {}", path.display()))?;
     Ok(())
 }
 
 fn atomic_write_json(path: &Path, value: &Value) -> Result<()> {
     if path.exists() {
         let bak = path.with_extension("json.bak");
-        fs::copy(path, &bak)
-            .with_context(|| format!("Yedek dosyası oluşturulamadı: {}", bak.display()))?;
+        if !bak.exists() {
+            fs::copy(path, &bak)
+                .with_context(|| format!("Yedek dosyası oluşturulamadı: {}", bak.display()))?;
+        }
     }
     let seq = NEMO_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_extension(format!("json.{}.{}.tmp", std::process::id(), seq));
@@ -210,7 +227,7 @@ pub fn sync_nemo_actions_tree(
             "uuid": format!("konvert-group-{}", group.slug()),
             "type": "submenu",
             "label": group.label(),
-            "icon": "konvert-symbolic",
+            "icon": group.icon(),
             "children": sub_children
         }));
     }
@@ -280,23 +297,13 @@ pub fn install_nemo_actions_with_actions(
     };
     fs::create_dir_all(&dir)?;
 
-    let exec = match custom_exec {
-        Some(e) => e.to_string(),
-        None => std::env::current_exe()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|_| "konvert".to_string()),
+    let exec_parts = match custom_exec {
+        Some(e) => vec![e.to_string()],
+        None => resolve_exec_command("konvert"),
     };
-    let quoted_exec = quote_exec(&exec);
+    let quoted_exec = join_nemo_exec(&exec_parts);
 
-    // Önce eski kayıtları temizle: action listesi/kurulum yolu değişmiş olabilir.
-    if let Ok(entries) = fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            if name.to_string_lossy().starts_with("konvert_") {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
-    }
+    let mut generated_files = HashSet::new();
 
     let quick_convert_content = format!(
         "[Nemo Action]\n\
@@ -313,10 +320,9 @@ pub fn install_nemo_actions_with_actions(
          Quote=double\n\
          Extensions=any;\n"
     );
-    write_nemo_action_file(
-        &dir.join("konvert_quick_convert.nemo_action"),
-        &quick_convert_content,
-    )?;
+    let quick_name = "konvert_quick_convert.nemo_action";
+    write_nemo_action_file(&dir.join(quick_name), &quick_convert_content)?;
+    generated_files.insert(quick_name.to_string());
 
     let batch_add_content = format!(
         "[Nemo Action]\n\
@@ -333,10 +339,9 @@ pub fn install_nemo_actions_with_actions(
          Quote=double\n\
          Extensions=any;\n"
     );
-    write_nemo_action_file(
-        &dir.join("konvert_batch_add.nemo_action"),
-        &batch_add_content,
-    )?;
+    let batch_name = "konvert_batch_add.nemo_action";
+    write_nemo_action_file(&dir.join(batch_name), &batch_add_content)?;
+    generated_files.insert(batch_name.to_string());
 
     for action in ALL_ACTIONS {
         if !enabled_action_ids.iter().any(|id| id == action.id) {
@@ -357,7 +362,7 @@ pub fn install_nemo_actions_with_actions(
              Name[ru]={name_ru}\n\
              Comment=Konvert: {name_en}\n\
              Exec={exec} {args}\n\
-             Icon-Name=konvert-symbolic\n\
+             Icon-Name={icon}\n\
              Selection={selection}\n\
              Quote=double\n\
              Extensions={extensions}\n",
@@ -369,15 +374,31 @@ pub fn install_nemo_actions_with_actions(
             name_ru = action.name_ru,
             exec = quoted_exec,
             args = action.cmd_args,
+            icon = action.icon,
             selection = selection,
             extensions = nemo_extensions(action.category),
         );
 
-        let path = dir.join(action_file_name(action.id));
+        let fname = action_file_name(action.id);
+        let path = dir.join(&fname);
         write_nemo_action_file(&path, &content)?;
+        generated_files.insert(fname);
     }
 
     sync_nemo_actions_tree(enabled_action_ids, custom_tree)?;
+
+    // Yeni dosyalar yazıldıktan sonra artık kullanılmayan eski konvert_*.nemo_action dosyalarını kaldır.
+    for entry in fs::read_dir(&dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let s = name.to_string_lossy();
+        if s.starts_with("konvert_")
+            && s.ends_with(".nemo_action")
+            && !generated_files.contains(s.as_ref())
+        {
+            fs::remove_file(entry.path())?;
+        }
+    }
 
     Ok(dir)
 }
@@ -394,13 +415,13 @@ pub fn uninstall_nemo_actions_with_options(target_dir: Option<PathBuf>) -> Resul
     };
 
     let mut removed = false;
-    if dir.exists()
-        && let Ok(entries) = fs::read_dir(&dir)
-    {
-        for entry in entries.flatten() {
+    if dir.exists() {
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
             let name = entry.file_name();
-            if name.to_string_lossy().starts_with("konvert_") {
-                let _ = fs::remove_file(entry.path());
+            let s = name.to_string_lossy();
+            if s.starts_with("konvert_") && s.ends_with(".nemo_action") {
+                fs::remove_file(entry.path())?;
                 removed = true;
             }
         }
@@ -438,6 +459,9 @@ mod tests {
         let temp_dir =
             std::env::temp_dir().join(format!("konvert_test_nemo_{}", std::process::id()));
         let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
+        fs::write(temp_dir.join("konvert_stale_old.nemo_action"), b"old").unwrap();
+
         let enabled = vec![
             "to_webp".to_string(),
             "strip_metadata_video".to_string(),
@@ -450,6 +474,8 @@ mod tests {
         )
         .expect("install nemo actions");
 
+        assert!(!temp_dir.join("konvert_stale_old.nemo_action").exists());
+
         let webp_file = temp_dir.join("konvert_to_webp.nemo_action");
         assert!(webp_file.exists());
         assert!(!temp_dir.join("konvert_to_bmp.nemo_action").exists());
@@ -457,7 +483,7 @@ mod tests {
         let content = fs::read_to_string(&webp_file).unwrap();
         assert!(content.contains("Selection=notnone"));
         assert!(content.contains("Quote=double"));
-        assert!(content.contains("Icon-Name=konvert-symbolic"));
+        assert!(content.contains("Icon-Name=konvert-image"));
         assert!(content.contains("Exec=\"/opt/my apps/konvert\" -t webp %F"));
         assert!(content.contains("Name[tr]="));
         assert!(content.contains("Name[ru]="));
@@ -549,6 +575,15 @@ mod tests {
         let removed = uninstall_nemo_actions_with_options(Some(temp_dir.clone())).unwrap();
         assert!(removed);
 
+        // Second sync must NOT overwrite existing actions-tree.json.bak
+        let bak_before = fs::read_to_string(temp_dir.join("actions-tree.json.bak")).unwrap();
+        sync_nemo_actions_tree(&["to_webp".to_string()], Some(tree_path.clone())).unwrap();
+        assert_eq!(
+            fs::read_to_string(temp_dir.join("actions-tree.json.bak")).unwrap(),
+            bak_before
+        );
+        let _ = uninstall_nemo_actions_with_options(Some(temp_dir.clone())).unwrap();
+
         let after_uninstall: Value =
             serde_json::from_str(&fs::read_to_string(&tree_path).unwrap()).unwrap();
         let after_children = after_uninstall["toplevel"]["children"].as_array().unwrap();
@@ -559,5 +594,19 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_nemo_quote_exec_escaping() {
+        assert_eq!(quote_exec("/usr/bin/konvert"), "/usr/bin/konvert");
+        assert_eq!(
+            quote_exec("/opt/My Apps/konvert$1"),
+            "\"/opt/My Apps/konvert\\\\$1\""
+        );
+        assert_eq!(quote_exec("/opt/100%/konvert"), "/opt/100%%/konvert");
+        assert_eq!(
+            quote_exec("/opt/a\\b/\"c\"/`d`"),
+            "\"/opt/a\\\\\\\\b/\\\\\"c\\\\\"/\\\\`d\\\\`\""
+        );
     }
 }
