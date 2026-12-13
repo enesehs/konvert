@@ -173,22 +173,90 @@ impl TargetAction {
     }
 }
 
+fn detect_zip_document_ext(bytes: &[u8]) -> Option<&'static str> {
+    if let Ok(mut archive) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) {
+        if archive.by_name("word/document.xml").is_ok() {
+            return Some("docx");
+        }
+        if archive.by_name("content.xml").is_ok() {
+            return Some("udf");
+        }
+        return None;
+    }
+    if bytes.windows(17).any(|w| w == b"word/document.xml") {
+        Some("docx")
+    } else if bytes.windows(11).any(|w| w == b"content.xml") {
+        Some("udf")
+    } else {
+        None
+    }
+}
+
+fn looks_like_srt_timestamp(line: &str) -> bool {
+    let Some((left, right)) = line.split_once("-->") else {
+        return false;
+    };
+    let l = left.trim();
+    let r = right.trim();
+    l.contains(':') && r.contains(':')
+}
+
+fn detect_subtitle_ext(bytes: &[u8]) -> Option<&'static str> {
+    let trimmed = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    if trimmed.starts_with(b"WEBVTT")
+        && matches!(
+            trimmed.get(6).copied(),
+            None | Some(b' ' | b'\t' | b'\r' | b'\n')
+        )
+    {
+        return Some("vtt");
+    }
+
+    let text = std::str::from_utf8(trimmed).ok()?;
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let first = lines.next()?;
+    let second = lines.next()?;
+    if !first.is_empty()
+        && first.bytes().all(|b| b.is_ascii_digit())
+        && looks_like_srt_timestamp(second)
+    {
+        return Some("srt");
+    }
+    None
+}
+
 /// stdin (`-`) üzerinden gelen verinin geçici dosyaya kaydedilmesinde kullanılır.
 pub fn detect_extension_from_bytes(bytes: &[u8]) -> &'static str {
+    let text_bytes = bytes
+        .strip_prefix(b"\xEF\xBB\xBF")
+        .unwrap_or(bytes)
+        .trim_ascii_start();
+
     if bytes.starts_with(b"%PDF-") {
         "pdf"
-    } else if bytes.starts_with(b"<!DOCTYPE svg")
-        || bytes.starts_with(b"<svg")
-        || (bytes.starts_with(b"<?xml") && bytes.windows(4).any(|w| w == b"<svg"))
+    } else if text_bytes.starts_with(b"<!DOCTYPE svg")
+        || text_bytes.starts_with(b"<svg")
+        || (text_bytes.starts_with(b"<?xml") && text_bytes.windows(4).any(|w| w == b"<svg"))
     {
         "svg"
     } else if bytes.starts_with(b"ID3")
         || bytes.starts_with(b"\xFF\xFB")
         || bytes.starts_with(b"\xFF\xF3")
+        || bytes.starts_with(b"\xFF\xF2")
+        || bytes.starts_with(b"\xFF\xFA")
     {
         "mp3"
     } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
         "wav"
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"AVI " {
+        "avi"
+    } else if bytes.len() >= 12
+        && &bytes[0..4] == b"FORM"
+        && (&bytes[8..12] == b"AIFF" || &bytes[8..12] == b"AIFC")
+    {
+        "aiff"
+    } else if bytes.starts_with(b"FLV\x01") {
+        "flv"
     } else if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
         match &bytes[8..12] {
             b"avif" | b"avis" => "avif",
@@ -214,6 +282,10 @@ pub fn detect_extension_from_bytes(bytes: &[u8]) -> &'static str {
         "ogg"
     } else if bytes.starts_with(b"fLaC") {
         "flac"
+    } else if bytes.starts_with(b"PK\x03\x04")
+        && let Some(doc_ext) = detect_zip_document_ext(bytes)
+    {
+        doc_ext
     } else if let Ok(fmt) = ::image::guess_format(bytes) {
         match fmt {
             ::image::ImageFormat::Png => "png",
@@ -226,6 +298,8 @@ pub fn detect_extension_from_bytes(bytes: &[u8]) -> &'static str {
             ::image::ImageFormat::Qoi => "qoi",
             _ => "tmp",
         }
+    } else if let Some(sub_ext) = detect_subtitle_ext(bytes) {
+        sub_ext
     } else {
         "tmp"
     }
@@ -403,5 +477,77 @@ mod tests {
         assert!(is_supported_subtitle_target("vtt"));
         assert!(is_supported_subtitle_target("txt"));
         assert!(!is_supported_subtitle_target("pdf"));
+    }
+
+    fn make_zip_bytes(entry_name: &str, contents: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut zw = zip::ZipWriter::new(&mut buf);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file(entry_name, opts).unwrap();
+            zw.write_all(contents).unwrap();
+            zw.finish().unwrap();
+        }
+        buf.into_inner()
+    }
+
+    #[test]
+    fn test_detect_extension_new_v061_signatures() {
+        let docx_bytes = make_zip_bytes("word/document.xml", b"<w:document/>");
+        assert_eq!(detect_extension_from_bytes(&docx_bytes), "docx");
+
+        let udf_bytes = make_zip_bytes("content.xml", b"<template/>");
+        assert_eq!(detect_extension_from_bytes(&udf_bytes), "udf");
+
+        let unknown_zip = make_zip_bytes("hello.txt", b"world");
+        assert_eq!(detect_extension_from_bytes(&unknown_zip), "tmp");
+
+        assert_eq!(
+            detect_extension_from_bytes(b"RIFF\x00\x00\x00\x00AVI \x00\x00"),
+            "avi"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"FLV\x01\x05\x00\x00\x00\x09"),
+            "flv"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"FORM\x00\x00\x00\x00AIFF\x00\x00"),
+            "aiff"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"FORM\x00\x00\x00\x00AIFC\x00\x00"),
+            "aiff"
+        );
+        assert_eq!(detect_extension_from_bytes(b"\xFF\xF2\x00\x00"), "mp3");
+        assert_eq!(detect_extension_from_bytes(b"\xFF\xFA\x00\x00"), "mp3");
+
+        assert_eq!(
+            detect_extension_from_bytes(b"\xEF\xBB\xBF<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+            "svg"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"\xEF\xBB\xBF  <?xml version=\"1.0\"?><svg/>"),
+            "svg"
+        );
+
+        assert_eq!(
+            detect_extension_from_bytes(b"WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"),
+            "vtt"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"\xEF\xBB\xBFWEBVTT\r\n\r\nHello\r\n"),
+            "vtt"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(b"1\n00:00:01,000 --> 00:00:02,000\nHello\n"),
+            "srt"
+        );
+        assert_eq!(
+            detect_extension_from_bytes(
+                b"\xEF\xBB\xBF1\r\n00:00:01,000 --> 00:00:02,000\r\nHi\r\n"
+            ),
+            "srt"
+        );
     }
 }

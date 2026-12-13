@@ -67,6 +67,9 @@ pub fn current_output_policy() -> OutputPolicy {
 }
 
 pub fn sanitize_cli_path(path: &Path) -> PathBuf {
+    if path.as_os_str().is_empty() {
+        return PathBuf::from(".");
+    }
     if path.as_os_str() == "-" {
         return PathBuf::from("-");
     }
@@ -81,13 +84,81 @@ pub fn sanitize_cli_path(path: &Path) -> PathBuf {
     Path::new(".").join(path)
 }
 
-/// Girdi baytlarından (magic bytes) dosya uzantısını tahmin eder.
+fn sanitize_cli_dir(dir: &Path) -> PathBuf {
+    if dir.as_os_str().is_empty() || dir.as_os_str() == "." {
+        return PathBuf::from(".");
+    }
+    if dir.as_os_str() == "-" {
+        return PathBuf::from("./-");
+    }
+    sanitize_cli_path(dir)
+}
+
+/// Escapes an input path argument for ImageMagick (`magick` / `convert`), neutralizing
+/// leading `-` flags, relative `:` coder prefixes, and `[...]` / `*` / `?` globbing or
+/// sub-image selection hazards.
+pub fn im_input_arg(path: &Path) -> OsString {
+    let sanitized = sanitize_cli_path(path);
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::{OsStrExt, OsStringExt};
+        let bytes = sanitized.as_os_str().as_bytes();
+        let mut out = Vec::with_capacity(bytes.len() + 4);
+        for &b in bytes {
+            if matches!(b, b'[' | b']' | b'*' | b'?') {
+                out.push(b'\\');
+            }
+            out.push(b);
+        }
+        OsString::from_vec(out)
+    }
+    #[cfg(not(unix))]
+    {
+        let s = sanitized.to_string_lossy();
+        let mut out = String::with_capacity(s.len() + 4);
+        for ch in s.chars() {
+            if matches!(ch, '[' | ']' | '*' | '?') {
+                out.push('\\');
+            }
+            out.push(ch);
+        }
+        OsString::from(out)
+    }
+}
+
+fn safe_temp_dir_no_percent() -> PathBuf {
+    let tmp = std::env::temp_dir();
+    if tmp.to_string_lossy().contains('%') {
+        PathBuf::from("/tmp")
+    } else {
+        tmp
+    }
+}
+
+/// Returns a directory path safe for pattern-based CLI tools (`ffmpeg`, `gs`, `pdfseparate`,
+/// `pdftoppm`). When `dir` contains `%`, allocates a unique staging directory path under the
+/// system temp directory; otherwise sanitizes `dir` against leading `-` and `:`.
+pub fn safe_dir_for_pattern(dir: &Path) -> PathBuf {
+    if dir.to_string_lossy().contains('%') {
+        static STAGE_COUNTER: std::sync::atomic::AtomicUsize =
+            std::sync::atomic::AtomicUsize::new(0);
+        let cnt = STAGE_COUNTER.fetch_add(1, Ordering::Relaxed);
+        return safe_temp_dir_no_percent().join(format!(
+            "konvert-stage-{}-{}",
+            std::process::id(),
+            cnt
+        ));
+    }
+    sanitize_cli_dir(dir)
+}
+
+/// Girdi dosyası için çıktı klasörünü belirler ve göreli `-` / `:` öneklerini güvenli hale getirir.
 pub fn get_output_dir(input_path: &Path, custom_output_dir: Option<&Path>) -> PathBuf {
     if let Some(dir) = custom_output_dir {
-        return dir.to_path_buf();
+        return sanitize_cli_dir(dir);
     }
     match input_path.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        Some(p) if !p.as_os_str().is_empty() => sanitize_cli_dir(p),
         _ => PathBuf::from("."),
     }
 }
@@ -108,12 +179,33 @@ pub fn ensure_parent_dir(path: &Path) -> Result<()> {
 }
 
 fn normalize_logical_path(path: &Path) -> PathBuf {
-    let mut normalized = PathBuf::new();
+    use std::path::Component;
+    let mut stack: Vec<Component<'_>> = Vec::new();
+    let mut has_root = false;
+
     for comp in path.components() {
         match comp {
-            std::path::Component::CurDir => {}
-            other => normalized.push(other.as_os_str()),
+            Component::CurDir => {}
+            Component::Prefix(_) | Component::RootDir => {
+                if matches!(comp, Component::RootDir) {
+                    has_root = true;
+                }
+                stack.push(comp);
+            }
+            Component::ParentDir => match stack.last() {
+                Some(Component::Normal(_)) => {
+                    stack.pop();
+                }
+                Some(Component::RootDir) | Some(Component::Prefix(_)) if has_root => {}
+                _ => stack.push(Component::ParentDir),
+            },
+            Component::Normal(_) => stack.push(comp),
         }
+    }
+
+    let mut normalized = PathBuf::new();
+    for comp in stack {
+        normalized.push(comp.as_os_str());
     }
     if normalized.as_os_str().is_empty() {
         PathBuf::from(".")
@@ -128,7 +220,7 @@ pub(crate) fn paths_refer_to_same_target(a: &Path, b: &Path) -> bool {
     if na == nb {
         return true;
     }
-    if na.is_absolute() != nb.is_absolute()
+    if (!na.is_absolute() || !nb.is_absolute())
         && let Ok(cwd) = std::env::current_dir()
     {
         let abs_a = if na.is_absolute() {
@@ -141,8 +233,35 @@ pub(crate) fn paths_refer_to_same_target(a: &Path, b: &Path) -> bool {
         } else {
             normalize_logical_path(&cwd.join(&nb))
         };
-        return abs_a == abs_b;
+        if abs_a == abs_b {
+            return true;
+        }
     }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(ma), Ok(mb)) = (fs::metadata(a), fs::metadata(b))
+            && (ma.dev(), ma.ino()) == (mb.dev(), mb.ino())
+        {
+            return true;
+        }
+        if let (Ok(la), Ok(lb)) = (fs::symlink_metadata(a), fs::symlink_metadata(b))
+            && (la.dev(), la.ino()) == (lb.dev(), lb.ino())
+        {
+            return true;
+        }
+    }
+
+    #[cfg(not(unix))]
+    {
+        if let (Ok(ca), Ok(cb)) = (fs::canonicalize(a), fs::canonicalize(b))
+            && ca == cb
+        {
+            return true;
+        }
+    }
+
     false
 }
 
@@ -263,6 +382,10 @@ pub fn reset_claimed_outputs() {
     claimed.clear();
 }
 
+pub fn clear_claimed_outputs() {
+    reset_claimed_outputs();
+}
+
 /// Aynı süreç içinde iki işin aynı çıktı yoluna yazmasını engeller.
 ///
 /// Toplu dönüşümde aynı gövdeye sahip dosyalar (örn. `a/photo.png` ve
@@ -329,25 +452,8 @@ fn with_pending_temps_lock<F, R>(f: F) -> R
 where
     F: FnOnce() -> R,
 {
-    #[cfg(unix)]
-    let _lock_file = pending_temps_lock_file().and_then(|lock_path| {
-        if let Some(parent) = lock_path.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        let file = fs::OpenOptions::new()
-            .create(true)
-            .read(true)
-            .write(true)
-            .truncate(false)
-            .open(&lock_path)
-            .ok()?;
-        use std::os::unix::io::AsRawFd;
-        // SAFETY: Calling POSIX flock with valid file descriptor and LOCK_EX; unlocked on close.
-        unsafe {
-            libc::flock(file.as_raw_fd(), libc::LOCK_EX);
-        }
-        Some(file)
-    });
+    let _lock = pending_temps_lock_file()
+        .and_then(|lock_path| crate::process::FileLock::lock_exclusive(&lock_path).ok());
     f()
 }
 
@@ -357,25 +463,61 @@ fn temp_owner_pid(path: &Path) -> Option<u32> {
     rest.split('-').next()?.parse().ok()
 }
 
-fn process_alive(pid: u32) -> bool {
-    crate::process::process_alive(pid as i32)
+fn write_pending_temps_atomic(file_path: &Path, content: &str) -> Result<()> {
+    static WRITE_COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    if let Some(parent) = file_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    let cnt = WRITE_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp_path = file_path.with_extension(format!("{}.{}.tmp", std::process::id(), cnt));
+    if let Err(e) = fs::write(&tmp_path, content) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(e.into());
+    }
+    if let Err(e) = fs::rename(&tmp_path, file_path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(e.into());
+    }
+    Ok(())
 }
 
 fn record_temp_file(temp: &Path) {
     let Some(file_path) = pending_temps_file() else {
         return;
     };
-    if let Some(parent) = file_path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     with_pending_temps_lock(|| {
-        if let Ok(mut file) = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&file_path)
-        {
-            use std::io::Write;
-            let _ = writeln!(file, "{}", temp.display());
+        let mut content = fs::read_to_string(&file_path).unwrap_or_default();
+        if !content.is_empty() && !content.ends_with('\n') {
+            content.push('\n');
+        }
+        content.push_str(&format!("{}\n", temp.display()));
+        let _ = write_pending_temps_atomic(&file_path, &content);
+    });
+}
+
+fn unrecord_temp_file(temp: &Path) {
+    let Some(file_path) = pending_temps_file() else {
+        return;
+    };
+    with_pending_temps_lock(|| {
+        let Ok(content) = fs::read_to_string(&file_path) else {
+            return;
+        };
+        let target_str = temp.to_string_lossy();
+        let mut keep = String::new();
+        let mut changed = false;
+        for line in content.lines() {
+            if line == target_str.as_ref() || Path::new(line) == temp {
+                changed = true;
+            } else if !line.is_empty() {
+                keep.push_str(line);
+                keep.push('\n');
+            }
+        }
+        if changed {
+            let _ = write_pending_temps_atomic(&file_path, &keep);
         }
     });
 }
@@ -383,8 +525,8 @@ fn record_temp_file(temp: &Path) {
 /// Önceki çalışmalardan (çökme/iptal) kalan geçici çıktıları temizler.
 ///
 /// Kayıt dosyasındaki her satır `.konvert-tmp-<pid>-...` biçimindedir; yalnızca
-/// sahibi artık yaşamayan süreçlerin dosyaları silinir. Çalışan başka bir
-/// Konvert sürecinin geçici dosyalarına dokunulmaz.
+/// sahibi artık yaşamayan veya artık Konvert olmayan süreçlerin dosyaları silinir.
+/// Çalışan başka bir Konvert sürecinin geçici dosyalarına dokunulmaz.
 pub fn cleanup_recorded_temps() {
     let Some(file_path) = pending_temps_file() else {
         return;
@@ -394,6 +536,7 @@ pub fn cleanup_recorded_temps() {
             return;
         };
 
+        let self_pid = std::process::id();
         let mut keep = String::new();
         for line in content.lines() {
             let path = Path::new(line);
@@ -406,7 +549,11 @@ pub fn cleanup_recorded_temps() {
             }
 
             match temp_owner_pid(path) {
-                Some(pid) if process_alive(pid) => {
+                Some(pid)
+                    if pid == self_pid
+                        || (crate::process::process_alive(pid as i32)
+                            && crate::process::process_is_konvert(pid as i32)) =>
+                {
                     keep.push_str(line);
                     keep.push('\n');
                 }
@@ -417,7 +564,7 @@ pub fn cleanup_recorded_temps() {
             }
         }
 
-        let _ = fs::write(&file_path, keep);
+        let _ = write_pending_temps_atomic(&file_path, &keep);
     });
 }
 
@@ -438,9 +585,15 @@ impl PendingOutput {
         static TEMP_COUNTER: std::sync::atomic::AtomicUsize =
             std::sync::atomic::AtomicUsize::new(0);
         let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let parent = match final_path.parent() {
+        let raw_parent = match final_path.parent() {
             Some(p) if !p.as_os_str().is_empty() => p,
             _ => Path::new("."),
+        };
+        let parent_lossy = raw_parent.to_string_lossy();
+        let parent = if parent_lossy.contains('%') {
+            safe_temp_dir_no_percent()
+        } else {
+            sanitize_cli_dir(raw_parent)
         };
         let file_name = final_path
             .file_name()
@@ -470,14 +623,58 @@ impl PendingOutput {
             fs::copy(&self.final_path, &backup_path)
                 .with_context(|| format!("Yedek oluşturulamadı: {}", backup_path.display()))?;
         }
-        fs::rename(&self.temp, &self.final_path).with_context(|| {
-            format!(
-                "Geçici çıktı hedefe taşınamadı: {} -> {}",
-                self.temp.display(),
-                self.final_path.display()
-            )
-        })?;
+        if let Err(rename_err) = fs::rename(&self.temp, &self.final_path) {
+            #[cfg(unix)]
+            let is_exdev = rename_err.raw_os_error() == Some(libc::EXDEV);
+            #[cfg(not(unix))]
+            let is_exdev = true;
+            if is_exdev {
+                ensure_parent_dir(&self.final_path)?;
+                let dest_parent = match self.final_path.parent() {
+                    Some(p) if !p.as_os_str().is_empty() => p,
+                    _ => Path::new("."),
+                };
+                let dest_stage = dest_parent.join(format!(
+                    ".konvert-commit-{}-{}",
+                    std::process::id(),
+                    self.temp
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("tmp")
+                ));
+                if let Err(e) = fs::copy(&self.temp, &dest_stage) {
+                    let _ = fs::remove_file(&dest_stage);
+                    return Err(e).with_context(|| {
+                        format!(
+                            "Geçici çıktı hedefe kopyalanamadı: {} -> {}",
+                            self.temp.display(),
+                            self.final_path.display()
+                        )
+                    });
+                }
+                if let Err(e) = fs::rename(&dest_stage, &self.final_path) {
+                    let _ = fs::remove_file(&dest_stage);
+                    return Err(e).with_context(|| {
+                        format!(
+                            "Geçici çıktı hedefe taşınamadı: {} -> {}",
+                            dest_stage.display(),
+                            self.final_path.display()
+                        )
+                    });
+                }
+                let _ = fs::remove_file(&self.temp);
+            } else {
+                return Err(rename_err).with_context(|| {
+                    format!(
+                        "Geçici çıktı hedefe taşınamadı: {} -> {}",
+                        self.temp.display(),
+                        self.final_path.display()
+                    )
+                });
+            }
+        }
         self.committed = true;
+        unrecord_temp_file(&self.temp);
         Ok(self.final_path.clone())
     }
 }
@@ -486,6 +683,7 @@ impl Drop for PendingOutput {
     fn drop(&mut self) {
         if !self.committed {
             let _ = fs::remove_file(&self.temp);
+            unrecord_temp_file(&self.temp);
         }
     }
 }
@@ -506,12 +704,12 @@ where
     pending.commit()
 }
 
-fn percent_encode_trash_path(raw: &str) -> String {
+fn percent_encode_trash_bytes(raw: &[u8]) -> String {
     let mut out = String::with_capacity(raw.len());
-    for byte in raw.as_bytes() {
+    for &byte in raw {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
-                out.push(*byte as char);
+                out.push(byte as char);
             }
             b => out.push_str(&format!("%{:02X}", b)),
         }
@@ -519,10 +717,85 @@ fn percent_encode_trash_path(raw: &str) -> String {
     out
 }
 
+fn trash_absolute_path_no_deref(path: &Path) -> PathBuf {
+    let abs = if path.is_absolute() {
+        normalize_logical_path(path)
+    } else if let Ok(cwd) = std::env::current_dir() {
+        normalize_logical_path(&cwd.join(path))
+    } else {
+        normalize_logical_path(path)
+    };
+    if let (Some(parent), Some(file_name)) = (abs.parent(), abs.file_name())
+        && let Ok(canon_parent) = fs::canonicalize(parent)
+    {
+        return canon_parent.join(file_name);
+    }
+    abs
+}
+
+fn move_path_to_trash_dest(path: &Path, dest_path: &Path, info_path: &Path) -> Result<()> {
+    let meta = fs::symlink_metadata(path)?;
+    match fs::rename(path, dest_path) {
+        Ok(()) => Ok(()),
+        Err(rename_err) => {
+            #[cfg(unix)]
+            let is_exdev = rename_err.raw_os_error() == Some(libc::EXDEV);
+            #[cfg(not(unix))]
+            let is_exdev = true;
+
+            if !is_exdev {
+                let _ = fs::remove_file(info_path);
+                return Err(rename_err.into());
+            }
+
+            if meta.file_type().is_symlink() {
+                let target = fs::read_link(path).inspect_err(|_| {
+                    let _ = fs::remove_file(info_path);
+                })?;
+                #[cfg(unix)]
+                if let Err(e) = std::os::unix::fs::symlink(&target, dest_path) {
+                    let _ = fs::remove_file(info_path);
+                    let _ = fs::remove_file(dest_path);
+                    return Err(e.into());
+                }
+                #[cfg(not(unix))]
+                {
+                    let _ = target;
+                    let _ = fs::remove_file(info_path);
+                    bail!("Cross-filesystem symlink trash is unsupported on this platform");
+                }
+                if let Err(e) = fs::remove_file(path) {
+                    let _ = fs::remove_file(info_path);
+                    let _ = fs::remove_file(dest_path);
+                    return Err(e.into());
+                }
+                return Ok(());
+            }
+
+            if meta.is_dir() {
+                let _ = fs::remove_file(info_path);
+                return Err(rename_err.into());
+            }
+
+            if let Err(e) = fs::copy(path, dest_path) {
+                let _ = fs::remove_file(info_path);
+                let _ = fs::remove_file(dest_path);
+                return Err(e.into());
+            }
+            if let Err(e) = fs::remove_file(path) {
+                let _ = fs::remove_file(info_path);
+                let _ = fs::remove_file(dest_path);
+                return Err(e.into());
+            }
+            Ok(())
+        }
+    }
+}
+
 /// Moves `path` into the specified FreeDesktop Trash directory (`files/` + `info/*.trashinfo`)
 /// following the FreeDesktop Trash Spec v1.0. Never permanently deletes without a Trash copy.
 pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
-    if !path.exists() {
+    if fs::symlink_metadata(path).is_err() {
         bail!("Cannot move missing file to Trash: {}", path.display());
     }
     let files_dir = trash_dir.join("files");
@@ -530,15 +803,7 @@ pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
     fs::create_dir_all(&files_dir)?;
     fs::create_dir_all(&info_dir)?;
 
-    let abs_path = fs::canonicalize(path).unwrap_or_else(|_| {
-        if path.is_absolute() {
-            path.to_path_buf()
-        } else {
-            std::env::current_dir()
-                .map(|cwd| normalize_logical_path(&cwd.join(path)))
-                .unwrap_or_else(|_| path.to_path_buf())
-        }
-    });
+    let abs_path = trash_absolute_path_no_deref(path);
 
     let base_name = path
         .file_name()
@@ -552,7 +817,13 @@ pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
     let base_ext = Path::new(&base_name).extension().and_then(|e| e.to_str());
 
     let deletion_date = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
-    let encoded_path = percent_encode_trash_path(&abs_path.to_string_lossy());
+    #[cfg(unix)]
+    let encoded_path = {
+        use std::os::unix::ffi::OsStrExt;
+        percent_encode_trash_bytes(abs_path.as_os_str().as_bytes())
+    };
+    #[cfg(not(unix))]
+    let encoded_path = percent_encode_trash_bytes(abs_path.to_string_lossy().as_bytes());
     let trashinfo_body = format!(
         "[Trash Info]\nPath={}\nDeletionDate={}\n",
         encoded_path, deletion_date
@@ -570,7 +841,7 @@ pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
         };
         let info_path = info_dir.join(format!("{}.trashinfo", candidate_name));
         let dest_path = files_dir.join(&candidate_name);
-        if dest_path.exists() {
+        if fs::symlink_metadata(&dest_path).is_ok() {
             continue;
         }
         match fs::OpenOptions::new()
@@ -595,19 +866,7 @@ pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
     let (_, info_path, dest_path) =
         chosen_name.ok_or_else(|| anyhow::anyhow!("Failed to allocate unique Trash entry"))?;
 
-    if fs::rename(path, &dest_path).is_err() {
-        // Cross-filesystem move: copy into Trash first, verify non-empty, only then remove source.
-        if let Err(e) = fs::copy(path, &dest_path) {
-            let _ = fs::remove_file(&info_path);
-            let _ = fs::remove_file(&dest_path);
-            return Err(e.into());
-        }
-        if let Err(e) = fs::remove_file(path) {
-            let _ = fs::remove_file(&info_path);
-            let _ = fs::remove_file(&dest_path);
-            return Err(e.into());
-        }
-    }
+    move_path_to_trash_dest(path, &dest_path, &info_path)?;
 
     Ok(dest_path)
 }
@@ -615,13 +874,14 @@ pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
 /// Safely moves `path` to the desktop Trash (never permanently deletes).
 /// Prefers `gio trash` / `kioclient` / `trash-put` and falls back to native XDG Trash Spec.
 pub fn move_to_trash(path: &Path) -> Result<()> {
-    if !path.exists() {
+    if fs::symlink_metadata(path).is_err() {
         return Ok(());
     }
 
     if crate::deps::command_exists("gio")
         && let Ok(status) = std::process::Command::new("gio")
             .arg("trash")
+            .arg("--")
             .arg(path)
             .status()
         && status.success()
@@ -632,6 +892,7 @@ pub fn move_to_trash(path: &Path) -> Result<()> {
     if crate::deps::command_exists("kioclient")
         && let Ok(status) = std::process::Command::new("kioclient")
             .arg("move")
+            .arg("--")
             .arg(path)
             .arg("trash:/")
             .status()
@@ -691,7 +952,7 @@ pub fn restore_clean_name_after_trash(
     naming: NamingMode,
 ) -> PathBuf {
     if custom_output_dir.is_some()
-        || input_path.exists()
+        || fs::symlink_metadata(input_path).is_ok()
         || !output_path.exists()
         || output_path.is_dir()
     {
@@ -733,12 +994,204 @@ pub fn restore_clean_name_after_trash(
     };
 
     let clean_path = out_parent.join(clean_name);
-    if clean_path != output_path
-        && !clean_path.exists()
+    if paths_refer_to_same_target(&clean_path, output_path) {
+        return output_path.to_path_buf();
+    }
+
+    let mut claimed = match claimed_outputs().lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if !claimed.contains(&clean_path)
+        && fs::symlink_metadata(&clean_path).is_err()
         && fs::rename(output_path, &clean_path).is_ok()
     {
+        claimed.remove(output_path);
+        claimed.insert(clean_path.clone());
         return clean_path;
     }
 
     output_path.to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unique_paths_dir(tag: &str) -> PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static CNT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_paths_test_{}_{}_{}",
+            tag,
+            std::process::id(),
+            CNT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn test_get_output_dir_sanitizes_dash_and_colon() {
+        assert_eq!(
+            get_output_dir(Path::new("a.jpg"), Some(Path::new("-out"))),
+            PathBuf::from("./-out")
+        );
+        assert_eq!(
+            get_output_dir(Path::new("a.jpg"), Some(Path::new("out:2026"))),
+            PathBuf::from("./out:2026")
+        );
+        assert_eq!(
+            get_output_dir(Path::new("-dir/a.jpg"), None),
+            PathBuf::from("./-dir")
+        );
+        assert_eq!(
+            get_output_dir(Path::new("dir:1/a.jpg"), None),
+            PathBuf::from("./dir:1")
+        );
+        assert_eq!(
+            get_output_dir(Path::new("a.jpg"), Some(Path::new("-"))),
+            PathBuf::from("./-")
+        );
+    }
+
+    #[test]
+    fn test_im_input_arg_escapes_globs_dash_and_colon() {
+        assert_eq!(
+            im_input_arg(Path::new("photo [1].jpg")),
+            OsString::from("./photo \\[1\\].jpg")
+        );
+        assert_eq!(
+            im_input_arg(Path::new("scan?.png")),
+            OsString::from("./scan\\?.png")
+        );
+        assert_eq!(
+            im_input_arg(Path::new("star*.png")),
+            OsString::from("./star\\*.png")
+        );
+        assert_eq!(im_input_arg(Path::new("-out")), OsString::from("./-out"));
+        assert_eq!(
+            im_input_arg(Path::new("out:2026")),
+            OsString::from("./out:2026")
+        );
+        assert_eq!(im_input_arg(Path::new("-")), OsString::from("-"));
+    }
+
+    #[test]
+    fn test_paths_refer_to_same_target_with_parent_dir_and_symlinks() {
+        assert!(paths_refer_to_same_target(
+            Path::new("sub/../photo.jpg"),
+            Path::new("photo.jpg")
+        ));
+        assert!(paths_refer_to_same_target(
+            Path::new("/tmp/sub/../photo.jpg"),
+            Path::new("/tmp/photo.jpg")
+        ));
+        assert!(!paths_refer_to_same_target(
+            Path::new("sub/../a.jpg"),
+            Path::new("b.jpg")
+        ));
+
+        #[cfg(unix)]
+        {
+            let dir = unique_paths_dir("same_target_symlink");
+            let real = dir.join("real.jpg");
+            let link = dir.join("link.jpg");
+            let other = dir.join("other.jpg");
+            fs::write(&real, b"real").unwrap();
+            fs::write(&other, b"other").unwrap();
+            std::os::unix::fs::symlink(&real, &link).unwrap();
+
+            assert!(paths_refer_to_same_target(&link, &real));
+            assert!(!paths_refer_to_same_target(&link, &other));
+            let _ = fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn test_pending_output_and_safe_dir_in_percent_dir() {
+        let dir = unique_paths_dir("50% off");
+        let target = dir.join("50% off.webp");
+        let pending = PendingOutput::new(&target);
+        assert!(
+            !pending.path().to_string_lossy().contains('%'),
+            "staging temp path must not contain '%' for CLI pattern tools"
+        );
+        assert_eq!(
+            pending.path().extension().and_then(|e| e.to_str()),
+            Some("webp")
+        );
+        fs::write(pending.path(), b"webp-payload").unwrap();
+        let committed = pending.commit().unwrap();
+        assert_eq!(committed, target);
+        assert_eq!(fs::read(&target).unwrap(), b"webp-payload");
+
+        let safe_pattern = safe_dir_for_pattern(&dir);
+        assert!(!safe_pattern.to_string_lossy().contains('%'));
+        assert_eq!(
+            safe_dir_for_pattern(Path::new("-out")),
+            PathBuf::from("./-out")
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_move_to_trash_in_dir_preserves_symlinks_and_trashinfo() {
+        let dir = unique_paths_dir("trash_symlink");
+        let trash_dir = dir.join("Trash");
+        let real = dir.join("real.png");
+        let link = dir.join("my link.png");
+        let dangling = dir.join("dangling.png");
+        fs::write(&real, b"real-data").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        std::os::unix::fs::symlink(dir.join("missing.png"), &dangling).unwrap();
+
+        let trashed_link = move_to_trash_in_dir(&link, &trash_dir).unwrap();
+        assert!(real.exists(), "symlink target must remain intact");
+        assert!(fs::symlink_metadata(&link).is_err());
+        assert!(
+            fs::symlink_metadata(&trashed_link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        let info = fs::read_to_string(trash_dir.join("info/my link.png.trashinfo")).unwrap();
+        assert!(info.contains("my%20link.png"));
+        assert!(!info.contains("real.png"));
+
+        let trashed_dangling = move_to_trash_in_dir(&dangling, &trash_dir).unwrap();
+        assert!(
+            fs::symlink_metadata(&trashed_dangling)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_restore_clean_name_respects_claimed_outputs_and_clear() {
+        let dir = unique_paths_dir("restore_claimed");
+        let input = dir.join("photo.png");
+        let clean = dir.join("photo.webp");
+        let output = dir.join("photo_2.webp");
+        fs::write(&output, b"out").unwrap();
+
+        // Pre-claim `clean` in claimed_outputs() -> restore must NOT rename `output` onto `clean`.
+        let claimed_clean = claim_output_path_with_force(clean.clone(), false);
+        assert_eq!(claimed_clean, clean);
+        let kept = restore_clean_name_after_trash(&input, &output, None, NamingMode::Replace);
+        assert_eq!(kept, output);
+
+        clear_claimed_outputs();
+        let renamed = restore_clean_name_after_trash(&input, &output, None, NamingMode::Replace);
+        assert_eq!(renamed, clean);
+        assert!(clean.exists());
+
+        clear_claimed_outputs();
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

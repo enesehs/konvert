@@ -7,6 +7,83 @@ use std::process::{Command, ExitStatus, Output, Stdio};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+/// Cross-process advisory file lock backed by `flock` on Unix with `EINTR` retry
+/// and automatic RAII unlock on drop.
+pub struct FileLock {
+    #[cfg(unix)]
+    file: fs::File,
+    #[cfg(not(unix))]
+    _file: fs::File,
+}
+
+impl FileLock {
+    pub fn lock_exclusive(path: &Path) -> anyhow::Result<Self> {
+        Self::open_and_lock(path, true)
+    }
+
+    pub fn lock_shared(path: &Path) -> anyhow::Result<Self> {
+        Self::open_and_lock(path, false)
+    }
+
+    fn open_and_lock(path: &Path, exclusive: bool) -> anyhow::Result<Self> {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent).with_context(|| {
+                format!("Failed to create lock directory: {}", parent.display())
+            })?;
+        }
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(path)
+            .with_context(|| format!("Failed to open lock file: {}", path.display()))?;
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::io::AsRawFd;
+            let op = if exclusive {
+                libc::LOCK_EX
+            } else {
+                libc::LOCK_SH
+            };
+            loop {
+                // SAFETY: `file.as_raw_fd()` is a valid open descriptor owned by `file`.
+                let rc = unsafe { libc::flock(file.as_raw_fd(), op) };
+                if rc == 0 {
+                    break;
+                }
+                let err = std::io::Error::last_os_error();
+                if err.raw_os_error() == Some(libc::EINTR) {
+                    continue;
+                }
+                return Err(anyhow::Error::new(err))
+                    .with_context(|| format!("Failed to acquire file lock: {}", path.display()));
+            }
+            Ok(Self { file })
+        }
+
+        #[cfg(not(unix))]
+        {
+            let _ = exclusive;
+            Ok(Self { _file: file })
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for FileLock {
+    fn drop(&mut self) {
+        use std::os::unix::io::AsRawFd;
+        // SAFETY: `self.file` is still open until after this `Drop` body completes.
+        unsafe {
+            let _ = libc::flock(self.file.as_raw_fd(), libc::LOCK_UN);
+        }
+    }
+}
+
 /// Kullanıcı iptali nedeniyle dönüşümün erken sonlandırıldığını belirten özel hata türü.
 #[derive(Debug, Clone, Copy)]
 pub struct JobCancelledError;
@@ -57,10 +134,23 @@ impl Default for JobControl {
 pub struct TrackedChildGuard<'a> {
     ctrl: &'a JobControl,
     pid: u32,
+    #[cfg(unix)]
+    signal_slot: Option<usize>,
 }
 
 impl Drop for TrackedChildGuard<'_> {
     fn drop(&mut self) {
+        #[cfg(unix)]
+        if let Some(slot) = self.signal_slot
+            && let Ok(pid_i32) = i32::try_from(self.pid)
+        {
+            let _ = ACTIVE_SIGNAL_CHILDREN[slot].compare_exchange(
+                pid_i32,
+                0,
+                std::sync::atomic::Ordering::Release,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
         if self.pid > 0 {
             let mut state = self.ctrl.lock_state();
             state.children.remove(&self.pid);
@@ -137,6 +227,15 @@ impl JobControl {
     }
 
     pub fn register_child(&self, pid: u32) -> TrackedChildGuard<'_> {
+        #[cfg(unix)]
+        let signal_slot = if self.0.write_pause_marker
+            && let Ok(pid_i32) = i32::try_from(pid)
+            && pid_i32 > 0
+        {
+            register_signal_child(pid_i32)
+        } else {
+            None
+        };
         let (paused, cancelled) = {
             let mut state = self.lock_state();
             if pid > 0 {
@@ -152,7 +251,12 @@ impl JobControl {
                 signal_child_group(pid, libc::SIGSTOP);
             }
         }
-        TrackedChildGuard { ctrl: self, pid }
+        TrackedChildGuard {
+            ctrl: self,
+            pid,
+            #[cfg(unix)]
+            signal_slot,
+        }
     }
 
     pub fn request_pause(&self) -> bool {
@@ -320,15 +424,24 @@ pub fn set_ui_pause_callback(cb: Option<PauseUiCallback>) {
 #[cfg(unix)]
 pub fn configure_tracked_command(cmd: &mut Command) {
     use std::os::unix::process::CommandExt;
+    #[cfg(target_os = "linux")]
+    // SAFETY: `getpid()` is always safe and captures the parent PID before `fork()`.
+    let parent_pid = unsafe { libc::getpid() };
     // SAFETY: pre_exec runs inside the forked child before execve. `setpgid(0, 0)` places the
     // child into its own process group so pause/cancel signals target only that child tree.
-    // On Linux, `prctl(PR_SET_PDEATHSIG, SIGTERM)` asks the kernel to clean up if parent dies.
+    // On Linux, `prctl(PR_SET_PDEATHSIG, SIGTERM)` asks the kernel to clean up if parent dies,
+    // and checking `getppid() != parent_pid` closes the fork-to-prctl race window.
     unsafe {
-        cmd.pre_exec(|| {
+        cmd.pre_exec(move || {
             let _ = libc::setpgid(0, 0);
             #[cfg(target_os = "linux")]
             {
                 let _ = libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                if libc::getppid() != parent_pid {
+                    libc::signal(libc::SIGTERM, libc::SIG_DFL);
+                    libc::raise(libc::SIGTERM);
+                    libc::_exit(128 + libc::SIGTERM);
+                }
             }
             Ok(())
         });
@@ -438,6 +551,45 @@ fn remove_current_pause_marker() {
 }
 
 #[cfg(unix)]
+const MAX_SIGNAL_CHILDREN: usize = 256;
+#[cfg(unix)]
+static ACTIVE_SIGNAL_CHILDREN: [std::sync::atomic::AtomicI32; MAX_SIGNAL_CHILDREN] =
+    [const { std::sync::atomic::AtomicI32::new(0) }; MAX_SIGNAL_CHILDREN];
+
+#[cfg(unix)]
+fn register_signal_child(pid: i32) -> Option<usize> {
+    use std::sync::atomic::Ordering;
+    for (idx, slot) in ACTIVE_SIGNAL_CHILDREN.iter().enumerate() {
+        if slot
+            .compare_exchange(0, pid, Ordering::AcqRel, Ordering::Relaxed)
+            .is_ok()
+        {
+            return Some(idx);
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
+unsafe fn signal_all_active_children_cont_term() {
+    use std::sync::atomic::Ordering;
+    for slot in &ACTIVE_SIGNAL_CHILDREN {
+        let pid = slot.load(Ordering::Acquire);
+        if pid > 0 {
+            // SAFETY: `libc::kill` is async-signal-safe per POSIX.1-2008.
+            unsafe {
+                if libc::kill(-pid, libc::SIGCONT) != 0 {
+                    let _ = libc::kill(pid, libc::SIGCONT);
+                }
+                if libc::kill(-pid, libc::SIGTERM) != 0 {
+                    let _ = libc::kill(pid, libc::SIGTERM);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
 static SIGNAL_PID_PATH: OnceLock<std::ffi::CString> = OnceLock::new();
 #[cfg(unix)]
 static SIGNAL_PAUSE_PATH: OnceLock<std::ffi::CString> = OnceLock::new();
@@ -455,8 +607,31 @@ static CANCEL_SIGNAL_ARMED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(unix)]
+pub(crate) fn ensure_signal_watcher() {
+    start_signal_watcher_once();
+}
+
+#[cfg(unix)]
+pub(crate) fn notify_cancel_from_signal() {
+    use std::sync::atomic::Ordering;
+    PENDING_SIG_CANCEL.store(true, Ordering::Release);
+    let write_fd = SIGNAL_WRITE_FD.load(Ordering::Acquire);
+    if write_fd >= 0 {
+        let byte: [u8; 1] = [1];
+        // SAFETY: Non-blocking write of 1 byte to self-pipe is async-signal-safe per POSIX.
+        unsafe {
+            let _ = libc::write(write_fd, byte.as_ptr().cast::<libc::c_void>(), 1);
+        }
+    }
+}
+
+#[cfg(unix)]
 extern "C" fn handle_job_signal(sig: libc::c_int) {
     use std::sync::atomic::Ordering;
+
+    #[cfg(target_os = "linux")]
+    // SAFETY: `__errno_location()` returns the thread-local errno pointer, safe to preserve across signal handlers.
+    let saved_errno = unsafe { *libc::__errno_location() };
 
     let mut force_default = false;
     match sig {
@@ -477,6 +652,11 @@ extern "C" fn handle_job_signal(sig: libc::c_int) {
     }
 
     if force_default {
+        // Wake any SIGSTOPped children and ask them to exit before tearing down the parent.
+        // SAFETY: Uses only atomic loads and `libc::kill`, which is async-signal-safe.
+        unsafe {
+            signal_all_active_children_cont_term();
+        }
         if let Some(path) = SIGNAL_PID_PATH.get() {
             // SAFETY: `path` is an immutable valid CString initialized before handler registration.
             unsafe {
@@ -494,6 +674,11 @@ extern "C" fn handle_job_signal(sig: libc::c_int) {
             libc::signal(sig, libc::SIG_DFL);
             libc::raise(sig);
         }
+        #[cfg(target_os = "linux")]
+        // SAFETY: Restores thread-local errno if re-raise returns.
+        unsafe {
+            *libc::__errno_location() = saved_errno;
+        }
         return;
     }
 
@@ -505,6 +690,12 @@ extern "C" fn handle_job_signal(sig: libc::c_int) {
             let _ = libc::write(write_fd, byte.as_ptr().cast::<libc::c_void>(), 1);
         }
     }
+
+    #[cfg(target_os = "linux")]
+    // SAFETY: Restores thread-local errno before leaving signal handler.
+    unsafe {
+        *libc::__errno_location() = saved_errno;
+    }
 }
 
 #[cfg(unix)]
@@ -513,26 +704,44 @@ fn start_signal_watcher_once() {
 
     SIGNAL_WATCHER_ONCE.get_or_init(|| {
         let mut fds = [0 as libc::c_int; 2];
-        // SAFETY: `fds` is a valid 2-int array passed to POSIX `pipe`.
-        if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd",
+            target_os = "dragonfly"
+        ))]
+        let pipe_rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) };
+        #[cfg(not(any(
+            target_os = "linux",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd",
+            target_os = "dragonfly"
+        )))]
+        let pipe_rc = unsafe {
+            let rc = libc::pipe(fds.as_mut_ptr());
+            if rc == 0 {
+                libc::fcntl(fds[0], libc::F_SETFD, libc::FD_CLOEXEC);
+                libc::fcntl(fds[1], libc::F_SETFD, libc::FD_CLOEXEC);
+            }
+            rc
+        };
+        if pipe_rc != 0 {
             return;
         }
         let read_fd = fds[0];
         let write_fd = fds[1];
 
-        // SAFETY: `read_fd` and `write_fd` are newly opened valid pipe descriptors.
+        // SAFETY: `write_fd` is a newly opened valid pipe descriptor.
         unsafe {
-            libc::fcntl(read_fd, libc::F_SETFD, libc::FD_CLOEXEC);
-            libc::fcntl(write_fd, libc::F_SETFD, libc::FD_CLOEXEC);
             let flags = libc::fcntl(write_fd, libc::F_GETFL);
             if flags >= 0 {
                 libc::fcntl(write_fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
             }
         }
 
-        SIGNAL_WRITE_FD.store(write_fd, Ordering::Release);
-
-        let _ = std::thread::Builder::new()
+        let spawn_res = std::thread::Builder::new()
             .name("konvert-signal-watcher".to_string())
             .spawn(move || {
                 let mut buf = [0u8; 16];
@@ -566,6 +775,19 @@ fn start_signal_watcher_once() {
                     }
                 }
             });
+
+        match spawn_res {
+            Ok(_) => {
+                SIGNAL_WRITE_FD.store(write_fd, Ordering::Release);
+            }
+            Err(_) => {
+                // SAFETY: `read_fd` and `write_fd` were not shared because thread spawn failed.
+                unsafe {
+                    libc::close(read_fd);
+                    libc::close(write_fd);
+                }
+            }
+        }
     });
 }
 
@@ -643,6 +865,18 @@ pub fn write_pid_lock() {
 
 /// İşlem başarıyla bittiğinde veya iptal edildiğinde geçerli sürecin PID kilit dosyasını temizler.
 pub fn remove_pid_lock() {
+    let paused_children: Vec<u32> = {
+        let state = global_job_control().lock_state();
+        if state.paused {
+            state.children.iter().copied().collect()
+        } else {
+            Vec::new()
+        }
+    };
+    for pid in paused_children {
+        signal_child_group(pid, libc::SIGCONT);
+        signal_child_group(pid, libc::SIGTERM);
+    }
     if let Some(p) = pid_file_path() {
         let _ = fs::remove_file(p);
     }
@@ -737,15 +971,43 @@ pub fn resume_process(pid: i32) -> bool {
     }
 }
 
+fn parse_proc_stat_state(stat: &str) -> Option<char> {
+    let rparen = stat.rfind(')')?;
+    stat[rparen + 1..].trim_start().chars().next()
+}
+
+fn process_is_zombie_or_dead(pid: i32) -> bool {
+    if pid <= 0 {
+        return true;
+    }
+    let Ok(stat) = fs::read_to_string(format!("/proc/{}/stat", pid)) else {
+        return false;
+    };
+    matches!(parse_proc_stat_state(&stat), Some('Z' | 'X' | 'x'))
+}
+
 /// PID dosyasındaki sürecin gerçekten Konvert olup olmadığını doğrular.
 /// Bayat kayıt (PID yeniden kullanımı) durumunda ilgisiz sistem süreçlerinin öldürülmesini önler.
 pub fn process_is_konvert(pid: i32) -> bool {
-    if pid <= 0 {
+    if pid <= 0 || process_is_zombie_or_dead(pid) {
         return false;
     }
     let comm = fs::read_to_string(format!("/proc/{}/comm", pid)).unwrap_or_default();
     if comm.trim() == "konvert" {
         return true;
+    }
+    if let Ok(cmdline) = fs::read(format!("/proc/{}/cmdline", pid))
+        && let Some(argv0) = cmdline.split(|&b| b == 0).next()
+        && !argv0.is_empty()
+    {
+        let argv0_str = String::from_utf8_lossy(argv0);
+        if Path::new(argv0_str.as_ref())
+            .file_name()
+            .and_then(|n| n.to_str())
+            == Some("konvert")
+        {
+            return true;
+        }
     }
     match fs::read_link(format!("/proc/{}/exe", pid)) {
         Ok(exe) => exe
@@ -785,7 +1047,7 @@ pub fn terminate_process(pid: i32) -> bool {
     // Negative target (-pid) targets the entire process group if the process is a group leader,
     // ensuring spawned child processes (e.g. ffmpeg, gs) are terminated as well.
     unsafe {
-        if !process_alive(pid) {
+        if !process_alive(pid) || !process_is_konvert(pid) {
             return false;
         }
 
@@ -809,10 +1071,17 @@ pub fn terminate_process(pid: i32) -> bool {
         }
 
         for _ in 0..20 {
-            if !process_alive(pid) {
+            if !process_alive(pid) || process_is_zombie_or_dead(pid) {
                 return true;
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+
+        if !process_alive(pid) || process_is_zombie_or_dead(pid) {
+            return true;
+        }
+        if !process_is_konvert(pid) {
+            return false;
         }
 
         let _ = libc::kill(target, libc::SIGKILL);
@@ -939,5 +1208,78 @@ mod tests {
         let err = result.expect_err("cancelled tracked child must return JobCancelledError");
         assert!(err.chain().any(|c| c.is::<JobCancelledError>()));
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn test_file_lock_exclusive_contention_and_shared() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_filelock_test_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let lock_path = dir.join("test.lock");
+
+        let lock1 = FileLock::lock_exclusive(&lock_path).unwrap();
+        let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+        let (acquired_tx, acquired_rx) = std::sync::mpsc::channel();
+        let path_clone = lock_path.clone();
+
+        let waiter = std::thread::spawn(move || {
+            let _ = entered_tx.send(());
+            let _lock2 = FileLock::lock_exclusive(&path_clone).unwrap();
+            let _ = acquired_tx.send(());
+        });
+
+        entered_rx.recv().unwrap();
+        assert!(
+            acquired_rx.recv_timeout(Duration::from_millis(80)).is_err(),
+            "second exclusive lock must block while first is held"
+        );
+
+        drop(lock1);
+        acquired_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("second exclusive lock should acquire after drop");
+        waiter.join().unwrap();
+
+        let shared1 = FileLock::lock_shared(&lock_path).unwrap();
+        let shared2 = FileLock::lock_shared(&lock_path).unwrap();
+        drop((shared1, shared2));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_parse_proc_stat_state_and_non_konvert_rejection() {
+        assert_eq!(
+            parse_proc_stat_state("1234 (konvert) Z 1 1234 1234 0 -1"),
+            Some('Z')
+        );
+        assert_eq!(
+            parse_proc_stat_state("1234 (konvert (copy)) S 1 1234 1234 0 -1"),
+            Some('S')
+        );
+        assert_eq!(parse_proc_stat_state("malformed"), None);
+
+        #[cfg(unix)]
+        {
+            let mut child = Command::new("sleep").arg("5").spawn().unwrap();
+            let pid = child.id() as i32;
+            assert!(!process_is_konvert(pid));
+            assert!(!terminate_process(pid));
+            let _ = child.kill();
+            let _ = child.wait();
+
+            let mut short_child = Command::new("true").spawn().unwrap();
+            let z_pid = short_child.id() as i32;
+            for _ in 0..40 {
+                if process_is_zombie_or_dead(z_pid) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert!(!process_is_konvert(z_pid));
+            let _ = short_child.wait();
+        }
     }
 }

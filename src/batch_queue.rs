@@ -23,31 +23,12 @@ where
             .with_context(|| format!("Failed to create queue dir: {}", parent.display()))?;
     }
 
-    #[cfg(unix)]
-    let _lock_file = {
-        use std::os::unix::io::AsRawFd;
-        let lock_path = PathBuf::from(format!("{}.lock", queue_file.display()));
-        let file = fs::OpenOptions::new()
-            .create(true)
-            .read(true)
-            .write(true)
-            .truncate(false)
-            .open(&lock_path)
-            .with_context(|| format!("Failed to open queue lock: {}", lock_path.display()))?;
-        let op = if exclusive {
-            libc::LOCK_EX
-        } else {
-            libc::LOCK_SH
-        };
-        // SAFETY: Valid file descriptor locked with POSIX flock; unlocked automatically on close.
-        unsafe {
-            libc::flock(file.as_raw_fd(), op);
-        }
-        file
+    let lock_path = PathBuf::from(format!("{}.lock", queue_file.display()));
+    let _lock = if exclusive {
+        crate::process::FileLock::lock_exclusive(&lock_path)?
+    } else {
+        crate::process::FileLock::lock_shared(&lock_path)?
     };
-
-    #[cfg(not(unix))]
-    let _ = exclusive;
 
     f()
 }
