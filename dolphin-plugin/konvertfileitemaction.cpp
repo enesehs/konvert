@@ -1,16 +1,22 @@
 #include "konvertfileitemaction.h"
 #include "actions_data.h"
 
+#include <KFileItem>
 #include <KFileItemListProperties>
 #include <KPluginFactory>
 
 #include <QAction>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
 #include <QLocale>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPointer>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringView>
@@ -18,11 +24,17 @@
 #include <QWidget>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <string_view>
 #include <vector>
+
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
 
 namespace {
 
@@ -78,6 +90,24 @@ constexpr LocalizedStrings kSettingsLabel = {
     "Paramètres Konvert",
     "Ajustes de Konvert",
     "Настройки Konvert",
+};
+
+constexpr LocalizedStrings kActionsSubmenuLabel = {
+    "Actions",
+    "İşlemler",
+    "Aktionen",
+    "Actions",
+    "Acciones",
+    "Действия",
+};
+
+constexpr LocalizedStrings kLaunchErrorLabel = {
+    "Failed to launch Konvert (%1).",
+    "Konvert başlatılamadı (%1).",
+    "Konvert konnte nicht gestartet werden (%1).",
+    "Impossible de lancer Konvert (%1).",
+    "No se pudo iniciar Konvert (%1).",
+    "Не удалось запустить Konvert (%1).",
 };
 
 constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
@@ -272,7 +302,10 @@ QString resolveConfigPath()
 {
     const QString xdg = qEnvironmentVariable("XDG_CONFIG_HOME").trimmed();
     if (!xdg.isEmpty()) {
-        return QDir(xdg).filePath(QStringLiteral("konvert/config.toml"));
+        const QDir xdgDir(xdg);
+        if (xdgDir.isAbsolute()) {
+            return xdgDir.filePath(QStringLiteral("konvert/config.toml"));
+        }
     }
     return QDir::homePath() + QStringLiteral("/.config/konvert/config.toml");
 }
@@ -434,8 +467,8 @@ std::optional<Category> categorizeExtension(const QString &ext)
         return std::nullopt;
     }
 
-    // Matches CATEGORY_EXTENSIONS in src/desktop/nautilus.rs
-    static const std::array<std::pair<QLatin1StringView, Category>, 43> kExtMap = {{
+    // Matches supported extensions in src/converter/ (excludes unsupported .doc, .ssa, .ass)
+    static constexpr std::array<std::pair<QLatin1StringView, Category>, 40> kExtMap = {{
         // photos
         {QLatin1StringView("png"), Category::Photos},
         {QLatin1StringView("jpg"), Category::Photos},
@@ -480,18 +513,123 @@ std::optional<Category> categorizeExtension(const QString &ext)
         {QLatin1StringView("udf"), Category::Udf},
         // word
         {QLatin1StringView("docx"), Category::Word},
-        {QLatin1StringView("doc"), Category::Word},
         // subtitles
         {QLatin1StringView("srt"), Category::Subtitles},
         {QLatin1StringView("vtt"), Category::Subtitles},
-        {QLatin1StringView("ssa"), Category::Subtitles},
-        {QLatin1StringView("ass"), Category::Subtitles},
     }};
 
     for (const auto &[mappedExt, cat] : kExtMap) {
         if (ext == mappedExt) {
             return cat;
         }
+    }
+    return std::nullopt;
+}
+
+struct MimeMapping {
+    QLatin1StringView mime;
+    Category category;
+    QLatin1StringView canonicalExt;
+};
+
+static constexpr std::array<MimeMapping, 45> kMimeMap = {{
+    // photos
+    {QLatin1StringView("image/png"), Category::Photos, QLatin1StringView("png")},
+    {QLatin1StringView("image/jpeg"), Category::Photos, QLatin1StringView("jpg")},
+    {QLatin1StringView("image/webp"), Category::Photos, QLatin1StringView("webp")},
+    {QLatin1StringView("image/avif"), Category::Photos, QLatin1StringView("avif")},
+    {QLatin1StringView("image/jxl"), Category::Photos, QLatin1StringView("jxl")},
+    {QLatin1StringView("image/bmp"), Category::Photos, QLatin1StringView("bmp")},
+    {QLatin1StringView("image/x-ms-bmp"), Category::Photos, QLatin1StringView("bmp")},
+    {QLatin1StringView("image/x-icon"), Category::Photos, QLatin1StringView("ico")},
+    {QLatin1StringView("image/vnd.microsoft.icon"), Category::Photos, QLatin1StringView("ico")},
+    {QLatin1StringView("image/tiff"), Category::Photos, QLatin1StringView("tiff")},
+    {QLatin1StringView("image/qoi"), Category::Photos, QLatin1StringView("qoi")},
+    {QLatin1StringView("image/x-qoi"), Category::Photos, QLatin1StringView("qoi")},
+    {QLatin1StringView("image/svg+xml"), Category::Photos, QLatin1StringView("svg")},
+    {QLatin1StringView("image/heic"), Category::Photos, QLatin1StringView("heic")},
+    {QLatin1StringView("image/heif"), Category::Photos, QLatin1StringView("heif")},
+    {QLatin1StringView("image/gif"), Category::Photos, QLatin1StringView("gif")},
+    // videos
+    {QLatin1StringView("video/mp4"), Category::Videos, QLatin1StringView("mp4")},
+    {QLatin1StringView("video/x-matroska"), Category::Videos, QLatin1StringView("mkv")},
+    {QLatin1StringView("video/webm"), Category::Videos, QLatin1StringView("webm")},
+    {QLatin1StringView("video/avi"), Category::Videos, QLatin1StringView("avi")},
+    {QLatin1StringView("video/x-msvideo"), Category::Videos, QLatin1StringView("avi")},
+    {QLatin1StringView("video/msvideo"), Category::Videos, QLatin1StringView("avi")},
+    {QLatin1StringView("video/quicktime"), Category::Videos, QLatin1StringView("mov")},
+    {QLatin1StringView("video/x-flv"), Category::Videos, QLatin1StringView("flv")},
+    {QLatin1StringView("video/x-ms-wmv"), Category::Videos, QLatin1StringView("wmv")},
+    {QLatin1StringView("video/x-m4v"), Category::Videos, QLatin1StringView("m4v")},
+    {QLatin1StringView("video/mp2t"), Category::Videos, QLatin1StringView("ts")},
+    {QLatin1StringView("video/3gpp"), Category::Videos, QLatin1StringView("3gp")},
+    {QLatin1StringView("video/3gpp2"), Category::Videos, QLatin1StringView("3g2")},
+    // music
+    {QLatin1StringView("audio/mpeg"), Category::Music, QLatin1StringView("mp3")},
+    {QLatin1StringView("audio/mp3"), Category::Music, QLatin1StringView("mp3")},
+    {QLatin1StringView("audio/wav"), Category::Music, QLatin1StringView("wav")},
+    {QLatin1StringView("audio/x-wav"), Category::Music, QLatin1StringView("wav")},
+    {QLatin1StringView("audio/vnd.wave"), Category::Music, QLatin1StringView("wav")},
+    {QLatin1StringView("audio/flac"), Category::Music, QLatin1StringView("flac")},
+    {QLatin1StringView("audio/x-flac"), Category::Music, QLatin1StringView("flac")},
+    {QLatin1StringView("audio/ogg"), Category::Music, QLatin1StringView("ogg")},
+    {QLatin1StringView("audio/x-vorbis+ogg"), Category::Music, QLatin1StringView("ogg")},
+    {QLatin1StringView("audio/mp4"), Category::Music, QLatin1StringView("m4a")},
+    {QLatin1StringView("audio/x-m4a"), Category::Music, QLatin1StringView("m4a")},
+    {QLatin1StringView("audio/aac"), Category::Music, QLatin1StringView("aac")},
+    {QLatin1StringView("audio/x-aac"), Category::Music, QLatin1StringView("aac")},
+    {QLatin1StringView("audio/opus"), Category::Music, QLatin1StringView("opus")},
+    {QLatin1StringView("audio/x-opus+ogg"), Category::Music, QLatin1StringView("opus")},
+    {QLatin1StringView("audio/x-ms-wma"), Category::Music, QLatin1StringView("wma")},
+}};
+
+// Note: audio/x-aiff, application/pdf, application/x-udf, docx, srt, vtt checked below
+std::optional<std::pair<Category, QString>> categorizeMimeType(const QString &mime)
+{
+    if (mime.isEmpty()) {
+        return std::nullopt;
+    }
+    for (const MimeMapping &entry : kMimeMap) {
+        if (mime == entry.mime) {
+            return std::make_pair(entry.category, QString(entry.canonicalExt));
+        }
+    }
+    if (mime == QLatin1String("audio/x-aiff")) {
+        return std::make_pair(Category::Music, QStringLiteral("aiff"));
+    }
+    if (mime == QLatin1String("application/pdf")) {
+        return std::make_pair(Category::Pdf, QStringLiteral("pdf"));
+    }
+    if (mime == QLatin1String("application/x-udf")) {
+        return std::make_pair(Category::Udf, QStringLiteral("udf"));
+    }
+    if (mime == QLatin1String("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+        return std::make_pair(Category::Word, QStringLiteral("docx"));
+    }
+    if (mime == QLatin1String("application/x-subrip")) {
+        return std::make_pair(Category::Subtitles, QStringLiteral("srt"));
+    }
+    if (mime == QLatin1String("text/vtt")) {
+        return std::make_pair(Category::Subtitles, QStringLiteral("vtt"));
+    }
+    return std::nullopt;
+}
+
+std::optional<Category> categorizeItem(const QString &mime, QString &extInOut)
+{
+    if (const auto fromMime = categorizeMimeType(mime)) {
+        if (extInOut.isEmpty()) {
+            extInOut = fromMime->second;
+        }
+        return fromMime->first;
+    }
+    if (!extInOut.isEmpty()) {
+        // Avoid misdetecting Qt Linguist / TypeScript .ts text files as MPEG-TS video.
+        if (extInOut == QLatin1String("ts")
+            && (mime.startsWith(QLatin1String("text/")) || mime.contains(QLatin1String("linguist")))) {
+            return std::nullopt;
+        }
+        return categorizeExtension(extInOut);
     }
     return std::nullopt;
 }
@@ -570,16 +708,80 @@ QAction *createLaunchAction(const QIcon &icon,
                             const QString &label,
                             QStringList cmdArgs,
                             QStringList paths,
+                            KonvertFileItemAction *plugin,
+                            QWidget *dialogParent,
+                            QString errTemplate,
                             QObject *parent)
 {
     auto *action = new QAction(icon, escapeMenuText(label), parent);
+    QPointer<KonvertFileItemAction> pluginPtr(plugin);
+    QPointer<QWidget> parentPtr(dialogParent);
     QObject::connect(action, &QAction::triggered, action,
-                     [args = std::move(cmdArgs), files = std::move(paths)]() {
+                     [args = std::move(cmdArgs),
+                      files = std::move(paths),
+                      pluginPtr,
+                      parentPtr,
+                      errTpl = std::move(errTemplate)]() {
                          QStringList fullArgs = args;
-                         fullArgs.append(files);
-                         QProcess::startDetached(resolveKonvertBinary(), fullArgs);
+                         if (!files.isEmpty()) {
+                             fullArgs.append(QStringLiteral("--"));
+                             fullArgs.append(files);
+                         }
+                         const QString binary = resolveKonvertBinary();
+                         if (!QProcess::startDetached(binary, fullArgs)) {
+                             const QString errMsg = errTpl.arg(binary);
+                             qWarning() << "KonvertFileItemAction:" << errMsg << "args:" << fullArgs;
+                             if (pluginPtr) {
+                                 Q_EMIT pluginPtr->error(errMsg);
+                             } else if (parentPtr) {
+                                 QMessageBox::warning(parentPtr, QStringLiteral("Konvert"), errMsg);
+                             }
+                         }
                      });
     return action;
+}
+
+struct ConfigFileStat {
+    bool exists = false;
+    quint64 dev = 0;
+    quint64 ino = 0;
+    qint64 fileSize = -1;
+    qint64 mtimeSec = 0;
+    qint64 mtimeNsec = 0;
+    qint64 ctimeSec = 0;
+    qint64 ctimeNsec = 0;
+    qint64 mtimeMs = -1;
+};
+
+ConfigFileStat statConfigFile(const QString &cfgPath)
+{
+    ConfigFileStat out;
+#ifdef Q_OS_UNIX
+    struct stat st {};
+    const QByteArray encoded = QFile::encodeName(cfgPath);
+    if (::stat(encoded.constData(), &st) == 0 && S_ISREG(st.st_mode)) {
+        out.exists = true;
+        out.dev = static_cast<quint64>(st.st_dev);
+        out.ino = static_cast<quint64>(st.st_ino);
+        out.fileSize = static_cast<qint64>(st.st_size);
+        out.mtimeSec = static_cast<qint64>(st.st_mtim.tv_sec);
+        out.mtimeNsec = static_cast<qint64>(st.st_mtim.tv_nsec);
+        out.ctimeSec = static_cast<qint64>(st.st_ctim.tv_sec);
+        out.ctimeNsec = static_cast<qint64>(st.st_ctim.tv_nsec);
+        out.mtimeMs = (out.mtimeSec * 1000) + (out.mtimeNsec / 1000000);
+    }
+#else
+    const QFileInfo fi(cfgPath);
+    if (fi.exists() && fi.isFile()) {
+        out.exists = true;
+        out.fileSize = fi.size();
+        const QDateTime dt = fi.lastModified();
+        out.mtimeMs = dt.isValid() ? dt.toMSecsSinceEpoch() : -1;
+        out.mtimeSec = out.mtimeMs >= 0 ? (out.mtimeMs / 1000) : 0;
+        out.mtimeNsec = out.mtimeMs >= 0 ? ((out.mtimeMs % 1000) * 1000000) : 0;
+    }
+#endif
+    return out;
 }
 
 } // namespace
@@ -593,127 +795,189 @@ KonvertFileItemAction::KonvertFileItemAction(QObject *parent, const QVariantList
 const KonvertFileItemAction::CachedConfig &KonvertFileItemAction::loadConfigCached()
 {
     const QString cfgPath = resolveConfigPath();
-    const QFileInfo fi(cfgPath);
-    const bool exists = fi.exists() && fi.isFile();
-    const QDateTime mtime = exists ? fi.lastModified() : QDateTime();
-    const qint64 size = exists ? fi.size() : -1;
+    const ConfigFileStat stInfo = statConfigFile(cfgPath);
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+
+    if (!stInfo.exists) {
+        if (m_configCache.initialized
+            && m_configCache.path == cfgPath
+            && !m_configCache.fileExists) {
+            return m_configCache;
+        }
+        CachedConfig emptyCfg;
+        emptyCfg.path = cfgPath;
+        emptyCfg.fileExists = false;
+        emptyCfg.cachedAtMs = nowMs;
+        emptyCfg.initialized = true;
+        emptyCfg.enabledActions = defaultEnabledActions();
+        emptyCfg.dolphinTopLevel = true;
+        emptyCfg.dolphinFlatMenu = false;
+        m_configCache = std::move(emptyCfg);
+        return m_configCache;
+    }
+
+    const bool withinSafetyWindow =
+        (stInfo.mtimeMs >= 0 && std::abs(nowMs - stInfo.mtimeMs) <= 1500)
+        || (m_configCache.initialized && std::abs(nowMs - m_configCache.cachedAtMs) <= 1500
+            && stInfo.mtimeNsec == 0);
 
     if (m_configCache.initialized
         && m_configCache.path == cfgPath
-        && m_configCache.fileExists == exists
-        && m_configCache.lastModified == mtime
-        && m_configCache.fileSize == size) {
+        && m_configCache.fileExists
+        && !withinSafetyWindow
+        && m_configCache.dev == stInfo.dev
+        && m_configCache.ino == stInfo.ino
+        && m_configCache.fileSize == stInfo.fileSize
+        && m_configCache.mtimeSec == stInfo.mtimeSec
+        && m_configCache.mtimeNsec == stInfo.mtimeNsec
+        && m_configCache.ctimeSec == stInfo.ctimeSec
+        && m_configCache.ctimeNsec == stInfo.ctimeNsec) {
+        return m_configCache;
+    }
+
+    QFile file(cfgPath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        CachedConfig fallback;
+        fallback.path = cfgPath;
+        fallback.fileExists = false;
+        fallback.initialized = false;
+        fallback.enabledActions = defaultEnabledActions();
+        fallback.dolphinTopLevel = true;
+        fallback.dolphinFlatMenu = false;
+        m_configCache = std::move(fallback);
+        return m_configCache;
+    }
+
+    const QByteArray rawBytes = file.read(kMaxConfigBytes);
+    const QByteArray hash = QCryptographicHash::hash(rawBytes, QCryptographicHash::Sha256);
+
+    if (m_configCache.initialized
+        && m_configCache.path == cfgPath
+        && m_configCache.fileExists
+        && m_configCache.contentHash == hash) {
+        m_configCache.dev = stInfo.dev;
+        m_configCache.ino = stInfo.ino;
+        m_configCache.fileSize = stInfo.fileSize;
+        m_configCache.mtimeSec = stInfo.mtimeSec;
+        m_configCache.mtimeNsec = stInfo.mtimeNsec;
+        m_configCache.ctimeSec = stInfo.ctimeSec;
+        m_configCache.ctimeNsec = stInfo.ctimeNsec;
+        m_configCache.cachedAtMs = nowMs;
         return m_configCache;
     }
 
     CachedConfig fresh;
     fresh.path = cfgPath;
-    fresh.fileExists = exists;
-    fresh.lastModified = mtime;
-    fresh.fileSize = size;
+    fresh.fileExists = true;
+    fresh.dev = stInfo.dev;
+    fresh.ino = stInfo.ino;
+    fresh.fileSize = stInfo.fileSize;
+    fresh.mtimeSec = stInfo.mtimeSec;
+    fresh.mtimeNsec = stInfo.mtimeNsec;
+    fresh.ctimeSec = stInfo.ctimeSec;
+    fresh.ctimeNsec = stInfo.ctimeNsec;
+    fresh.cachedAtMs = nowMs;
+    fresh.contentHash = hash;
     fresh.initialized = true;
     fresh.enabledActions = defaultEnabledActions();
+    fresh.dolphinTopLevel = true;
     fresh.dolphinFlatMenu = false;
 
-    if (exists) {
-        QFile file(cfgPath);
-        if (file.open(QIODevice::ReadOnly)) {
-            const QByteArray rawBytes = file.read(kMaxConfigBytes);
-            const QString content = QString::fromUtf8(rawBytes);
-            const QStringList lines = content.split(QLatin1Char('\n'));
+    const QString content = QString::fromUtf8(rawBytes);
+    const QStringList lines = content.split(QLatin1Char('\n'));
 
-            QString currentSection;
-            QString activeArrayKey;
-            QStringList parsedEnabled;
-            QStringList parsedPinned;
-            bool seenEnabled = false;
-            bool seenPinned = false;
+    QString currentSection;
+    QString activeArrayKey;
+    QStringList parsedEnabled;
+    QStringList parsedPinned;
+    bool seenEnabled = false;
+    bool seenPinned = false;
 
-            for (const QString &rawLine : lines) {
-                const QString line = stripTomlComment(rawLine);
-                if (line.isEmpty()) {
-                    continue;
+    for (const QString &rawLine : lines) {
+        const QString line = stripTomlComment(rawLine);
+        if (line.isEmpty()) {
+            continue;
+        }
+
+        if (activeArrayKey.isEmpty()
+            && line.startsWith(QLatin1Char('['))
+            && line.endsWith(QLatin1Char(']'))) {
+            currentSection = line.mid(1, line.size() - 2).trimmed();
+            continue;
+        }
+
+        if (currentSection == QLatin1String("context_menu")) {
+            if (!activeArrayKey.isEmpty()) {
+                QStringList &dest = (activeArrayKey == QLatin1String("pinned_actions"))
+                    ? parsedPinned
+                    : parsedEnabled;
+                if (parseTomlArrayChunk(line, dest)) {
+                    activeArrayKey.clear();
                 }
-
-                if (activeArrayKey.isEmpty()
-                    && line.startsWith(QLatin1Char('['))
-                    && line.endsWith(QLatin1Char(']'))) {
-                    currentSection = line.mid(1, line.size() - 2).trimmed();
-                    continue;
-                }
-
-                if (currentSection == QLatin1String("context_menu")) {
-                    if (!activeArrayKey.isEmpty()) {
-                        QStringList &dest = (activeArrayKey == QLatin1String("pinned_actions"))
-                            ? parsedPinned
-                            : parsedEnabled;
-                        if (parseTomlArrayChunk(line, dest)) {
-                            activeArrayKey.clear();
-                        }
-                        continue;
-                    }
-
-                    const qsizetype eqIdx = line.indexOf(QLatin1Char('='));
-                    if (eqIdx <= 0) {
-                        continue;
-                    }
-                    const QString key = line.left(eqIdx).trimmed();
-                    const QString val = line.mid(eqIdx + 1).trimmed();
-
-                    if (key == QLatin1String("enabled_actions")
-                        || key == QLatin1String("pinned_actions")) {
-                        const qsizetype openBracket = val.indexOf(QLatin1Char('['));
-                        if (openBracket < 0) {
-                            continue;
-                        }
-                        const bool isPinned = (key == QLatin1String("pinned_actions"));
-                        QStringList &dest = isPinned ? parsedPinned : parsedEnabled;
-                        dest.clear();
-                        if (isPinned) {
-                            seenPinned = true;
-                        } else {
-                            seenEnabled = true;
-                        }
-                        const QStringView afterOpen = QStringView(val).mid(openBracket + 1);
-                        if (!parseTomlArrayChunk(afterOpen, dest)) {
-                            activeArrayKey = key;
-                        }
-                    } else if (key == QLatin1String("dolphin_flat_menu")) {
-                        fresh.dolphinFlatMenu = (val.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0);
-                    }
-                    continue;
-                }
-
-                if (currentSection == QLatin1String("general")) {
-                    const qsizetype eqIdx = line.indexOf(QLatin1Char('='));
-                    if (eqIdx <= 0) {
-                        continue;
-                    }
-                    const QString key = line.left(eqIdx).trimmed();
-                    const QString val = line.mid(eqIdx + 1).trimmed();
-                    if (key == QLatin1String("language")) {
-                        const QString parsed = unquoteTomlString(val).trimmed().toLower();
-                        fresh.language = (parsed == QLatin1String("auto")) ? QString() : parsed;
-                    }
-                }
+                continue;
             }
 
-            if (seenEnabled) {
-                fresh.enabledActions.clear();
-                fresh.enabledActions.reserve(parsedEnabled.size());
-                for (const QString &id : parsedEnabled) {
-                    fresh.enabledActions.insert(id);
-                }
+            const qsizetype eqIdx = line.indexOf(QLatin1Char('='));
+            if (eqIdx <= 0) {
+                continue;
             }
+            const QString key = line.left(eqIdx).trimmed();
+            const QString val = line.mid(eqIdx + 1).trimmed();
 
-            if (seenPinned) {
-                QSet<QString> seen;
-                for (const QString &id : parsedPinned) {
-                    if (!seen.contains(id)) {
-                        seen.insert(id);
-                        fresh.pinnedActions.append(id);
-                    }
+            if (key == QLatin1String("enabled_actions")
+                || key == QLatin1String("pinned_actions")) {
+                const qsizetype openBracket = val.indexOf(QLatin1Char('['));
+                if (openBracket < 0) {
+                    continue;
                 }
+                const bool isPinned = (key == QLatin1String("pinned_actions"));
+                QStringList &dest = isPinned ? parsedPinned : parsedEnabled;
+                dest.clear();
+                if (isPinned) {
+                    seenPinned = true;
+                } else {
+                    seenEnabled = true;
+                }
+                const QStringView afterOpen = QStringView(val).mid(openBracket + 1);
+                if (!parseTomlArrayChunk(afterOpen, dest)) {
+                    activeArrayKey = key;
+                }
+            } else if (key == QLatin1String("dolphin_top_level")) {
+                fresh.dolphinTopLevel = (val.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0);
+            } else if (key == QLatin1String("dolphin_flat_menu")) {
+                fresh.dolphinFlatMenu = (val.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0);
+            }
+            continue;
+        }
+
+        if (currentSection == QLatin1String("general")) {
+            const qsizetype eqIdx = line.indexOf(QLatin1Char('='));
+            if (eqIdx <= 0) {
+                continue;
+            }
+            const QString key = line.left(eqIdx).trimmed();
+            const QString val = line.mid(eqIdx + 1).trimmed();
+            if (key == QLatin1String("language")) {
+                const QString parsed = unquoteTomlString(val).trimmed().toLower();
+                fresh.language = (parsed == QLatin1String("auto")) ? QString() : parsed;
+            }
+        }
+    }
+
+    if (seenEnabled) {
+        fresh.enabledActions.clear();
+        fresh.enabledActions.reserve(parsedEnabled.size());
+        for (const QString &id : parsedEnabled) {
+            fresh.enabledActions.insert(id);
+        }
+    }
+
+    if (seenPinned) {
+        QSet<QString> seen;
+        for (const QString &id : parsedPinned) {
+            if (!seen.contains(id)) {
+                seen.insert(id);
+                fresh.pinnedActions.append(id);
             }
         }
     }
@@ -729,33 +993,50 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
         return {};
     }
 
-    const QList<QUrl> urls = fileItemInfos.urlList();
-    if (urls.isEmpty()) {
+    const KFileItemList items = fileItemInfos.items();
+    if (items.isEmpty()) {
         return {};
     }
 
     QStringList localPaths;
-    localPaths.reserve(urls.size());
+    localPaths.reserve(items.size());
 
     std::optional<Category> firstCategory;
     bool multipleCategories = false;
     QString firstExt;
     bool multipleExts = false;
 
-    for (const QUrl &url : urls) {
-        if (!url.isLocalFile()) {
+    for (const KFileItem &item : items) {
+        if (item.isDir()) {
             return {};
         }
-        const QString path = url.toLocalFile();
+
+        bool isLocal = false;
+        QUrl localUrl = item.mostLocalUrl(&isLocal);
+        if (!isLocal || !localUrl.isLocalFile()) {
+            const QString fallbackLocal = item.localPath();
+            if (fallbackLocal.isEmpty()) {
+                return {};
+            }
+            localUrl = QUrl::fromLocalFile(fallbackLocal);
+        }
+
+        const QString path = localUrl.toLocalFile();
         if (path.isEmpty()) {
             return {};
         }
+
         const QFileInfo info(path);
         if (info.isDir()) {
             return {};
         }
-        const QString ext = info.suffix().toLower();
-        const std::optional<Category> cat = categorizeExtension(ext);
+
+        QString ext = info.suffix().toLower();
+        if (ext.isEmpty()) {
+            ext = item.suffix().toLower();
+        }
+        const QString mime = item.mimetype().trimmed().toLower();
+        const std::optional<Category> cat = categorizeItem(mime, ext);
         if (!cat.has_value()) {
             return {};
         }
@@ -781,24 +1062,50 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
 
     const CachedConfig &cfg = loadConfigCached();
     const Lang lang = resolveLanguage(cfg.language);
+    const QString launchErrTpl = pickLocalized(kLaunchErrorLabel, lang);
     const QIcon konvertIcon = iconWithFallback(QStringLiteral("konvert-symbolic"),
                                                QStringLiteral("applications-multimedia"));
     const QIcon batchIcon = iconWithFallback(QStringLiteral("konvert-layers"),
                                              QStringLiteral("list-add"));
 
-    // Memory safety: parent rootAction and rootMenu to parentWidget, and also
-    // tie rootMenu lifetime directly to rootAction::destroyed so closing the
-    // context menu always releases rootMenu and every nested submenu/action.
-    auto *rootAction = new QAction(konvertIcon, QStringLiteral("Konvert"), parentWidget);
+    // Memory safety: parent rootAction and rootMenu to parentWidget (or actionsMenu
+    // when dolphin_top_level = false), and tie each QMenu lifetime to its owning
+    // QAction::destroyed so closing the context menu always releases every submenu/action.
+    QList<QAction *> result;
+    QObject *rootOwner = parentWidget;
+    QMenu *actionsMenu = nullptr;
+    if (!cfg.dolphinTopLevel) {
+        const QIcon actionsIcon = iconWithFallback(QStringLiteral("view-more-symbolic"),
+                                                   QStringLiteral("configure"));
+        auto *actionsAction = new QAction(actionsIcon,
+                                          escapeMenuText(pickLocalized(kActionsSubmenuLabel, lang)),
+                                          parentWidget);
+        actionsMenu = new QMenu(parentWidget);
+        actionsAction->setMenu(actionsMenu);
+        QObject::connect(actionsAction, &QObject::destroyed, actionsMenu, &QObject::deleteLater);
+        result.append(actionsAction);
+        rootOwner = actionsMenu;
+    }
+
+    auto *rootAction = new QAction(konvertIcon, QStringLiteral("Konvert"), rootOwner);
     auto *rootMenu = new QMenu(parentWidget);
     rootAction->setMenu(rootMenu);
     QObject::connect(rootAction, &QObject::destroyed, rootMenu, &QObject::deleteLater);
+
+    if (actionsMenu != nullptr) {
+        actionsMenu->addAction(rootAction);
+    } else {
+        result.append(rootAction);
+    }
 
     rootMenu->addAction(createLaunchAction(
         konvertIcon,
         pickLocalized(kQuickConvertLabel, lang),
         QStringList{QStringLiteral("--quick-convert")},
         localPaths,
+        this,
+        parentWidget,
+        launchErrTpl,
         rootMenu));
 
     rootMenu->addAction(createLaunchAction(
@@ -806,10 +1113,10 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
         pickLocalized(kBatchAddLabel, lang),
         QStringList{QStringLiteral("--batch-add")},
         localPaths,
+        this,
+        parentWidget,
+        launchErrTpl,
         rootMenu));
-
-    QList<QAction *> result;
-    result.append(rootAction);
 
     if (!multipleCategories) {
         const Category activeCat = *firstCategory;
@@ -862,6 +1169,9 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
                             pickActionLabel(*act, lang),
                             splitCmdArgs(act->cmd_args),
                             localPaths,
+                            this,
+                            parentWidget,
+                            launchErrTpl,
                             rootMenu));
                     }
                     addedGroup = true;
@@ -891,6 +1201,9 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
                                 pickActionLabel(*act, lang),
                                 splitCmdArgs(act->cmd_args),
                                 localPaths,
+                                this,
+                                parentWidget,
+                                launchErrTpl,
                                 subMenu));
                         }
                     } else {
@@ -902,6 +1215,9 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
                             pickActionLabel(*act, lang),
                             splitCmdArgs(act->cmd_args),
                             localPaths,
+                            this,
+                            parentWidget,
+                            launchErrTpl,
                             rootMenu));
                     }
                 }
@@ -920,6 +1236,9 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
                             pickActionLabel(*act, lang),
                             splitCmdArgs(act->cmd_args),
                             localPaths,
+                            this,
+                            parentWidget,
+                            launchErrTpl,
                             parentWidget));
                         break;
                     }
@@ -934,6 +1253,9 @@ QList<QAction *> KonvertFileItemAction::actions(const KFileItemListProperties &f
         pickLocalized(kSettingsLabel, lang),
         QStringList{QStringLiteral("-s")},
         QStringList{},
+        this,
+        parentWidget,
+        launchErrTpl,
         rootMenu));
 
     return result;
