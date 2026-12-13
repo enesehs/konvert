@@ -5,9 +5,6 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-#[cfg(unix)]
-use std::os::unix::io::AsRawFd;
-
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct HistoryEntry {
     pub timestamp: String,
@@ -33,8 +30,7 @@ pub fn load_history() -> Vec<HistoryEntry> {
     if !path.exists() {
         return Vec::new();
     }
-    #[cfg(unix)]
-    let _lock = lock_history(&path);
+    let _lock = lock_history(&path).ok();
     load_history_unlocked(&path)
 }
 
@@ -61,28 +57,11 @@ fn load_history_unlocked(path: &Path) -> Vec<HistoryEntry> {
     }
 }
 
-/// Geçmiş dosyası için süreçler arası yazma kilidi (flock).
-/// Kilit, döndürülen dosya kapanınca serbest kalır.
-#[cfg(unix)]
-fn lock_history(path: &Path) -> Option<fs::File> {
+/// Geçmiş dosyası için süreçler arası yazma kilidi (FileLock).
+/// Kilit, döndürülen `FileLock` drop edilince serbest kalır.
+fn lock_history(path: &Path) -> Result<crate::process::FileLock> {
     let lock_path = path.with_extension("lock");
-    let file = fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(false)
-        .open(lock_path)
-        .ok()?;
-    // SAFETY: as_raw_fd() returns a valid file descriptor owned by 'file'.
-    // flock is an advisory kernel lock retried on EINTR and released when 'file' drops.
-    unsafe {
-        while libc::flock(file.as_raw_fd(), libc::LOCK_EX) != 0 {
-            let err = std::io::Error::last_os_error();
-            if err.raw_os_error() != Some(libc::EINTR) {
-                break;
-            }
-        }
-    }
-    Some(file)
+    crate::process::FileLock::lock_exclusive(&lock_path)
 }
 
 pub fn add_history_entry(entry: HistoryEntry) -> Result<()> {
@@ -98,8 +77,7 @@ fn add_history_entry_at(path: &Path, entry: HistoryEntry) -> Result<()> {
     }
 
     // Oku-değiştir-yaz yarışını önlemek için süreçler arası kilit.
-    #[cfg(unix)]
-    let _lock = lock_history(path);
+    let _lock = lock_history(path)?;
 
     let mut history: VecDeque<HistoryEntry> = load_history_unlocked(path).into();
     history.push_front(entry); // O(1) front insertion
@@ -122,8 +100,7 @@ pub fn clear_history() -> Result<()> {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        #[cfg(unix)]
-        let _lock = lock_history(&path);
+        let _lock = lock_history(&path)?;
         if path.exists() {
             fs::remove_file(path)?;
         }

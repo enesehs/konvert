@@ -54,6 +54,8 @@ impl KdeJobView {
         let (tx, rx) = std::sync::mpsc::channel();
         let (init_tx, init_rx) = std::sync::mpsc::channel();
         let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let cancelled_init = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let cancelled_init_worker = std::sync::Arc::clone(&cancelled_init);
         let app = app_name.to_string();
         let ic = icon.to_string();
         let initial_info = info.to_string();
@@ -84,7 +86,9 @@ impl KdeJobView {
                     return;
                 };
 
-                if init_tx.send(true).is_err() {
+                if cancelled_init_worker.load(std::sync::atomic::Ordering::Acquire)
+                    || init_tx.send(true).is_err()
+                {
                     let _ = conn
                         .call_method(
                             Some("org.kde.kuiserver"),
@@ -120,7 +124,25 @@ impl KdeJobView {
                         else {
                             return;
                         };
-                        while let Some(Ok(msg)) = next_dbus_message(&mut stream).await {
+                        let mut consecutive_errors = 0u32;
+                        while let Some(res) = next_dbus_message(&mut stream).await {
+                            let msg = match res {
+                                Ok(msg) => {
+                                    consecutive_errors = 0;
+                                    msg
+                                }
+                                Err(err) => {
+                                    consecutive_errors = consecutive_errors.saturating_add(1);
+                                    crate::logger::warn(&format!(
+                                        "KDE JobView D-Bus signal listener error: {}",
+                                        err
+                                    ));
+                                    if consecutive_errors >= 16 {
+                                        break;
+                                    }
+                                    continue;
+                                }
+                            };
                             let header = msg.header();
                             match header.member().map(|m| m.as_str()) {
                                 Some("suspendRequested") => {
@@ -157,6 +179,7 @@ impl KdeJobView {
                     )
                     .await;
 
+                let mut terminated_sent = false;
                 while let Ok(msg) = rx.recv() {
                     match msg {
                         JobMsg::SetInfo(text) => {
@@ -239,9 +262,21 @@ impl KdeJobView {
                                     &(err.as_str(),),
                                 )
                                 .await;
+                            terminated_sent = true;
                             break;
                         }
                     }
+                }
+                if !terminated_sent {
+                    let _ = conn
+                        .call_method(
+                            Some("org.kde.kuiserver"),
+                            &job_path,
+                            Some("org.kde.JobViewV2"),
+                            "terminate",
+                            &("",),
+                        )
+                        .await;
                 }
                 let _ = conn.close().await;
                 let _ = listener_handle.join();
@@ -262,7 +297,11 @@ impl KdeJobView {
                     terminated: false,
                 })
             }
-            _ => None,
+            _ => {
+                cancelled_init.store(true, std::sync::atomic::Ordering::Release);
+                let _ = tx.send(JobMsg::Terminate(String::new()));
+                None
+            }
         }
     }
 
@@ -456,7 +495,7 @@ impl Notifier {
             .map(ToString::to_string)
             .unwrap_or_else(|| format!("{}%", clamped));
 
-        let handle = Notification::new()
+        match Notification::new()
             .appname("Konvert")
             .summary(title)
             .body(body)
@@ -467,12 +506,16 @@ impl Notifier {
             .hint(Hint::CustomInt("x-kde-progress".into(), clamped))
             .hint(Hint::Custom("x-kde-progress-text".into(), prog_str))
             .show()
-            .ok();
-
-        Some(ProgressSession {
-            kde_job: None,
-            fallback: handle,
-        })
+        {
+            Ok(handle) => Some(ProgressSession {
+                kde_job: None,
+                fallback: Some(handle),
+            }),
+            Err(err) => {
+                crate::logger::warn(&format!("Failed to show progress notification: {}", err));
+                None
+            }
+        }
     }
 
     pub fn start_job(&self, update: &JobProgressUpdate<'_>) -> Option<ProgressSession> {
@@ -522,12 +565,16 @@ impl Notifier {
                 .hint(Hint::CustomInt("value".into(), pct))
                 .hint(Hint::CustomInt("x-kde-progress".into(), pct));
         }
-        let handle = notif.show().ok();
-
-        Some(ProgressSession {
-            kde_job: None,
-            fallback: handle,
-        })
+        match notif.show() {
+            Ok(handle) => Some(ProgressSession {
+                kde_job: None,
+                fallback: Some(handle),
+            }),
+            Err(err) => {
+                crate::logger::warn(&format!("Failed to show job notification: {}", err));
+                None
+            }
+        }
     }
 
     pub fn update_job(&self, handle: &mut Option<ProgressSession>, update: &JobProgressUpdate<'_>) {
