@@ -177,17 +177,31 @@ pub fn detect_installed_file_managers() -> Vec<FileManager> {
     found
 }
 
+pub fn detect_installed_integrations() -> Vec<FileManager> {
+    let mut installed = Vec::new();
+    if super::dolphin::is_dolphin_installed() {
+        installed.push(FileManager::Dolphin);
+    }
+    if super::nautilus::is_nautilus_installed() {
+        installed.push(FileManager::Nautilus);
+    }
+    if super::nemo::is_nemo_installed() {
+        installed.push(FileManager::Nemo);
+    }
+    if super::thunar::is_thunar_installed() {
+        installed.push(FileManager::Thunar);
+    }
+    installed
+}
+
 pub fn sync_installed_menus(
     enabled_actions: &[String],
     menu_exec: Option<&str>,
     menu_dir: Option<PathBuf>,
 ) -> Result<Vec<PathBuf>> {
-    sync_installed_menus_with_dolphin_opts(
-        enabled_actions,
-        menu_exec,
-        menu_dir,
-        &DolphinMenuOptions::default(),
-    )
+    let cfg = crate::config::Config::load();
+    let dolphin_opts = DolphinMenuOptions::from_config(&cfg);
+    sync_installed_menus_with_dolphin_opts(enabled_actions, menu_exec, menu_dir, &dolphin_opts)
 }
 
 pub fn sync_installed_menus_with_dolphin_opts(
@@ -206,27 +220,24 @@ pub fn sync_installed_menus_with_dolphin_opts(
         return Ok(vec![p]);
     }
 
-    let mut targets = detect_installed_file_managers();
-    if super::dolphin::is_dolphin_installed() && !targets.contains(&FileManager::Dolphin) {
-        targets.push(FileManager::Dolphin);
-    }
-    if super::nautilus::is_nautilus_installed() && !targets.contains(&FileManager::Nautilus) {
-        targets.push(FileManager::Nautilus);
-    }
-    if super::nemo::is_nemo_installed() && !targets.contains(&FileManager::Nemo) {
-        targets.push(FileManager::Nemo);
-    }
-    if super::thunar::is_thunar_installed() && !targets.contains(&FileManager::Thunar) {
-        targets.push(FileManager::Thunar);
-    }
+    let targets = detect_installed_integrations();
+    sync_installed_menus_for_targets(&targets, enabled_actions, menu_exec, dolphin_opts)
+}
+
+fn sync_installed_menus_for_targets(
+    targets: &[FileManager],
+    enabled_actions: &[String],
+    menu_exec: Option<&str>,
+    dolphin_opts: &DolphinMenuOptions,
+) -> Result<Vec<PathBuf>> {
     if targets.is_empty() {
-        targets.push(FileManager::Dolphin);
+        return Ok(Vec::new());
     }
 
     let mut synced = Vec::new();
     let mut first_err: Option<anyhow::Error> = None;
 
-    for fm in targets {
+    for &fm in targets {
         let res = match fm {
             FileManager::Dolphin => super::dolphin::install_dolphin_service_with_menu_options(
                 enabled_actions,
@@ -261,7 +272,8 @@ pub fn sync_installed_menus_with_dolphin_opts(
 
 pub fn install_all() -> IntegrationReport {
     let cfg = crate::config::Config::load();
-    install_all_with_config(&cfg.context_menu.enabled_actions)
+    let dolphin_opts = DolphinMenuOptions::from_config(&cfg);
+    install_all_with_dolphin_opts(&cfg.context_menu.enabled_actions, &dolphin_opts)
 }
 
 pub fn install_all_with_config(enabled_actions: &[String]) -> IntegrationReport {
@@ -476,5 +488,27 @@ mod tests {
             format_dolphin_detail(None, false, false, false, None),
             "Not detected"
         );
+    }
+
+    #[test]
+    fn test_sync_installed_menus_skips_when_nothing_installed() {
+        let enabled = vec!["to_webp".to_string()];
+        let opts = DolphinMenuOptions::default();
+        let synced =
+            sync_installed_menus_for_targets(&[], &enabled, Some("/usr/bin/konvert"), &opts)
+                .unwrap();
+        assert!(
+            synced.is_empty(),
+            "sync_installed_menus must not reinstall menus when no integrations are installed"
+        );
+
+        let mut cfg = crate::config::Config::default();
+        cfg.context_menu.dolphin_top_level = false;
+        cfg.context_menu.dolphin_flat_menu = true;
+        cfg.context_menu.pinned_actions = vec!["to_webp".to_string()];
+        let from_cfg = DolphinMenuOptions::from_config(&cfg);
+        assert!(!from_cfg.top_level);
+        assert!(from_cfg.flat_menu);
+        assert_eq!(from_cfg.pinned_actions, vec!["to_webp".to_string()]);
     }
 }

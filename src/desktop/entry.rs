@@ -13,33 +13,9 @@ pub fn get_desktop_entry_path() -> Result<PathBuf> {
     Ok(path)
 }
 
-#[allow(dead_code)]
-pub fn install_desktop_entry(exec_path: Option<&str>) -> Result<PathBuf> {
-    let path = get_desktop_entry_path()?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-
-    let exec = match exec_path {
-        Some(e) => e.to_string(),
-        None => {
-            let candidate = std::env::current_exe()
-                .ok()
-                .map(|exe| exe.with_file_name("konvert-settings"))
-                .filter(|p| p.is_file())
-                .or_else(|| {
-                    BaseDirs::new()
-                        .map(|b| b.home_dir().join(".local/bin/konvert-settings"))
-                        .filter(|p| p.is_file())
-                });
-            match candidate {
-                Some(p) => p.to_string_lossy().into_owned(),
-                None => "konvert-settings".to_string(),
-            }
-        }
-    };
-
-    let content = format!(
+pub(crate) fn format_desktop_entry(exec_parts: &[String]) -> String {
+    let exec = super::join_desktop_exec(exec_parts);
+    format!(
         r#"[Desktop Entry]
 Name=Konvert
 Comment=Fast, lightweight, native file conversion and processing settings
@@ -60,7 +36,21 @@ Categories=Utility;
 Keywords=convert;donusturucu;settings;ayar;konvertieren;conversion;
 "#,
         exec = exec
-    );
+    )
+}
+
+#[allow(dead_code)]
+pub fn install_desktop_entry(exec_path: Option<&str>) -> Result<PathBuf> {
+    let path = get_desktop_entry_path()?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let exec_parts = match exec_path {
+        Some(e) => vec![e.to_string()],
+        None => super::resolve_exec_command("konvert-settings"),
+    };
+    let content = format_desktop_entry(&exec_parts);
 
     fs::write(&path, content)?;
 
@@ -80,5 +70,30 @@ pub fn uninstall_desktop_entry() -> Result<bool> {
         Ok(true)
     } else {
         Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_format_desktop_entry_quotes_special_exec_and_multi_part_cmd() {
+        let appimage_entry = format_desktop_entry(&[
+            "/opt/My Apps/Konvert$1.AppImage".to_string(),
+            "--settings".to_string(),
+        ]);
+        assert!(appimage_entry.contains("Exec=\"/opt/My Apps/Konvert\\\\$1.AppImage\" --settings"));
+
+        let flatpak_entry = format_desktop_entry(&[
+            "flatpak".to_string(),
+            "run".to_string(),
+            "--command=konvert-settings".to_string(),
+            "io.github.enesehs.konvert".to_string(),
+        ]);
+        assert!(
+            flatpak_entry
+                .contains("Exec=flatpak run --command=konvert-settings io.github.enesehs.konvert")
+        );
     }
 }

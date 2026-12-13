@@ -49,13 +49,34 @@ impl MenuGroup {
             MenuGroup::Tools => "tools",
         }
     }
+
+    pub const fn icon(self) -> &'static str {
+        match self {
+            MenuGroup::Convert => "konvert-zap",
+            MenuGroup::Compress => "konvert-compress",
+            MenuGroup::RotateFlip => "konvert-scaling",
+            MenuGroup::Transform => "konvert-monitor",
+            MenuGroup::Extract => "konvert-folder",
+            MenuGroup::Tools => "konvert-shield",
+        }
+    }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DolphinMenuOptions {
     pub top_level: bool,
     pub flat_menu: bool,
     pub pinned_actions: Vec<String>,
+}
+
+impl DolphinMenuOptions {
+    pub fn from_config(cfg: &crate::config::Config) -> Self {
+        Self {
+            top_level: cfg.context_menu.dolphin_top_level,
+            flat_menu: cfg.context_menu.dolphin_flat_menu,
+            pinned_actions: cfg.context_menu.pinned_actions.clone(),
+        }
+    }
 }
 
 impl Default for DolphinMenuOptions {
@@ -1027,6 +1048,10 @@ const SYSTEM_DOLPHIN_PLUGIN_PATHS: &[&str] = &[
     "/usr/lib64/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
     "/usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
     "/usr/lib/aarch64-linux-gnu/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+    "/usr/local/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+    "/usr/local/lib64/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+    "/usr/local/lib/x86_64-linux-gnu/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
+    "/usr/local/lib/aarch64-linux-gnu/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so",
 ];
 
 const SYSTEM_LEGACY_SERVICE_MENU_SENTINEL: &str =
@@ -1174,48 +1199,7 @@ struct CategoryInfo {
     mime_types: &'static str,
 }
 
-fn quote_desktop_exec(exec: &str) -> String {
-    let needs_quoting = exec.is_empty()
-        || exec.chars().any(|c| {
-            c.is_whitespace()
-                || matches!(
-                    c,
-                    '\\' | '"'
-                        | '\''
-                        | '>'
-                        | '<'
-                        | '~'
-                        | '|'
-                        | '&'
-                        | ';'
-                        | '$'
-                        | '*'
-                        | '?'
-                        | '#'
-                        | '('
-                        | ')'
-                        | '`'
-                )
-        });
-    if !needs_quoting {
-        return exec.replace('%', "%%");
-    }
-
-    let mut quoted = String::with_capacity(exec.len() + 4);
-    quoted.push('"');
-    for ch in exec.chars() {
-        match ch {
-            '"' | '`' | '$' | '\\' => {
-                quoted.push('\\');
-                quoted.push(ch);
-            }
-            '%' => quoted.push_str("%%"),
-            _ => quoted.push(ch),
-        }
-    }
-    quoted.push('"');
-    quoted
-}
+use super::{join_desktop_exec, resolve_exec_command};
 
 const CATEGORIES: &[CategoryInfo] = &[
     CategoryInfo {
@@ -1251,7 +1235,7 @@ const CATEGORIES: &[CategoryInfo] = &[
     CategoryInfo {
         key: "subtitles",
         file_name: "konvert_subtitles.desktop",
-        mime_types: "application/x-subrip;text/vtt;text/x-ssa;",
+        mime_types: "application/x-subrip;text/vtt;",
     },
 ];
 
@@ -1385,7 +1369,13 @@ fn write_staged_file(staging_dir: &Path, file_name: &str, content: &str) -> Resu
 
 pub fn install_dolphin_service(custom_exec: Option<&str>) -> Result<PathBuf> {
     let cfg = crate::config::Config::load();
-    install_dolphin_service_with_options(&cfg.context_menu.enabled_actions, custom_exec, None)
+    let menu_opts = DolphinMenuOptions::from_config(&cfg);
+    install_dolphin_service_with_menu_options(
+        &cfg.context_menu.enabled_actions,
+        &menu_opts,
+        custom_exec,
+        None,
+    )
 }
 
 pub fn install_dolphin_service_with_actions(
@@ -1431,25 +1421,11 @@ pub fn install_dolphin_service_with_menu_options(
     };
     fs::create_dir_all(&dir)?;
 
-    let exec = match custom_exec {
-        Some(e) => e.to_string(),
-        None => {
-            let p = std::env::current_exe()
-                .map(|p| p.to_string_lossy().to_string())
-                .unwrap_or_else(|_| "konvert".to_string());
-            if p.contains("target/release") || p.contains("target/debug") {
-                let local_bin = dirs_bin();
-                if local_bin.exists() {
-                    local_bin.to_string_lossy().to_string()
-                } else {
-                    p
-                }
-            } else {
-                p
-            }
-        }
+    let exec_parts = match custom_exec {
+        Some(e) => vec![e.to_string()],
+        None => resolve_exec_command("konvert"),
     };
-    let quoted_exec = quote_desktop_exec(&exec);
+    let quoted_exec = join_desktop_exec(&exec_parts);
 
     let seq = STAGING_COUNTER.fetch_add(1, Ordering::Relaxed);
     let staging_dir = dir.join(format!(".konvert_staging_{}_{}", std::process::id(), seq));
@@ -1545,12 +1521,16 @@ pub fn install_dolphin_service_with_menu_options(
                     .copied()
                     .filter(|a| menu_opts.pinned_actions.iter().any(|p| p == a.id))
                     .collect();
-                if !pinned.is_empty() {
-                    let (group_segments, ordered_pinned) = build_grouped_actions(&pinned);
+
+                let pinned_single: Vec<&ActionDef> = pinned
+                    .iter()
+                    .copied()
+                    .filter(|a| a.min_urls.is_none())
+                    .collect();
+                if !pinned_single.is_empty() {
+                    let (group_segments, ordered_pinned) = build_grouped_actions(&pinned_single);
                     let actions_line = format!("{};", group_segments.join(";_SEPARATOR_;"));
-                    let pinned_min_urls = pinned.iter().filter_map(|a| a.min_urls).max();
-                    let mut content =
-                        build_header(cat.mime_types, &actions_line, None, true, pinned_min_urls);
+                    let mut content = build_header(cat.mime_types, &actions_line, None, true, None);
                     for act in ordered_pinned {
                         content.push_str(&format_desktop_action(act, &quoted_exec));
                     }
@@ -1559,15 +1539,45 @@ pub fn install_dolphin_service_with_menu_options(
                     write_staged_file(&staging_dir, &pinned_file_name, &content)?;
                     generated_files.insert(pinned_file_name);
                 }
+
+                let pinned_multi: Vec<&ActionDef> = pinned
+                    .iter()
+                    .copied()
+                    .filter(|a| a.min_urls.is_some())
+                    .collect();
+                if !pinned_multi.is_empty() {
+                    let min_urls = pinned_multi
+                        .iter()
+                        .filter_map(|a| a.min_urls)
+                        .max()
+                        .unwrap_or(2);
+                    let (group_segments, ordered_pinned) = build_grouped_actions(&pinned_multi);
+                    let actions_line = format!("{};", group_segments.join(";_SEPARATOR_;"));
+                    let mut content =
+                        build_header(cat.mime_types, &actions_line, None, true, Some(min_urls));
+                    for act in ordered_pinned {
+                        content.push_str(&format_desktop_action(act, &quoted_exec));
+                    }
+
+                    let pinned_multi_file_name =
+                        format!("konvert_pinned_{}_multi.desktop", cat.key);
+                    write_staged_file(&staging_dir, &pinned_multi_file_name, &content)?;
+                    generated_files.insert(pinned_multi_file_name);
+                }
             }
         }
 
         // Mixed multi-media selection menu (#4)
         let all_mimes: String = CATEGORIES.iter().map(|c| c.mime_types).collect();
+        let mixed_submenu = if menu_opts.flat_menu {
+            None
+        } else {
+            Some("Konvert (Batch)")
+        };
         let mut mixed_content = build_header(
             &all_mimes,
             "00_quickConvert;01_batchAdd;",
-            Some("Konvert (Batch)"),
+            mixed_submenu,
             menu_opts.top_level,
             Some(2),
         );
@@ -1608,12 +1618,6 @@ pub fn install_dolphin_service_with_menu_options(
     let _ = fs::remove_dir_all(&staging_dir);
 
     Ok(dir)
-}
-
-fn dirs_bin() -> PathBuf {
-    BaseDirs::new()
-        .map(|b| b.home_dir().join(".local").join("bin").join("konvert"))
-        .unwrap_or_else(|| PathBuf::from("/usr/local/bin/konvert"))
 }
 
 pub fn uninstall_dolphin_service() -> Result<bool> {
@@ -1782,6 +1786,13 @@ mod tests {
         assert!(!pinned_photos.contains("X-KDE-Submenu="));
         assert!(pinned_photos.contains("06_toWebP"));
 
+        let mixed = fs::read_to_string(temp_dir.join("konvert_mixed.desktop")).unwrap();
+        assert!(
+            !mixed.contains("X-KDE-Submenu="),
+            "konvert_mixed.desktop must honor flat_menu=true"
+        );
+        assert!(!mixed.contains("X-KDE-Priority=TopLevel"));
+
         // Re-run with empty pinned_actions to verify stale pinned file is removed
         let opts_empty = DolphinMenuOptions {
             top_level: true,
@@ -1802,14 +1813,70 @@ mod tests {
 
     #[test]
     fn test_quote_desktop_exec_handles_spaces_and_special_chars() {
+        use super::super::quote_desktop_exec;
         assert_eq!(quote_desktop_exec("/usr/bin/konvert"), "/usr/bin/konvert");
         assert_eq!(
             quote_desktop_exec("/opt/My Apps/konvert$1"),
-            "\"/opt/My Apps/konvert\\$1\""
+            "\"/opt/My Apps/konvert\\\\$1\""
         );
         assert_eq!(
             quote_desktop_exec("/opt/100%/konvert"),
             "/opt/100%%/konvert"
+        );
+    }
+
+    #[test]
+    fn test_dolphin_pinned_min_urls_does_not_hide_single_file_actions() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "konvert_test_dolphin_pinned_split_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&temp_dir);
+
+        let enabled = vec!["compress_doc".to_string(), "merge_pdfs".to_string()];
+        let opts = DolphinMenuOptions {
+            top_level: true,
+            flat_menu: false,
+            pinned_actions: vec!["compress_doc".to_string(), "merge_pdfs".to_string()],
+        };
+        install_dolphin_service_with_menu_options(
+            &enabled,
+            &opts,
+            Some("/usr/bin/konvert"),
+            Some(temp_dir.clone()),
+        )
+        .unwrap();
+
+        let pinned_single =
+            fs::read_to_string(temp_dir.join("konvert_pinned_pdf.desktop")).unwrap();
+        assert!(pinned_single.contains("01_compressDoc"));
+        assert!(!pinned_single.contains("04_mergePDFs"));
+        assert!(!pinned_single.contains("X-KDE-MinNumberOfUrls="));
+
+        let pinned_multi =
+            fs::read_to_string(temp_dir.join("konvert_pinned_pdf_multi.desktop")).unwrap();
+        assert!(pinned_multi.contains("04_mergePDFs"));
+        assert!(pinned_multi.contains("X-KDE-MinNumberOfUrls=2"));
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_dolphin_subtitles_and_usr_local_plugin_paths() {
+        let subs = CATEGORIES.iter().find(|c| c.key == "subtitles").unwrap();
+        assert!(!subs.mime_types.contains("text/x-ssa"));
+        assert!(subs.mime_types.contains("application/x-subrip;"));
+        assert!(subs.mime_types.contains("text/vtt;"));
+
+        assert!(
+            SYSTEM_DOLPHIN_PLUGIN_PATHS
+                .iter()
+                .any(|p| p.starts_with("/usr/local/lib/"))
+        );
+        assert!(
+            SYSTEM_DOLPHIN_PLUGIN_PATHS
+                .iter()
+                .any(|p| p.starts_with("/usr/local/lib64/"))
         );
     }
 

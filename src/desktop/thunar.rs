@@ -42,13 +42,23 @@ fn quote_exec_for_shell(exec: &str) -> String {
 }
 
 fn generate_thunar_actions(exec: &str, enabled_action_ids: &[String]) -> String {
+    generate_thunar_actions_with_cmd(&[exec.to_string()], enabled_action_ids)
+}
+
+fn generate_thunar_actions_with_cmd(
+    exec_parts: &[String],
+    enabled_action_ids: &[String],
+) -> String {
     use crate::desktop::dolphin::ALL_ACTIONS;
 
-    let escaped_exec = xml_escape(&quote_exec_for_shell(exec));
+    let escaped_exec = exec_parts
+        .iter()
+        .map(|part| xml_escape(&quote_exec_for_shell(part).replace('%', "%%")))
+        .collect::<Vec<_>>()
+        .join(" ");
     let mut out = String::new();
 
-    let all_file_types =
-        "    <image-files/>\n    <video-files/>\n    <audio-files/>\n    <other-files/>\n";
+    let all_file_types = "    <image-files/>\n    <video-files/>\n    <audio-files/>\n    <text-files/>\n    <other-files/>\n";
     out.push_str(&format!(
         "  <action>\n    <icon>konvert-symbolic</icon>\n    <name>Convert with Options...</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-quick-convert</unique-id>\n    <command>{exec} --quick-convert %F</command>\n    <description>Konvert: Convert with Options</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
         exec = escaped_exec,
@@ -67,57 +77,130 @@ fn generate_thunar_actions(exec: &str, enabled_action_ids: &[String]) -> String 
         let (patterns, file_type) = match action.category {
             "photos" => ("*", "    <image-files/>\n"),
             "videos" => ("*", "    <video-files/>\n"),
-            "music" => ("*", "    <audio-files/>\n    <video-files/>\n"),
+            "music" => ("*", "    <audio-files/>\n"),
             "pdf" => ("*.pdf;*.PDF", "    <other-files/>\n"),
             "udf" => ("*.udf;*.UDF", "    <other-files/>\n"),
-            "word" => ("*.docx;*.DOCX;*.doc;*.DOC", "    <other-files/>\n"),
-            "subtitles" => ("*.srt;*.SRT;*.vtt;*.VTT", "    <other-files/>\n"),
+            "word" => ("*.docx;*.DOCX", "    <other-files/>\n"),
+            "subtitles" => (
+                "*.srt;*.SRT;*.vtt;*.VTT",
+                "    <text-files/>\n    <other-files/>\n",
+            ),
             _ => ("*", "    <other-files/>\n"),
         };
+        let range_tag = action
+            .min_urls
+            .map(|min| format!("    <range>{min}-</range>\n"))
+            .unwrap_or_default();
         let name = xml_escape(action.name_en);
         let group = xml_escape(action.group.label());
         out.push_str(&format!(
-            "  <action>\n    <icon>{icon}</icon>\n    <name>{name}</name>\n    <submenu>Konvert/{group}</submenu>\n    <unique-id>konvert-{id}</unique-id>\n    <command>{exec} {args}</command>\n    <description>Konvert: {name}</description>\n    <patterns>{patterns}</patterns>\n{file_type}  </action>\n",
-            icon = action.icon,
+            "  <action>\n    <icon>{icon}</icon>\n    <name>{name}</name>\n    <submenu>Konvert/{group}</submenu>\n    <unique-id>konvert-{id}</unique-id>\n    <command>{exec} {args}</command>\n    <description>Konvert: {name}</description>\n    <patterns>{patterns}</patterns>\n{range_tag}{file_type}  </action>\n",
+            icon = xml_escape(action.icon),
             name = name,
             group = group,
-            id = action.id,
+            id = xml_escape(action.id),
             exec = escaped_exec,
-            args = action.cmd_args,
-            patterns = patterns,
+            args = xml_escape(action.cmd_args),
+            patterns = xml_escape(patterns),
+            range_tag = range_tag,
             file_type = file_type,
         ));
     }
     out
 }
 
-/// `<action>` etiketinin başlangıç konumunu döndürür.
-///
-/// Yalnızca tam `<action>` / `<action ...>` etiketlerini eşler; `<actions>`
-/// kök etiketiyle karışmaz.
-fn find_action_start(s: &str) -> Option<usize> {
-    let mut search_from = 0;
-    while let Some(rel) = s[search_from..].find("<action") {
-        let abs = search_from + rel;
-        let after = s[abs + "<action".len()..].chars().next();
-        let is_tag = match after {
-            Some('>') | Some('/') => true,
-            Some(c) => c.is_whitespace(),
-            None => false,
-        };
-        if is_tag {
-            return Some(abs);
+/// XML yorumu (`<!--...-->`), CDATA (`<![CDATA[...]]>`) veya işleme yönergesi (`<?...?>`)
+/// uzunluğunu döndürür; eşleşirse `Some(byte_len)`, eşleşip kapanmadıysa `Some(usize::MAX)`.
+fn xml_non_element_len(rest: &str) -> Option<usize> {
+    for (open, close) in [("<!--", "-->"), ("<![CDATA[", "]]>"), ("<?", "?>")] {
+        if let Some(body) = rest.strip_prefix(open) {
+            return Some(
+                body.find(close)
+                    .map(|end| open.len() + end + close.len())
+                    .unwrap_or(usize::MAX),
+            );
         }
-        search_from = abs + 1;
     }
     None
 }
 
+/// `<action>` etiketinin başlangıç konumunu döndürür.
+///
+/// XML yorumlarını (`<!-- ... -->`), CDATA bölümlerini ve işleme yönergelerini
+/// atlar; yalnızca tam `<action>` / `<action ...>` etiketlerini eşler.
+fn find_action_start(s: &str) -> Option<usize> {
+    let mut i = 0usize;
+    while let Some(rel) = s[i..].find('<') {
+        let pos = i + rel;
+        let rest = &s[pos..];
+        if let Some(skip) = xml_non_element_len(rest) {
+            if skip == usize::MAX {
+                return None;
+            }
+            i = pos + skip;
+        } else if let Some(after_tag) = rest.strip_prefix("<action") {
+            let after = after_tag.chars().next();
+            let is_tag = match after {
+                Some('>') | Some('/') => true,
+                Some(c) => c.is_whitespace(),
+                None => false,
+            };
+            if is_tag {
+                return Some(pos);
+            }
+            i = pos + "<action".len();
+        } else {
+            i = pos + 1;
+        }
+    }
+    None
+}
+
+fn find_action_end(s: &str) -> Option<usize> {
+    let mut i = 0usize;
+    while let Some(rel) = s[i..].find('<') {
+        let pos = i + rel;
+        let rest = &s[pos..];
+        if let Some(skip) = xml_non_element_len(rest) {
+            if skip == usize::MAX {
+                return None;
+            }
+            i = pos + skip;
+        } else if rest.starts_with("</action>") {
+            return Some(pos);
+        } else {
+            i = pos + 1;
+        }
+    }
+    None
+}
+
+fn block_has_konvert_unique_id(block: &str) -> bool {
+    let mut i = 0usize;
+    while i < block.len() {
+        if let Some(rel) = block[i..].find("<!--") {
+            let comment_start = i + rel;
+            if block[i..comment_start].contains("<unique-id>konvert-") {
+                return true;
+            }
+            if let Some(end_rel) = block[comment_start + 4..].find("-->") {
+                i = comment_start + 4 + end_rel + 3;
+            } else {
+                return false;
+            }
+        } else {
+            return block[i..].contains("<unique-id>konvert-");
+        }
+    }
+    false
+}
+
 /// `unique-id` değeri `konvert-` ile başlayan `<action>` bloklarını çıkarır.
 ///
-/// Blok dışındaki her şey (XML bildirimi, `<actions>` kökü, kullanıcı
-/// action'ları ve boş satırlar) olduğu gibi korunur. Kapanış etiketi eksik
-/// bozuk bir blokla karşılaşılırsa kalan içerik dokunulmadan bırakılır.
+/// Blok dışındaki her şey (XML bildirimi, `<actions>` kökü, XML yorumları,
+/// kullanıcı action'ları) korunur; çıkarılan blokların bıraktığı boş satırlar
+/// temizlenir. Kapanış etiketi eksik bozuk bir blokla karşılaşılırsa kalan
+/// içerik dokunulmadan bırakılır.
 fn strip_konvert_actions(content: &str) -> String {
     let mut out = String::with_capacity(content.len());
     let mut cursor = 0usize;
@@ -126,14 +209,32 @@ fn strip_konvert_actions(content: &str) -> String {
         let start = cursor + start_rel;
         out.push_str(&content[cursor..start]);
 
-        let Some(end_rel) = content[start..].find("</action>") else {
+        let Some(end_rel) = find_action_end(&content[start..]) else {
             out.push_str(&content[start..]);
             return out;
         };
-        let end = start + end_rel + "</action>".len();
+        let mut end = start + end_rel + "</action>".len();
         let block = &content[start..end];
-        if !block.contains("<unique-id>konvert-") {
+        if !block_has_konvert_unique_id(block) {
             out.push_str(block);
+        } else {
+            // Silinen <action> satırındaki girintiyi ve ardından gelen satır sonunu temizle.
+            let line_start = out.rfind('\n').map(|idx| idx + 1).unwrap_or(0);
+            let at_line_start = out[line_start..].chars().all(|c| c == ' ' || c == '\t');
+            if at_line_start {
+                out.truncate(line_start);
+                let rest = &content[end..];
+                let ws_len = rest
+                    .bytes()
+                    .take_while(|b| *b == b' ' || *b == b'\t')
+                    .count();
+                let after_ws = &rest[ws_len..];
+                if after_ws.starts_with("\r\n") {
+                    end += ws_len + 2;
+                } else if after_ws.starts_with('\n') {
+                    end += ws_len + 1;
+                }
+            }
         }
         cursor = end;
     }
@@ -148,8 +249,10 @@ fn atomic_write(path: &Path, content: &str) -> Result<()> {
 
     if path.exists() {
         let bak = path.with_extension("xml.bak");
-        fs::copy(path, &bak)
-            .with_context(|| format!("Yedek dosyası oluşturulamadı: {}", bak.display()))?;
+        if !bak.exists() {
+            fs::copy(path, &bak)
+                .with_context(|| format!("Yedek dosyası oluşturulamadı: {}", bak.display()))?;
+        }
     }
 
     let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -174,14 +277,12 @@ pub fn install_thunar_actions_with_actions(
         fs::create_dir_all(parent)?;
     }
 
-    let exec = match custom_exec {
-        Some(e) => e.to_string(),
-        None => std::env::current_exe()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|_| "konvert".to_string()),
+    let exec_parts = match custom_exec {
+        Some(e) => vec![e.to_string()],
+        None => super::resolve_exec_command("konvert"),
     };
 
-    let actions_snippet = generate_thunar_actions(&exec, enabled_action_ids);
+    let actions_snippet = generate_thunar_actions_with_cmd(&exec_parts, enabled_action_ids);
 
     if path.exists() {
         let content = fs::read_to_string(&path)?;
@@ -201,13 +302,15 @@ pub fn install_thunar_actions_with_actions(
 
         let mut new_content = String::with_capacity(cleaned.len() + actions_snippet.len() + 1);
         new_content.push_str(&cleaned[..insert_at]);
+        if !cleaned[..insert_at].ends_with('\n') {
+            new_content.push('\n');
+        }
         new_content.push_str(&actions_snippet);
-        new_content.push('\n');
         new_content.push_str(&cleaned[insert_at..]);
         atomic_write(&path, &new_content)?;
     } else {
         let new_content = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<actions>\n{}\n</actions>\n",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<actions>\n{}</actions>\n",
             actions_snippet
         );
         atomic_write(&path, &new_content)?;
@@ -321,9 +424,10 @@ mod tests {
             "rotate_90".to_string(),
             "resize_1080p".to_string(),
             "merge_pdfs".to_string(),
+            "to_mp3".to_string(),
         ];
-        let xml = generate_thunar_actions("/opt/My Apps/konvert", &ids);
-        assert!(xml.contains("&apos;/opt/My Apps/konvert&apos;"));
+        let xml = generate_thunar_actions("/opt/My Apps/100%/konvert", &ids);
+        assert!(xml.contains("&apos;/opt/My Apps/100%%/konvert&apos;"));
         assert!(xml.contains("<unique-id>konvert-quick-convert</unique-id>"));
         assert!(xml.contains("<unique-id>konvert-batch-add</unique-id>"));
         assert!(xml.contains("<submenu>Konvert/Compress</submenu>"));
@@ -334,12 +438,73 @@ mod tests {
         assert!(xml.contains("<submenu>Konvert/Tools</submenu>"));
         assert!(xml.contains("<patterns>*.pdf;*.PDF</patterns>\n    <other-files/>"));
         assert!(xml.contains("<patterns>*.udf;*.UDF</patterns>\n    <other-files/>"));
-        assert!(xml.contains("<patterns>*.docx;*.DOCX;*.doc;*.DOC</patterns>\n    <other-files/>"));
-        assert!(xml.contains("<patterns>*.srt;*.SRT;*.vtt;*.VTT</patterns>\n    <other-files/>"));
+        assert!(xml.contains("<patterns>*.docx;*.DOCX</patterns>\n    <other-files/>"));
+        assert!(!xml.contains("*.doc;"));
+        assert!(xml.contains(
+            "<patterns>*.srt;*.SRT;*.vtt;*.VTT</patterns>\n    <text-files/>\n    <other-files/>"
+        ));
+        assert!(xml.contains(
+            "<patterns>*.pdf;*.PDF</patterns>\n    <range>2-</range>\n    <other-files/>"
+        ));
+
+        let mp3_block = xml
+            .split("<unique-id>konvert-to_mp3</unique-id>")
+            .nth(1)
+            .unwrap()
+            .split("</action>")
+            .next()
+            .unwrap();
+        assert!(mp3_block.contains("<audio-files/>"));
+        assert!(!mp3_block.contains("<video-files/>"));
     }
 
     #[test]
-    fn test_atomic_write_creates_backup_of_existing_file() {
+    fn test_strip_konvert_actions_no_blank_line_leak_and_preserves_comments() {
+        let with_comment = r#"<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+  <!-- <action><unique-id>konvert-in-comment</unique-id></action> -->
+  <!-- unfinished <action> inside comment -->
+  <action>
+    <icon>utilities-terminal</icon>
+    <name>User Action</name>
+    <unique-id>user-1</unique-id>
+    <command>true</command>
+    <patterns>*</patterns>
+  </action>
+  <action>
+    <icon>konvert-image</icon>
+    <name>WebP</name>
+    <unique-id>konvert-webp</unique-id>
+    <command>/usr/bin/konvert -t webp %F</command>
+    <patterns>*</patterns>
+    <image-files/>
+  </action>
+  <action>
+    <icon>konvert-audio</icon>
+    <name>MP3</name>
+    <unique-id>konvert-mp3</unique-id>
+    <command>/usr/bin/konvert -t mp3 %F</command>
+    <patterns>*</patterns>
+    <audio-files/>
+  </action>
+</actions>
+"#;
+        let cleaned = strip_konvert_actions(with_comment);
+        assert!(
+            cleaned.contains("<!-- <action><unique-id>konvert-in-comment</unique-id></action> -->")
+        );
+        assert!(cleaned.contains("<!-- unfinished <action> inside comment -->"));
+        assert!(cleaned.contains("<unique-id>user-1</unique-id>"));
+        assert!(!cleaned.contains("konvert-webp"));
+        assert!(!cleaned.contains("konvert-mp3"));
+        assert!(
+            !cleaned.contains("\n\n"),
+            "strip_konvert_actions must not leak blank lines:\n{cleaned}"
+        );
+    }
+
+    #[test]
+    fn test_atomic_write_creates_backup_and_preserves_existing_backup() {
         let dir =
             std::env::temp_dir().join(format!("konvert_test_thunar_bak_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -354,6 +519,14 @@ mod tests {
         assert!(bak.exists(), "existing uca.xml must be backed up");
         assert_eq!(fs::read_to_string(&bak).unwrap(), FIXTURE);
         assert_eq!(fs::read_to_string(&target).unwrap(), cleaned);
+
+        // Second atomic_write must NOT overwrite existing uca.xml.bak
+        atomic_write(&target, "<actions></actions>\n").unwrap();
+        assert_eq!(fs::read_to_string(&bak).unwrap(), FIXTURE);
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            "<actions></actions>\n"
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }
