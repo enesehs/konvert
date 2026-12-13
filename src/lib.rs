@@ -15,3 +15,6 @@ pub mod notification;
 pub mod process;
 pub mod update;
 pub mod watch;
+
+#[cfg(test)]
+mod v061_regressions;

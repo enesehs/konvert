@@ -1352,26 +1352,59 @@ class VerifyHarness:
 
         def t_issue9_skip_if_larger_and_negation() -> str:
             env, dirs = self.make_isolated_env("cli_issue9_larger")
-            src = dirs.work / "tiny.png"
-            shutil.copy2(self.fixtures.tiny_png(), src)
-
-            proc1 = self.run_konvert(["-t", "bmp", "--skip-if-larger", "--no-notify", str(src)], env)
-            self.assert_ok(proc1, "--skip-if-larger on tiny PNG -> BMP")
+            # 1. v0.6.1: Format conversions (e.g. PNG -> BMP) must NOT be discarded by skip_if_larger
+            src_png = dirs.work / "tiny.png"
+            shutil.copy2(self.fixtures.tiny_png(), src_png)
+            proc_fmt = self.run_konvert(["-t", "bmp", "--skip-if-larger", "--no-notify", str(src_png)], env)
+            self.assert_ok(proc_fmt, "--skip-if-larger format conversion PNG -> BMP")
             bmp_out = dirs.work / "tiny.bmp"
-            assert not bmp_out.exists(), "larger BMP output must be skipped/discarded"
-            assert src.is_file(), "original PNG must remain untouched"
+            assert bmp_out.is_file() and bmp_out.stat().st_size > src_png.stat().st_size, (
+                "format conversion PNG -> BMP must be preserved even with --skip-if-larger"
+            )
+            assert src_png.is_file(), "original PNG must remain untouched"
 
-            # Enable skip_if_larger in config and override with --no-skip-if-larger
+            # 2. Compression (-t compress) MUST discard bloated output when --skip-if-larger is active
+            noisy_png = dirs.work / "noisy.png"
+            rng = random.Random(123)
+            noisy_rows: list[bytes] = []
+            for _ in range(32):
+                row = bytearray()
+                for _ in range(32):
+                    row.extend((rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255)))
+                noisy_rows.append(bytes(row))
+            write_png_rgb(noisy_png, 32, 32, noisy_rows)
+            proc_jpg = self.run_konvert(["-t", "jpg", "-q", "5", "--no-notify", str(noisy_png)], env)
+            self.assert_ok(proc_jpg, "create small low-quality noisy.jpg")
+            noisy_jpg = dirs.work / "noisy.jpg"
+            assert noisy_jpg.is_file() and noisy_jpg.stat().st_size > 0
+
+            proc1 = self.run_konvert(
+                ["-t", "compress", "-q", "100", "--skip-if-larger", "--no-notify", str(noisy_jpg)],
+                env,
+            )
+            self.assert_ok(proc1, "--skip-if-larger on noisy JPG -t compress")
+            comp_out = dirs.work / "noisy_compressed.webp"
+            assert not comp_out.exists(), "larger compressed WebP output must be skipped/discarded"
+            assert noisy_jpg.is_file(), "original JPG must remain untouched"
+
+            # 3. Enable skip_if_larger in config and override with --no-skip-if-larger
             cfg_file = dirs.config / "konvert" / "config.toml"
             cfg_file.parent.mkdir(parents=True, exist_ok=True)
             cfg_file.write_text("[general]\nskip_if_larger = true\n", encoding="utf-8")
 
-            proc2 = self.run_konvert(["-t", "bmp", "--no-skip-if-larger", "--no-notify", str(src)], env)
-            self.assert_ok(proc2, "--no-skip-if-larger override")
-            assert bmp_out.is_file() and bmp_out.stat().st_size > src.stat().st_size, (
-                "--no-skip-if-larger must force keeping larger BMP output"
+            proc2 = self.run_konvert(
+                ["-t", "compress", "-q", "100", "--no-skip-if-larger", "--no-notify", str(noisy_jpg)],
+                env,
             )
-            return f"skipped {src.stat().st_size}B->BMP; --no-skip-if-larger wrote {bmp_out.stat().st_size}B"
+            self.assert_ok(proc2, "--no-skip-if-larger override on -t compress")
+            assert comp_out.is_file() and comp_out.stat().st_size > noisy_jpg.stat().st_size, (
+                "--no-skip-if-larger must force keeping larger compressed WebP output"
+            )
+            return (
+                f"kept BMP format convert ({bmp_out.stat().st_size}B); "
+                f"skipped {noisy_jpg.stat().st_size}B->compress; "
+                f"--no-skip-if-larger wrote {comp_out.stat().st_size}B"
+            )
 
         def t_skip_same_ext_and_negation() -> str:
             env, dirs = self.make_isolated_env("cli_skip_same_ext")
