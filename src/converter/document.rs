@@ -25,6 +25,161 @@ impl Drop for TempFileGuard {
     }
 }
 
+fn dir_has_files(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .ok()
+        .is_some_and(|entries| entries.flatten().any(|e| e.path().is_file()))
+}
+
+fn allocate_pattern_safe_dir(staging_dir: &Path) -> Result<(PathBuf, Option<TempDirGuard>)> {
+    let tool_dir = crate::converter::safe_dir_for_pattern(staging_dir);
+    if tool_dir != staging_dir {
+        fs::create_dir_all(&tool_dir)?;
+        let guard = TempDirGuard(tool_dir.clone());
+        Ok((tool_dir, Some(guard)))
+    } else {
+        Ok((staging_dir.to_path_buf(), None))
+    }
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if src_path.is_dir() {
+            copy_dir_recursive(&src_path, &dst_path)?;
+        } else {
+            fs::copy(&src_path, &dst_path)?;
+        }
+    }
+    Ok(())
+}
+
+fn move_dir_contents(src_dir: &Path, dst_dir: &Path) -> Result<()> {
+    for entry in fs::read_dir(src_dir)? {
+        let entry = entry?;
+        let src_path = entry.path();
+        let dst_path = dst_dir.join(entry.file_name());
+        if fs::rename(&src_path, &dst_path).is_err() {
+            if src_path.is_dir() {
+                copy_dir_recursive(&src_path, &dst_path)?;
+                let _ = fs::remove_dir_all(&src_path);
+            } else {
+                fs::copy(&src_path, &dst_path)?;
+                let _ = fs::remove_file(&src_path);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn remove_path_any(path: &Path) {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        if meta.is_dir() {
+            let _ = fs::remove_dir_all(path);
+        } else {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+
+/// Atomically swaps `staging_dir` into `target_dir`, honoring `--backup` and rolling back
+/// any existing `target_dir` if the final rename fails.
+fn commit_staged_dir(
+    staging_dir: &Path,
+    staging_guard: TempDirGuard,
+    target_dir: &Path,
+) -> Result<PathBuf> {
+    if fs::symlink_metadata(target_dir).is_err() {
+        fs::rename(staging_dir, target_dir)
+            .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()))?;
+        std::mem::forget(staging_guard);
+        return Ok(target_dir.to_path_buf());
+    }
+
+    let parent = target_dir
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let cnt = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
+
+    if crate::converter::create_backup_enabled() {
+        let backup_dir = PathBuf::from(format!("{}.bak", target_dir.to_string_lossy()));
+        let displaced_bak = if fs::symlink_metadata(&backup_dir).is_ok() {
+            let tmp = parent.join(format!(".konvert_oldbak_{}_{}", std::process::id(), cnt));
+            fs::rename(&backup_dir, &tmp)
+                .with_context(|| format!("Yedek klasör taşınamadı: {}", backup_dir.display()))?;
+            Some(tmp)
+        } else {
+            None
+        };
+
+        if let Err(err) = fs::rename(target_dir, &backup_dir) {
+            if let Some(ref db) = displaced_bak {
+                let _ = fs::rename(db, &backup_dir);
+            }
+            return Err(err)
+                .with_context(|| format!("Yedek oluşturulamadı: {}", backup_dir.display()));
+        }
+
+        if let Err(err) = fs::rename(staging_dir, target_dir) {
+            let _ = fs::rename(&backup_dir, target_dir);
+            if let Some(ref db) = displaced_bak {
+                let _ = fs::rename(db, &backup_dir);
+            }
+            return Err(err)
+                .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()));
+        }
+
+        std::mem::forget(staging_guard);
+        if let Some(db) = displaced_bak {
+            remove_path_any(&db);
+        }
+    } else {
+        let displaced = parent.join(format!(".konvert_old_{}_{}", std::process::id(), cnt));
+        fs::rename(target_dir, &displaced)
+            .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()))?;
+
+        if let Err(err) = fs::rename(staging_dir, target_dir) {
+            let _ = fs::rename(&displaced, target_dir);
+            return Err(err)
+                .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()));
+        }
+
+        std::mem::forget(staging_guard);
+        remove_path_any(&displaced);
+    }
+
+    Ok(target_dir.to_path_buf())
+}
+
+fn build_pdftoppm_command(
+    input_path: &Path,
+    output_prefix: &Path,
+    img_format: &str,
+    dpi: u32,
+    max_pages: u32,
+) -> Command {
+    let mut cmd = Command::new("pdftoppm");
+    if img_format.eq_ignore_ascii_case("png") {
+        cmd.arg("-png");
+    } else {
+        cmd.arg("-jpeg");
+    }
+    cmd.arg("-r").arg(dpi.to_string());
+
+    // Sayfa sayısı sınırsız büyümesin: 0 = sınırsız, aksi halde ilk N sayfa.
+    if max_pages > 0 {
+        cmd.arg("-l").arg(max_pages.to_string());
+    }
+
+    let safe_input = crate::converter::sanitize_cli_path(input_path);
+    cmd.arg(safe_input).arg(output_prefix);
+    cmd
+}
+
 pub fn convert_pdf_to_images(
     input_path: &Path,
     img_format: &str,
@@ -51,22 +206,9 @@ pub fn convert_pdf_to_images(
     fs::create_dir_all(&staging_dir)?;
     let staging_guard = TempDirGuard(staging_dir.clone());
 
-    let output_prefix = staging_dir.join("page");
-
-    let mut cmd = Command::new("pdftoppm");
-    if img_format.eq_ignore_ascii_case("png") {
-        cmd.arg("-png");
-    } else {
-        cmd.arg("-jpeg");
-    }
-    cmd.arg("-r").arg(dpi.to_string());
-
-    // Sayfa sayısı sınırsız büyümesin: 0 = sınırsız, aksi halde ilk N sayfa.
-    if max_pages > 0 {
-        cmd.arg("-l").arg(max_pages.to_string());
-    }
-
-    cmd.arg(input_path).arg(output_prefix);
+    let (tool_dir, _tool_guard) = allocate_pattern_safe_dir(&staging_dir)?;
+    let output_prefix = tool_dir.join("page");
+    let mut cmd = build_pdftoppm_command(input_path, &output_prefix, img_format, dpi, max_pages);
 
     let status = crate::process::run_tracked_status(&mut cmd).map_err(|e| {
         if crate::process::is_cancelled_error(&e) {
@@ -75,18 +217,51 @@ pub fn convert_pdf_to_images(
             e.context("pdftoppm bulunamadı")
         }
     })?;
-    if !status.success() {
+    if !status.success() || !dir_has_files(&tool_dir) {
         bail!("{}", crate::i18n::t("err_pdf_render_images"));
     }
 
-    if pages_dir.exists() {
-        let _ = fs::remove_dir_all(&pages_dir);
+    if _tool_guard.is_some() {
+        move_dir_contents(&tool_dir, &staging_dir)?;
     }
-    fs::rename(&staging_dir, &pages_dir)
-        .with_context(|| format!("Sayfa klasörü taşınamadı: {}", pages_dir.display()))?;
-    std::mem::forget(staging_guard);
 
-    Ok(pages_dir)
+    commit_staged_dir(&staging_dir, staging_guard, &pages_dir)
+}
+
+fn encode_file_uri(path: &Path) -> String {
+    #[cfg(unix)]
+    let bytes = {
+        use std::os::unix::ffi::OsStrExt;
+        path.as_os_str().as_bytes()
+    };
+    #[cfg(not(unix))]
+    let bytes = path.to_string_lossy().into_owned().into_bytes();
+
+    let mut out = String::from("file://");
+    for &b in bytes {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
+                out.push(b as char);
+            }
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+fn build_soffice_pdf_command(input_path: &Path, profile_dir: &Path, out_dir: &Path) -> Command {
+    let mut cmd = Command::new("soffice");
+    cmd.arg(format!(
+        "-env:UserInstallation={}",
+        encode_file_uri(profile_dir)
+    ))
+    .arg("--headless")
+    .arg("--convert-to")
+    .arg("pdf")
+    .arg("--outdir")
+    .arg(crate::converter::sanitize_cli_path(out_dir))
+    .arg(crate::converter::sanitize_cli_path(input_path));
+    cmd
 }
 
 pub fn convert_to_pdf_via_soffice(
@@ -96,12 +271,19 @@ pub fn convert_to_pdf_via_soffice(
 ) -> Result<PathBuf> {
     let count = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
     let ts = chrono::Local::now().timestamp_nanos_opt().unwrap_or(0);
-    let temp_profile = std::env::temp_dir().join(format!(
+    let raw_profile = std::env::temp_dir().join(format!(
         "konvert_soffice_{}_{}_{}",
         std::process::id(),
         ts,
         count
     ));
+    let temp_profile = if !raw_profile.is_absolute()
+        && let Ok(cwd) = std::env::current_dir()
+    {
+        cwd.join(&raw_profile)
+    } else {
+        raw_profile
+    };
     let temp_outdir = std::env::temp_dir().join(format!(
         "konvert_soffice_out_{}_{}_{}",
         std::process::id(),
@@ -115,17 +297,7 @@ pub fn convert_to_pdf_via_soffice(
 
     // Paralel LibreOffice kilit çatışmasını önlemek için süreç içi kilit ve bağımsız profil
     let lock = SOFFICE_MUTEX.lock();
-    let mut cmd = Command::new("soffice");
-    cmd.arg(format!(
-        "-env:UserInstallation=file://{}",
-        temp_profile.display()
-    ))
-    .arg("--headless")
-    .arg("--convert-to")
-    .arg("pdf")
-    .arg("--outdir")
-    .arg(&temp_outdir)
-    .arg(input_path);
+    let mut cmd = build_soffice_pdf_command(input_path, &temp_profile, &temp_outdir);
     let output = crate::process::run_tracked_output(&mut cmd);
     drop(lock);
 
@@ -214,12 +386,12 @@ pub fn write_html_document(
 const MAX_DOC_XML_BYTES: u64 = 50 * 1024 * 1024;
 
 fn read_limited_xml<R: Read>(mut reader: R, max_bytes: u64, path_hint: &Path) -> Result<String> {
-    let mut buf = String::new();
+    let mut raw = Vec::new();
     reader
         .by_ref()
-        .take(max_bytes + 1)
-        .read_to_string(&mut buf)?;
-    if buf.len() as u64 > max_bytes {
+        .take(max_bytes.saturating_add(1))
+        .read_to_end(&mut raw)?;
+    if raw.len() as u64 > max_bytes {
         bail!(
             "{}: {} (max: {} MB)",
             crate::i18n::t("err_doc_size_limit"),
@@ -227,7 +399,7 @@ fn read_limited_xml<R: Read>(mut reader: R, max_bytes: u64, path_hint: &Path) ->
             max_bytes / (1024 * 1024)
         );
     }
-    Ok(buf)
+    String::from_utf8(raw).map_err(anyhow::Error::new)
 }
 
 pub fn convert_udf(
@@ -243,21 +415,26 @@ pub fn convert_udf(
     crate::converter::ensure_parent_dir(&output_path)?;
 
     let mut xml_content = String::new();
+    let mut is_zip = false;
 
     let file = BufReader::new(File::open(input_path)?);
-    if let Ok(mut archive) = zip::ZipArchive::new(file)
-        && let Ok(zip_file) = archive.by_name("content.xml")
-    {
-        xml_content = read_limited_xml(zip_file, MAX_DOC_XML_BYTES, input_path)?;
+    if let Ok(mut archive) = zip::ZipArchive::new(file) {
+        is_zip = true;
+        if let Ok(zip_file) = archive.by_name("content.xml") {
+            xml_content = read_limited_xml(zip_file, MAX_DOC_XML_BYTES, input_path)?;
+        }
     }
 
     // Fallback for legacy uncompressed plain-XML UDF files (with 50 MB DoS guard),
-    // but never treat corrupt ZIP archives (starting with PK\x03\x04) as plain XML.
+    // but never treat ZIP archives (empty PK\x05\x06 or corrupt PK\x03\x04) as plain XML.
     if xml_content.is_empty() {
+        if is_zip {
+            bail!("{}", crate::i18n::t("err_udf_read_text"));
+        }
         let mut magic = [0u8; 4];
         let mut f = BufReader::new(File::open(input_path)?);
         let n = f.read(&mut magic)?;
-        if n >= 4 && &magic[..4] == b"PK\x03\x04" {
+        if n >= 4 && matches!(&magic[..4], b"PK\x03\x04" | b"PK\x05\x06" | b"PK\x07\x08") {
             bail!("{}", crate::i18n::t("err_udf_read_text"));
         }
         let f_full = BufReader::new(File::open(input_path)?);
@@ -357,23 +534,30 @@ fn extract_docx_text_with_budget<R: Read + std::io::Seek>(
     input_path: &Path,
     total_budget: u64,
 ) -> Result<String> {
-    // Belge bileşenlerini tara: üstbilgi, ana metin, dipnotlar ve altbilgiler
+    // Belge bileşenlerini tara: üstbilgi, ana metin, dipnotlar, sonnotlar ve altbilgiler
     let mut header_names = Vec::new();
     let mut footer_names = Vec::new();
     let mut footnote_names = Vec::new();
+    let mut endnote_names = Vec::new();
+    let mut has_document_xml = false;
 
     for name in archive.file_names().flatten() {
-        if name.starts_with("word/header") && name.ends_with(".xml") {
+        if name == "word/document.xml" {
+            has_document_xml = true;
+        } else if name.starts_with("word/header") && name.ends_with(".xml") {
             header_names.push(name.to_string());
         } else if name.starts_with("word/footer") && name.ends_with(".xml") {
             footer_names.push(name.to_string());
         } else if name.starts_with("word/footnotes") && name.ends_with(".xml") {
             footnote_names.push(name.to_string());
+        } else if name.starts_with("word/endnotes") && name.ends_with(".xml") {
+            endnote_names.push(name.to_string());
         }
     }
     header_names.sort();
     footer_names.sort();
     footnote_names.sort();
+    endnote_names.sort();
 
     let mut full_text_sections = Vec::new();
     let mut remaining_budget = total_budget;
@@ -388,22 +572,18 @@ fn extract_docx_text_with_budget<R: Read + std::io::Seek>(
     }
 
     // 2. Ana Belge (word/document.xml)
-    let main_xml = read_docx_part(
-        archive,
-        "word/document.xml",
-        &mut remaining_budget,
-        input_path,
-    )
-    .with_context(|| "DOCX belgesi içinde word/document.xml bulunamadı")?;
-    let main_text = extract_text_from_xml(&main_xml);
-    if main_text.is_empty() {
-        bail!(
-            "{}: {}",
-            crate::i18n::t("err_docx_read_text"),
-            input_path.display()
-        );
+    if has_document_xml {
+        let main_xml = read_docx_part(
+            archive,
+            "word/document.xml",
+            &mut remaining_budget,
+            input_path,
+        )?;
+        let main_text = extract_text_from_xml(&main_xml);
+        if !main_text.is_empty() {
+            full_text_sections.push(main_text);
+        }
     }
-    full_text_sections.push(main_text);
 
     // 3. Dipnotlar (Footnotes)
     for fn_name in &footnote_names {
@@ -414,13 +594,30 @@ fn extract_docx_text_with_budget<R: Read + std::io::Seek>(
         }
     }
 
-    // 4. Altbilgiler (Footers)
+    // 4. Sonnotlar (Endnotes)
+    for en_name in &endnote_names {
+        let en_xml = read_docx_part(archive, en_name, &mut remaining_budget, input_path)?;
+        let en_text = extract_text_from_xml(&en_xml);
+        if !en_text.is_empty() {
+            full_text_sections.push(format!("--- Sonnotlar ---\n{}", en_text));
+        }
+    }
+
+    // 5. Altbilgiler (Footers)
     for f_name in &footer_names {
         let f_xml = read_docx_part(archive, f_name, &mut remaining_budget, input_path)?;
         let f_text = extract_text_from_xml(&f_xml);
         if !f_text.is_empty() {
             full_text_sections.push(f_text);
         }
+    }
+
+    if full_text_sections.is_empty() {
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_docx_read_text"),
+            input_path.display()
+        );
     }
 
     Ok(full_text_sections.join("\n\n"))
@@ -516,6 +713,8 @@ fn is_xml_skipped_tag(tag_token: &str) -> bool {
             | "del"
             | "w:deltext"
             | "deltext"
+            | "w:delinstrtext"
+            | "delinstrtext"
             | "w:instrtext"
             | "instrtext"
             | "wp:posoffset"
@@ -809,13 +1008,13 @@ fn run_ghostscript_pdf(
     downsample_dpi: Option<u32>,
 ) -> Result<()> {
     // Ghostscript treats `%` in -sOutputFile as printf format specifiers.
-    let gs_out = if output_path.to_string_lossy().contains('%') {
-        static GS_TEMP_COUNTER: std::sync::atomic::AtomicUsize =
-            std::sync::atomic::AtomicUsize::new(0);
-        let cnt = GS_TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Some(std::env::temp_dir().join(format!("konvert_gs_{}_{}.pdf", std::process::id(), cnt)))
+    let (gs_out, _gs_stage_guard) = if output_path.to_string_lossy().contains('%') {
+        let stage_dir = crate::converter::safe_dir_for_pattern(Path::new("%"));
+        fs::create_dir_all(&stage_dir)?;
+        let guard = TempDirGuard(stage_dir.clone());
+        (Some(stage_dir.join("out.pdf")), Some(guard))
     } else {
-        None
+        (None, None)
     };
     let effective_out = gs_out.as_deref().unwrap_or(output_path);
 
@@ -823,9 +1022,6 @@ fn run_ghostscript_pdf(
     let status = match crate::process::run_tracked_status(&mut cmd) {
         Ok(s) => s,
         Err(err) => {
-            if let Some(ref tmp) = gs_out {
-                let _ = fs::remove_file(tmp);
-            }
             if crate::process::is_cancelled_error(&err) {
                 return Err(err);
             }
@@ -835,13 +1031,13 @@ fn run_ghostscript_pdf(
         }
     };
     if !status.success() {
-        if let Some(ref tmp) = gs_out {
-            let _ = fs::remove_file(tmp);
-        }
         bail!("{}", crate::i18n::t("err_gs_compress_failed"));
     }
 
     if let Some(tmp) = gs_out {
+        if fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0) == 0 {
+            bail!("{}", crate::i18n::t("err_gs_compress_failed"));
+        }
         fs::rename(&tmp, output_path).or_else(|_| {
             fs::copy(&tmp, output_path)?;
             let _ = fs::remove_file(&tmp);
@@ -856,6 +1052,26 @@ pub fn compress_pdf_to_size(
     target_bytes: u64,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    if Command::new("gs").arg("--version").output().is_err() {
+        bail!("{}", crate::i18n::t("err_gs_not_installed"));
+    }
+    compress_pdf_to_size_with_runner(
+        input_path,
+        target_bytes,
+        custom_output_dir,
+        run_ghostscript_pdf,
+    )
+}
+
+fn compress_pdf_to_size_with_runner<F>(
+    input_path: &Path,
+    target_bytes: u64,
+    custom_output_dir: Option<&Path>,
+    mut run_gs: F,
+) -> Result<PathBuf>
+where
+    F: FnMut(&Path, &Path, &str, Option<u32>) -> Result<()>,
+{
     if target_bytes == 0 {
         bail!("{}", crate::i18n::t("err_target_size_zero"));
     }
@@ -897,15 +1113,12 @@ pub fn compress_pdf_to_size(
         ("-dPDFSETTINGS=/screen", Some(36)),
     ];
 
-    if Command::new("gs").arg("--version").output().is_err() {
-        bail!("{}", crate::i18n::t("err_gs_not_installed"));
-    }
-
     let pending = crate::converter::PendingOutput::new(&output_path);
     let mut best_size: Option<u64> = None;
 
     for (setting, dpi) in ladder {
-        if let Err(err) = run_ghostscript_pdf(input_path, pending.path(), setting, dpi) {
+        let _ = fs::remove_file(pending.path());
+        if let Err(err) = run_gs(input_path, pending.path(), setting, dpi) {
             if crate::process::is_cancelled_error(&err) {
                 return Err(err);
             }
@@ -917,6 +1130,10 @@ pub fn compress_pdf_to_size(
             continue;
         };
         let size = meta.len();
+        if size == 0 {
+            let _ = fs::remove_file(pending.path());
+            continue;
+        }
 
         if size <= target_bytes {
             return pending.commit();
@@ -969,6 +1186,23 @@ pub fn compress_pdf_with_options(
     custom_output_dir: Option<&Path>,
     skip_if_larger: bool,
 ) -> Result<PathBuf> {
+    compress_pdf_with_runner(
+        input_path,
+        custom_output_dir,
+        skip_if_larger,
+        |inp, out, setting| run_ghostscript_pdf(inp, out, setting, None),
+    )
+}
+
+fn compress_pdf_with_runner<F>(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    skip_if_larger: bool,
+    mut run_gs: F,
+) -> Result<PathBuf>
+where
+    F: FnMut(&Path, &Path, &str) -> Result<()>,
+{
     let orig_bytes = fs::metadata(input_path).map(|m| m.len()).unwrap_or(0);
     let output_path =
         crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
@@ -980,26 +1214,46 @@ pub fn compress_pdf_with_options(
     crate::converter::ensure_parent_dir(&output_path)?;
 
     let pending = crate::converter::PendingOutput::new(&output_path);
-    run_ghostscript_pdf(input_path, pending.path(), "-dPDFSETTINGS=/ebook", None)?;
-    if !pending.path().exists() {
+    run_gs(input_path, pending.path(), "-dPDFSETTINGS=/ebook")?;
+    let out_bytes = fs::metadata(pending.path()).map(|m| m.len()).unwrap_or(0);
+    if out_bytes == 0 {
         bail!("{}", crate::i18n::t("err_gs_compress_failed"));
     }
 
-    let out_bytes = fs::metadata(pending.path()).map(|m| m.len()).unwrap_or(0);
     if orig_bytes > 0 && out_bytes >= orig_bytes {
-        // /ebook PDF'i büyüttüyse /screen profilini dene; yine büyüme olursa skip_if_larger'a göre davran.
-        let _ = run_ghostscript_pdf(input_path, pending.path(), "-dPDFSETTINGS=/screen", None);
-        let retry_bytes = fs::metadata(pending.path())
-            .map(|m| m.len())
-            .unwrap_or(out_bytes);
-        if retry_bytes >= orig_bytes {
-            if skip_if_larger {
-                drop(pending);
-                return Err(anyhow::Error::new(LargerThanInputError {
-                    orig_bytes,
-                    out_bytes: retry_bytes,
-                }));
-            }
+        // /ebook PDF'i büyüttüyse /screen profilini ayrı geçici dosyada dene;
+        // hata/iptal durumunda yarıda kalan çıktıyı asla commit etme.
+        let retry_cnt = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let retry_parent = pending
+            .path()
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let retry_tmp = retry_parent.join(format!(
+            ".konvert_gs_retry_{}_{}.pdf",
+            std::process::id(),
+            retry_cnt
+        ));
+        let _retry_guard = TempFileGuard(retry_tmp.clone());
+
+        run_gs(input_path, &retry_tmp, "-dPDFSETTINGS=/screen")?;
+        let retry_bytes = fs::metadata(&retry_tmp).map(|m| m.len()).unwrap_or(0);
+        if retry_bytes == 0 {
+            bail!("{}", crate::i18n::t("err_gs_compress_failed"));
+        }
+
+        if retry_bytes < orig_bytes {
+            fs::rename(&retry_tmp, pending.path()).or_else(|_| {
+                fs::copy(&retry_tmp, pending.path())?;
+                Ok::<(), anyhow::Error>(())
+            })?;
+        } else if skip_if_larger {
+            drop(pending);
+            return Err(anyhow::Error::new(LargerThanInputError {
+                orig_bytes,
+                out_bytes: retry_bytes,
+            }));
+        } else {
             fs::copy(input_path, pending.path())
                 .with_context(|| format!("PDF kopyalanamadı: {}", pending.path().display()))?;
         }
@@ -1038,6 +1292,22 @@ fn clear_dir_contents(dir: &Path) {
 /// Splits a PDF into individual single-page PDF files inside `<stem>_pages/`.
 /// Tries `qpdf --split-pages=1`, then `pdfseparate`, then Ghostscript.
 pub fn split_pdf_pages(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    split_pdf_pages_with_tools(
+        input_path,
+        custom_output_dir,
+        crate::deps::command_exists("qpdf"),
+        crate::deps::command_exists("pdfseparate"),
+        crate::deps::command_exists("gs"),
+    )
+}
+
+fn split_pdf_pages_with_tools(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    allow_qpdf: bool,
+    allow_pdfseparate: bool,
+    allow_gs: bool,
+) -> Result<PathBuf> {
     if !input_path.exists() {
         bail!(
             "{}: {}",
@@ -1063,84 +1333,50 @@ pub fn split_pdf_pages(input_path: &Path, custom_output_dir: Option<&Path>) -> R
     ));
     fs::create_dir_all(&staging_dir)?;
     let staging_guard = TempDirGuard(staging_dir.clone());
+    let (tool_dir, _tool_guard) = allocate_pattern_safe_dir(&staging_dir)?;
     let safe_input = crate::converter::sanitize_cli_path(input_path);
 
     let mut succeeded = false;
 
-    if crate::deps::command_exists("qpdf") {
-        let pattern = staging_dir.join("page_%d.pdf");
+    if allow_qpdf {
+        let pattern = tool_dir.join("page_%d.pdf");
         let mut cmd = Command::new("qpdf");
         cmd.arg("--split-pages=1").arg(&safe_input).arg(&pattern);
         match crate::process::run_tracked_status(&mut cmd) {
-            Ok(st) if (st.success() || st.code() == Some(3)) && dir_has_pdf_files(&staging_dir) => {
+            Ok(st) if (st.success() || st.code() == Some(3)) && dir_has_pdf_files(&tool_dir) => {
                 succeeded = true;
             }
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
-            _ => clear_dir_contents(&staging_dir),
+            _ => clear_dir_contents(&tool_dir),
         }
     }
 
-    if !succeeded && crate::deps::command_exists("pdfseparate") {
-        let pattern = staging_dir.join("page_%04d.pdf");
+    if !succeeded && allow_pdfseparate {
+        let pattern = tool_dir.join("page_%04d.pdf");
         let mut cmd = Command::new("pdfseparate");
         cmd.arg(&safe_input).arg(&pattern);
         match crate::process::run_tracked_status(&mut cmd) {
-            Ok(st) if st.success() && dir_has_pdf_files(&staging_dir) => {
+            Ok(st) if st.success() && dir_has_pdf_files(&tool_dir) => {
                 succeeded = true;
             }
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
-            _ => clear_dir_contents(&staging_dir),
+            _ => clear_dir_contents(&tool_dir),
         }
     }
 
-    if !succeeded && crate::deps::command_exists("gs") {
-        let use_sys_tmp = staging_dir.to_string_lossy().contains('%');
-        let gs_stage = if use_sys_tmp {
-            let dir = std::env::temp_dir().join(format!(
-                "konvert_gs_split_{}_{}",
-                std::process::id(),
-                count
-            ));
-            fs::create_dir_all(&dir)?;
-            dir
-        } else {
-            staging_dir.clone()
-        };
-        let pattern = gs_stage.join("page_%04d.pdf");
+    if !succeeded && allow_gs {
+        let pattern = tool_dir.join("page_%04d.pdf");
         let mut cmd = Command::new("gs");
         cmd.args(["-dSAFER", "-dBATCH", "-dNOPAUSE", "-q", "-sDEVICE=pdfwrite"])
             .arg(format!("-sOutputFile={}", pattern.display()))
             .arg("-f")
             .arg(&safe_input);
         match crate::process::run_tracked_status(&mut cmd) {
-            Ok(st) if st.success() && dir_has_pdf_files(&gs_stage) => {
-                if use_sys_tmp {
-                    for entry in fs::read_dir(&gs_stage)?.flatten() {
-                        let p = entry.path();
-                        if let Some(name) = p.file_name() {
-                            let dest = staging_dir.join(name);
-                            if fs::rename(&p, &dest).is_err() {
-                                fs::copy(&p, &dest)?;
-                                let _ = fs::remove_file(&p);
-                            }
-                        }
-                    }
-                    let _ = fs::remove_dir_all(&gs_stage);
-                }
+            Ok(st) if st.success() && dir_has_pdf_files(&tool_dir) => {
                 succeeded = true;
             }
-            Err(err) if crate::process::is_cancelled_error(&err) => {
-                if use_sys_tmp {
-                    let _ = fs::remove_dir_all(&gs_stage);
-                }
-                return Err(err);
-            }
-            _ => {
-                if use_sys_tmp {
-                    let _ = fs::remove_dir_all(&gs_stage);
-                }
-                clear_dir_contents(&staging_dir);
-            }
+            Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
+            _ => clear_dir_contents(&tool_dir),
         }
     }
 
@@ -1151,14 +1387,11 @@ pub fn split_pdf_pages(input_path: &Path, custom_output_dir: Option<&Path>) -> R
         );
     }
 
-    if pages_dir.exists() {
-        let _ = fs::remove_dir_all(&pages_dir);
+    if _tool_guard.is_some() {
+        move_dir_contents(&tool_dir, &staging_dir)?;
     }
-    fs::rename(&staging_dir, &pages_dir)
-        .with_context(|| format!("Sayfa klasörü taşınamadı: {}", pages_dir.display()))?;
-    std::mem::forget(staging_guard);
 
-    Ok(pages_dir)
+    commit_staged_dir(&staging_dir, staging_guard, &pages_dir)
 }
 
 fn is_valid_page_endpoint(token: &str) -> bool {
@@ -1234,6 +1467,27 @@ pub fn reorder_pdf_pages(
     page_spec: &str,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    reorder_pdf_pages_with_runner(
+        input_path,
+        page_spec,
+        custom_output_dir,
+        crate::deps::command_exists("qpdf"),
+        crate::deps::command_exists("gs"),
+        |cmd| crate::process::run_tracked_status(cmd).map(|st| st.success()),
+    )
+}
+
+fn reorder_pdf_pages_with_runner<F>(
+    input_path: &Path,
+    page_spec: &str,
+    custom_output_dir: Option<&Path>,
+    allow_qpdf: bool,
+    allow_gs: bool,
+    mut run_cmd: F,
+) -> Result<PathBuf>
+where
+    F: FnMut(&mut Command) -> Result<bool>,
+{
     if !input_path.exists() {
         bail!(
             "{}: {}",
@@ -1254,7 +1508,7 @@ pub fn reorder_pdf_pages(
     let pending = crate::converter::PendingOutput::new(&output_path);
     let safe_input = crate::converter::sanitize_cli_path(input_path);
 
-    if crate::deps::command_exists("qpdf") {
+    if allow_qpdf {
         let mut cmd = Command::new("qpdf");
         cmd.arg("--empty")
             .arg("--pages")
@@ -1277,17 +1531,15 @@ pub fn reorder_pdf_pages(
     }
 
     if let Some((first_page, last_page)) = parse_simple_gs_page_range(&valid_spec)
-        && crate::deps::command_exists("gs")
+        && allow_gs
     {
-        let gs_out = if pending.path().to_string_lossy().contains('%') {
-            let cnt = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
-            Some(std::env::temp_dir().join(format!(
-                "konvert_gs_pages_{}_{}.pdf",
-                std::process::id(),
-                cnt
-            )))
+        let (gs_out, _gs_stage_guard) = if pending.path().to_string_lossy().contains('%') {
+            let stage_dir = crate::converter::safe_dir_for_pattern(Path::new("%"));
+            fs::create_dir_all(&stage_dir)?;
+            let guard = TempDirGuard(stage_dir.clone());
+            (Some(stage_dir.join("reordered.pdf")), Some(guard))
         } else {
-            None
+            (None, None)
         };
         let effective_out = gs_out.as_deref().unwrap_or(pending.path());
         let mut cmd = Command::new("gs");
@@ -1297,22 +1549,22 @@ pub fn reorder_pdf_pages(
             .arg(format!("-sOutputFile={}", effective_out.display()))
             .arg("-f")
             .arg(&safe_input);
-        let status = crate::process::run_tracked_status(&mut cmd);
-        if let Ok(st) = status
-            && st.success()
-        {
-            if let Some(tmp) = gs_out {
-                fs::rename(&tmp, pending.path()).or_else(|_| {
-                    fs::copy(&tmp, pending.path())?;
-                    let _ = fs::remove_file(&tmp);
-                    Ok::<(), anyhow::Error>(())
-                })?;
+        match run_cmd(&mut cmd) {
+            Ok(true) => {
+                if let Some(ref tmp) = gs_out {
+                    fs::rename(tmp, pending.path()).or_else(|_| {
+                        fs::copy(tmp, pending.path())?;
+                        Ok::<(), anyhow::Error>(())
+                    })?;
+                }
+                if fs::metadata(pending.path()).is_ok_and(|m| m.len() > 0) {
+                    return pending.commit();
+                }
             }
-            if fs::metadata(pending.path()).is_ok_and(|m| m.len() > 0) {
-                return pending.commit();
+            Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
+            _ => {
+                let _ = fs::remove_file(pending.path());
             }
-        } else if let Some(tmp) = gs_out {
-            let _ = fs::remove_file(tmp);
         }
     }
 
@@ -1333,26 +1585,37 @@ fn normalize_timestamp_to_vtt(ts: &str) -> Option<String> {
     let trimmed = ts.trim();
     let dot_norm = trimmed.replace(',', ".");
     let (hms, ms) = dot_norm.split_once('.')?;
-    if ms.len() != 3 || !ms.chars().all(|c| c.is_ascii_digit()) {
+    if !(1..=3).contains(&ms.len()) || !ms.chars().all(|c| c.is_ascii_digit()) {
         return None;
     }
+    let ms_padded = format!("{:0<3}", ms);
     let parts: Vec<&str> = hms.split(':').collect();
     match parts.len() {
         2 if parts
             .iter()
             .all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_digit())) =>
         {
-            Some(format!("00:{}:{}.{}", parts[0], parts[1], ms))
+            Some(format!("00:{}:{}.{}", parts[0], parts[1], ms_padded))
         }
-        3 if parts[0].len() >= 2
+        3 if !parts[0].is_empty()
             && parts[1].len() == 2
             && parts[2].len() == 2
             && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())) =>
         {
-            Some(format!("{:0>2}:{}:{}.{}", parts[0], parts[1], parts[2], ms))
+            Some(format!(
+                "{:0>2}:{}:{}.{}",
+                parts[0], parts[1], parts[2], ms_padded
+            ))
         }
         _ => None,
     }
+}
+
+fn is_vtt_block_keyword(first_line: &str, keyword: &str) -> bool {
+    first_line == keyword
+        || first_line
+            .strip_prefix(keyword)
+            .is_some_and(|rest| rest.starts_with(char::is_whitespace))
 }
 
 fn parse_subtitle_cues(raw: &str) -> Vec<SubtitleCue> {
@@ -1361,22 +1624,29 @@ fn parse_subtitle_cues(raw: &str) -> Vec<SubtitleCue> {
         .replace("\r\n", "\n")
         .replace('\r', "\n");
     let mut cues = Vec::new();
-    let blocks = cleaned.split("\n\n");
 
-    for block in blocks {
-        let lines: Vec<&str> = block
-            .lines()
-            .map(str::trim_end)
-            .filter(|l| !l.trim().is_empty())
-            .collect();
-        if lines.is_empty() {
-            continue;
+    let mut blocks: Vec<Vec<&str>> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for line in cleaned.lines() {
+        let trimmed_end = line.trim_end();
+        if trimmed_end.trim().is_empty() {
+            if !current.is_empty() {
+                blocks.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(trimmed_end);
         }
+    }
+    if !current.is_empty() {
+        blocks.push(current);
+    }
+
+    for lines in blocks {
         let first = lines[0].trim();
-        if first.starts_with("WEBVTT")
-            || first.starts_with("NOTE")
-            || first.starts_with("STYLE")
-            || first.starts_with("REGION")
+        if is_vtt_block_keyword(first, "WEBVTT")
+            || is_vtt_block_keyword(first, "NOTE")
+            || is_vtt_block_keyword(first, "STYLE")
+            || is_vtt_block_keyword(first, "REGION")
         {
             continue;
         }
@@ -1418,16 +1688,32 @@ fn parse_subtitle_cues(raw: &str) -> Vec<SubtitleCue> {
 
 fn strip_subtitle_markup(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
-    let mut in_angle = false;
-    let mut in_brace = false;
-    for ch in line.chars() {
-        match ch {
-            '<' if !in_brace => in_angle = true,
-            '>' if in_angle => in_angle = false,
-            '{' if !in_angle => in_brace = true,
-            '}' if in_brace => in_brace = false,
-            _ if !in_angle && !in_brace => out.push(ch),
-            _ => {}
+    let mut i = 0;
+    while i < line.len() {
+        let rest = &line[i..];
+        if let Some(after) = rest.strip_prefix('<') {
+            if !after.starts_with(char::is_whitespace)
+                && let Some(end) = after.find(['>', '<'])
+                && after.as_bytes()[end] == b'>'
+            {
+                i += 1 + end + 1;
+                continue;
+            }
+            out.push('<');
+            i += 1;
+        } else if let Some(after) = rest.strip_prefix('{') {
+            if let Some(end) = after.find(['}', '{'])
+                && after.as_bytes()[end] == b'}'
+            {
+                i += 1 + end + 1;
+                continue;
+            }
+            out.push('{');
+            i += 1;
+        } else {
+            let ch = rest.chars().next().expect("non-empty slice");
+            out.push(ch);
+            i += ch.len_utf8();
         }
     }
     out.trim().to_string()
@@ -1843,6 +2129,381 @@ mod tests {
                 "must drop pending instead of copying original"
             );
         }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_soffice_file_uri_rfc3986_encoding_and_argv() {
+        let profile = Path::new("/tmp/my profile/50% #1?test/çğı");
+        let cmd =
+            build_soffice_pdf_command(Path::new("-evil.docx"), profile, Path::new("-out_dir"));
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args[0],
+            "-env:UserInstallation=file:///tmp/my%20profile/50%25%20%231%3Ftest/%C3%A7%C4%9F%C4%B1"
+        );
+        assert_eq!(args[1], "--headless");
+        assert_eq!(args[2], "--convert-to");
+        assert_eq!(args[3], "pdf");
+        assert_eq!(args[4], "--outdir");
+        assert_eq!(args[5], "./-out_dir");
+        assert_eq!(args[6], "./-evil.docx");
+
+        #[cfg(unix)]
+        {
+            use std::ffi::OsStr;
+            use std::os::unix::ffi::OsStrExt;
+            let raw_profile = OsStr::from_bytes(b"/tmp/bad\xff\xfe dir/50%#?/prof");
+            let uri = encode_file_uri(Path::new(raw_profile));
+            assert_eq!(uri, "file:///tmp/bad%FF%FE%20dir/50%25%23%3F/prof");
+        }
+    }
+
+    #[test]
+    fn test_pdftoppm_command_sanitizes_input_path() {
+        let cmd = build_pdftoppm_command(
+            Path::new("-evil.pdf"),
+            Path::new("/tmp/stage/page"),
+            "png",
+            150,
+            5,
+        );
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            args.windows(2)
+                .any(|w| w == ["./-evil.pdf", "/tmp/stage/page"])
+        );
+    }
+
+    #[test]
+    fn test_compress_pdf_with_options_second_pass_cancel_and_failure_never_commit() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_pdf_2nd_pass_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src_pdf = dir.join("doc.pdf");
+        std::fs::write(&src_pdf, vec![b'A'; 500]).unwrap();
+        let expected_out = dir.join("doc_compressed.pdf");
+
+        // Case 1: 1st pass grows (>= orig_bytes), 2nd pass is cancelled -> must return JobCancelledError & leave no output
+        let res_cancel =
+            compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
+                if setting.contains("/ebook") {
+                    std::fs::write(out, vec![b'B'; 700])?;
+                    Ok(())
+                } else {
+                    // Simulate gs truncating/writing partial bytes before SIGTERM cancellation
+                    std::fs::write(out, b"")?;
+                    Err(crate::process::cancelled_error())
+                }
+            });
+        assert!(res_cancel.is_err());
+        assert!(crate::process::is_cancelled_error(&res_cancel.unwrap_err()));
+        assert!(
+            !expected_out.exists(),
+            "cancelled 2nd pass must never commit output"
+        );
+
+        // Case 2: 1st pass grows, 2nd pass fails with error -> must return Err & never commit 0-byte/partial output
+        let res_fail = compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
+            if setting.contains("/ebook") {
+                std::fs::write(out, vec![b'B'; 700])?;
+                Ok(())
+            } else {
+                std::fs::write(out, b"partial")?;
+                anyhow::bail!("gs failed");
+            }
+        });
+        assert!(res_fail.is_err());
+        assert!(
+            !expected_out.exists(),
+            "failed 2nd pass must never commit partial output"
+        );
+
+        // Case 3: 1st pass grows, 2nd pass exits Ok but produces 0 bytes -> must return Err & never commit
+        let res_zero = compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
+            if setting.contains("/ebook") {
+                std::fs::write(out, vec![b'B'; 700])?;
+                Ok(())
+            } else {
+                std::fs::write(out, b"")?;
+                Ok(())
+            }
+        });
+        assert!(res_zero.is_err());
+        assert!(!expected_out.exists(), "0-byte 2nd pass must never commit");
+
+        // Case 4: 1st pass grows, 2nd pass succeeds with smaller valid PDF -> commits 2nd pass output
+        let res_ok = compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
+            if setting.contains("/ebook") {
+                std::fs::write(out, vec![b'B'; 700])?;
+            } else {
+                std::fs::write(out, vec![b'C'; 250])?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(std::fs::read(&res_ok).unwrap(), vec![b'C'; 250]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_compress_pdf_to_size_ignores_zero_byte_output_and_propagates_cancel() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_pdf_zero_guard_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src_pdf = dir.join("big.pdf");
+        std::fs::write(&src_pdf, vec![b'X'; 2000]).unwrap();
+        let expected_out = dir.join("big_compressed.pdf");
+
+        let res_zero =
+            compress_pdf_to_size_with_runner(&src_pdf, 1000, Some(&dir), |_, out, _, _| {
+                std::fs::write(out, b"")?;
+                Ok(())
+            });
+        assert!(res_zero.is_err());
+        assert!(
+            !expected_out.exists(),
+            "0-byte output must never be committed"
+        );
+
+        let res_cancel =
+            compress_pdf_to_size_with_runner(&src_pdf, 1000, Some(&dir), |_, _, _, _| {
+                Err(crate::process::cancelled_error())
+            });
+        assert!(crate::process::is_cancelled_error(&res_cancel.unwrap_err()));
+        assert!(!expected_out.exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_read_limited_xml_multibyte_utf8_at_boundary_returns_size_limit_error() {
+        // 99 ASCII bytes + 3-byte '€' (total 102 bytes) with max_bytes = 100:
+        // take(101) slices right through '€'; must still report size-limit error, not UTF-8 error.
+        let mut data = "a".repeat(99);
+        data.push('€');
+        let res = read_limited_xml(data.as_bytes(), 100, Path::new("utf8_limit.xml"));
+        assert!(res.is_err());
+        let err_str = res.unwrap_err().to_string();
+        assert!(
+            err_str.contains("güvenlik sınırını aşıyor")
+                || err_str.contains("security limit")
+                || err_str.contains("limit"),
+            "unexpected error instead of size-limit error: {}",
+            err_str
+        );
+    }
+
+    #[test]
+    fn test_docx_delinstrtext_endnotes_header_only_and_empty_zip() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_docx_parts_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 1. w:delInstrText skipped in XML extractor
+        let xml =
+            "<w:p><w:r><w:delInstrText>SKIP_FIELD</w:delInstrText><w:t>KeepText</w:t></w:r></w:p>";
+        assert_eq!(extract_text_from_xml(xml), "KeepText");
+
+        // 2. Header-only DOCX (empty body) + endnotes.xml
+        let header_docx = dir.join("header_endnote.docx");
+        {
+            let f = std::fs::File::create(&header_docx).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file("word/header1.xml", opts).unwrap();
+            zw.write_all(b"<w:p><w:r><w:t>Header Only Title</w:t></w:r></w:p>")
+                .unwrap();
+            zw.start_file("word/document.xml", opts).unwrap();
+            zw.write_all(b"<w:document><w:body><w:p/></w:body></w:document>")
+                .unwrap();
+            zw.start_file("word/endnotes.xml", opts).unwrap();
+            zw.write_all(b"<w:endnotes><w:endnote><w:p><w:r><w:t>Endnote One</w:t></w:r></w:p></w:endnote></w:endnotes>")
+                .unwrap();
+            zw.finish().unwrap();
+        }
+        let out_txt = convert_docx(&header_docx, "txt", Some(&dir)).unwrap();
+        let body = std::fs::read_to_string(&out_txt).unwrap();
+        assert!(body.contains("Header Only Title"));
+        assert!(body.contains("Endnote One"));
+
+        // 3. Footer-only DOCX without word/document.xml
+        let footer_docx = dir.join("footer_only.docx");
+        {
+            let f = std::fs::File::create(&footer_docx).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file("word/footer1.xml", opts).unwrap();
+            zw.write_all(b"<w:p><w:r><w:t>Footer Only Line</w:t></w:r></w:p>")
+                .unwrap();
+            zw.finish().unwrap();
+        }
+        let out_footer = convert_docx(&footer_docx, "txt", Some(&dir)).unwrap();
+        assert!(
+            std::fs::read_to_string(&out_footer)
+                .unwrap()
+                .contains("Footer Only Line")
+        );
+
+        // 4. Empty ZIP (PK\x05\x06 End of Central Directory) rejected for both DOCX and UDF
+        let empty_zip_bytes =
+            b"PK\x05\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+        let empty_docx = dir.join("empty.docx");
+        let empty_udf = dir.join("empty.udf");
+        std::fs::write(&empty_docx, empty_zip_bytes).unwrap();
+        std::fs::write(&empty_udf, empty_zip_bytes).unwrap();
+        assert!(convert_docx(&empty_docx, "txt", Some(&dir)).is_err());
+        assert!(convert_udf(&empty_udf, "txt", Some(&dir)).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_subtitle_parser_edge_cases() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_sub_edge_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Whitespace-only separator ("   "), NOTE_1 cue ID, 1-digit hour, 1-2 digit ms,
+        // unclosed '<' / '{' ("x < 5", "<3", "{unclosed")
+        let vtt_in = dir.join("edge.vtt");
+        std::fs::write(
+            &vtt_in,
+            "WEBVTT\n\nNOTE skip this comment\n   \nNOTE_1\n1:02:03.5 --> 1:02:05.25\nx < 5 and <3\n\t \n2\n00:00:06,5 --> 00:00:08,75\n<i>I <3</i> {unclosed\n",
+        )
+        .unwrap();
+
+        let txt_out = convert_subtitle(&vtt_in, "txt", Some(&dir)).unwrap();
+        let txt_body = std::fs::read_to_string(&txt_out).unwrap();
+        assert_eq!(txt_body, "x < 5 and <3\n\nI <3 {unclosed\n");
+
+        let vtt_out = convert_subtitle(&vtt_in, "vtt", Some(&dir)).unwrap();
+        let vtt_body = std::fs::read_to_string(&vtt_out).unwrap();
+        assert!(!vtt_body.contains("skip this comment"));
+        assert!(vtt_body.contains("01:02:03.500 --> 01:02:05.250"));
+        assert!(vtt_body.contains("00:00:06.500 --> 00:00:08.750"));
+
+        assert_eq!(strip_subtitle_markup("x < 5"), "x < 5");
+        assert_eq!(strip_subtitle_markup("<3"), "<3");
+        assert_eq!(strip_subtitle_markup("<i>I <3 you</i>"), "I <3 you");
+        assert_eq!(strip_subtitle_markup("hello {world"), "hello {world");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_pdf_split_and_images_percent_dir_and_atomic_backup_swap() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_pct_dir_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let pct_dir = dir.join("50% off");
+        std::fs::create_dir_all(&pct_dir).unwrap();
+        let src_pdf = pct_dir.join("two_pages.pdf");
+        write_minimal_two_page_pdf(&src_pdf);
+
+        if crate::deps::command_exists("pdfseparate") {
+            let split_dir =
+                split_pdf_pages_with_tools(&src_pdf, Some(&pct_dir), false, true, false).unwrap();
+            assert!(split_dir.starts_with(&pct_dir));
+            let count = std::fs::read_dir(&split_dir)
+                .unwrap()
+                .flatten()
+                .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("pdf"))
+                .count();
+            assert_eq!(count, 2);
+        }
+
+        if crate::deps::command_exists("gs") {
+            let bak_src_pdf = pct_dir.join("backup_pages.pdf");
+            write_minimal_two_page_pdf(&bak_src_pdf);
+            let _policy = crate::converter::enter_output_policy(crate::converter::OutputPolicy {
+                force: true,
+                backup: true,
+                naming: crate::converter::NamingMode::Replace,
+            });
+            // Sentinel inside existing pages dir to verify --backup preserves it
+            let existing_pages = pct_dir.join("backup_pages_pages");
+            std::fs::create_dir_all(&existing_pages).unwrap();
+            std::fs::write(existing_pages.join("old_marker.txt"), b"old").unwrap();
+
+            let split_dir =
+                split_pdf_pages_with_tools(&bak_src_pdf, Some(&pct_dir), false, false, true)
+                    .unwrap();
+            assert_eq!(split_dir, existing_pages);
+            let backup_dir = pct_dir.join("backup_pages_pages.bak");
+            assert!(
+                backup_dir.join("old_marker.txt").exists(),
+                "existing pages dir must be backed up when --backup is enabled"
+            );
+        }
+
+        if crate::deps::command_exists("pdftoppm") {
+            let img_dir = convert_pdf_to_images(&src_pdf, "png", 72, 2, Some(&pct_dir)).unwrap();
+            assert!(img_dir.is_dir());
+            assert!(dir_has_files(&img_dir));
+        }
+
+        // Verify failed atomic swap preserves existing target directory untouched
+        let target = dir.join("preserve_target");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("keep.txt"), b"important").unwrap();
+        let missing_stage = dir.join("nonexistent_stage");
+        std::fs::create_dir_all(&missing_stage).unwrap();
+        let guard = TempDirGuard(missing_stage.clone());
+        std::fs::remove_dir_all(&missing_stage).unwrap();
+        let swap_res = commit_staged_dir(&missing_stage, guard, &target);
+        assert!(swap_res.is_err());
+        assert_eq!(
+            std::fs::read(target.join("keep.txt")).unwrap(),
+            b"important"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_reorder_pdf_pages_gs_fallback_propagates_cancellation() {
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_reorder_cancel_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src_pdf = dir.join("two_pages.pdf");
+        write_minimal_two_page_pdf(&src_pdf);
+
+        let res = reorder_pdf_pages_with_runner(&src_pdf, "1-2", Some(&dir), false, true, |_| {
+            Err(crate::process::cancelled_error())
+        });
+        assert!(res.is_err());
+        assert!(
+            crate::process::is_cancelled_error(&res.unwrap_err()),
+            "gs fallback must propagate JobCancelledError instead of swallowing it"
+        );
+        assert!(!dir.join("two_pages_reordered.pdf").exists());
 
         let _ = std::fs::remove_dir_all(&dir);
     }
