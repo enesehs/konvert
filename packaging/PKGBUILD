@@ -7,7 +7,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/enesehs/konvert"
 license=('GPL-3.0-or-later')
 depends=('qt6-base' 'qt6-svg' 'ffmpeg' 'imagemagick')
-makedepends=('cargo' 'cmake' 'ninja' 'qt6-tools')
+makedepends=('cargo' 'cmake' 'ninja' 'qt6-tools' 'extra-cmake-modules' 'kcoreaddons' 'kio')
 optdepends=(
     'dolphin: KDE Plasma file manager context menu integration'
     'nemo: Cinnamon file manager context menu integration'
@@ -23,17 +23,15 @@ optdepends=(
     'python-nautilus: Dynamic cascading context menus in GNOME Files'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('0c6824bc2ff77efea11676cc68986303c2b41347bdb357e212911f6dfb77f6e2')
 
 build() {
     cd "$srcdir/$pkgname-$pkgver"
     cargo build --release --locked
     cmake -B gui/build -S gui -GNinja -DCMAKE_BUILD_TYPE=Release
     ninja -C gui/build
-    if [ -d dolphin-plugin ] && [ -d /usr/lib/cmake/KF6KIO ] && [ -d /usr/lib/cmake/KF6CoreAddons ]; then
-        cmake -B dolphin-plugin/build -S dolphin-plugin -GNinja -DCMAKE_BUILD_TYPE=Release && \
-            ninja -C dolphin-plugin/build || true
-    fi
+    cmake -B dolphin-plugin/build -S dolphin-plugin -GNinja -DCMAKE_BUILD_TYPE=Release
+    ninja -C dolphin-plugin/build
 }
 
 package() {
@@ -60,7 +58,11 @@ package() {
         install -Dm755 "dolphin-plugin/build/konvertfileitemaction.so" "$pkgdir/usr/lib/qt6/plugins/kf6/kfileitemaction/konvertfileitemaction.so"
     else
         mkdir -p "$pkgdir/usr/share/kio/servicemenus"
-        "target/release/konvert" --sync-menu --menu-dir "$pkgdir/usr/share/kio/servicemenus" --menu-exec "konvert"
+        (
+            _tmp_xdg="$(mktemp -d)"
+            trap 'rm -rf "$_tmp_xdg"' EXIT
+            XDG_CONFIG_HOME="$_tmp_xdg" "target/release/konvert" --sync-menu --menu-dir "$pkgdir/usr/share/kio/servicemenus" --menu-exec "konvert"
+        )
         chmod 644 "$pkgdir/usr/share/kio/servicemenus"/*.desktop
     fi
 }

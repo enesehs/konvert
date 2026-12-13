@@ -7,6 +7,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BUILD_DIR="${ROOT_DIR}/build-deb-tmp"
+ISOLATED_CFG_DIR="$(mktemp -d)"
+TEMP_AR="${ROOT_DIR}/build-deb-ar"
+trap 'rm -rf "${ISOLATED_CFG_DIR}" "${BUILD_DIR}" "${TEMP_AR}"' EXIT
 
 if [ -f "${ROOT_DIR}/VERSION" ]; then
     VERSION="$(tr -d 'v' < "${ROOT_DIR}/VERSION" | tr -d ' \n\r')"
@@ -66,9 +69,9 @@ License: GPL-3.0-or-later
 EOF
 chmod 644 "${BUILD_DIR}/usr/share/doc/konvert/copyright"
 
-# Dolphin KIO ServiceMenus
+# Dolphin KIO ServiceMenus (isolated XDG_CONFIG_HOME prevents leaking/reading host config.toml)
 mkdir -p "${BUILD_DIR}/usr/share/kio/servicemenus"
-"${ROOT_DIR}/target/release/konvert" --sync-menu --menu-dir "${BUILD_DIR}/usr/share/kio/servicemenus" --menu-exec "konvert"
+XDG_CONFIG_HOME="${ISOLATED_CFG_DIR}" "${ROOT_DIR}/target/release/konvert" --sync-menu --menu-dir "${BUILD_DIR}/usr/share/kio/servicemenus" --menu-exec "konvert"
 chmod 644 "${BUILD_DIR}/usr/share/kio/servicemenus"/*.desktop
 
 # Shell completions (bash, zsh, fish)
@@ -85,11 +88,18 @@ chmod 644 "${BUILD_DIR}/usr/share/fish/vendor_completions.d/konvert.fish"
 # 3. Simgeleri yerleştir
 cp "${ROOT_DIR}/assets/logo.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
 cp "${ROOT_DIR}/assets/logo.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
-[ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ] && cp "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+chmod 644 "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
+if [ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ]; then
+    cp "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+    chmod 644 "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+fi
 
 # MIME veritabanı tanımı (örn. *.udf için application/x-udf)
 mkdir -p "${BUILD_DIR}/usr/share/mime/packages"
-[ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ] && cp "${ROOT_DIR}/packaging/konvert-mime.xml" "${BUILD_DIR}/usr/share/mime/packages/konvert-mime.xml"
+if [ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ]; then
+    cp "${ROOT_DIR}/packaging/konvert-mime.xml" "${BUILD_DIR}/usr/share/mime/packages/konvert-mime.xml"
+    chmod 644 "${BUILD_DIR}/usr/share/mime/packages/konvert-mime.xml"
+fi
 
 mkdir -p "${BUILD_DIR}/usr/share/icons/hicolor/scalable/actions"
 if [ -d "${ROOT_DIR}/assets/icons" ]; then
@@ -107,6 +117,7 @@ for SIZE in 16 24 32 48 64 128 256; do
     fi
     if [ -f "${DIR}/konvert.png" ]; then
         cp "${DIR}/konvert.png" "${DIR}/io.github.enesehs.konvert.png"
+        chmod 644 "${DIR}/konvert.png" "${DIR}/io.github.enesehs.konvert.png"
     fi
 done
 
@@ -121,7 +132,7 @@ Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: enesehs <enesehs@protonmail.com>
 Depends: libc6, libqt6core6t64 | libqt6core6, libqt6gui6t64 | libqt6gui6, libqt6widgets6t64 | libqt6widgets6, libqt6network6t64 | libqt6network6, libqt6svg6, ffmpeg, imagemagick
-Recommends: poppler-utils, ghostscript, libreoffice, libjxl-tools, potrace, qpdf, python3-nautilus
+Recommends: poppler-utils, ghostscript, libreoffice, libjxl-tools, potrace, qpdf, oxipng, python3-nautilus
 Homepage: https://github.com/enesehs/konvert
 Description: Fast, lightweight file converter and optimizer for Linux and KDE Plasma
  Konvert is a fast, lightweight, offline, multi-threaded file conversion and optimization
@@ -148,7 +159,29 @@ exit 0
 EOF
 chmod 755 "${BUILD_DIR}/DEBIAN/postinst"
 
-# 6. .deb paketini üret
+# 6. DEBIAN/postrm tetikleyicisi
+cat << 'EOF' > "${BUILD_DIR}/DEBIAN/postrm"
+#!/bin/sh
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+    fi
+    if command -v update-mime-database >/dev/null 2>&1; then
+        update-mime-database /usr/share/mime 2>/dev/null || true
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    fi
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        kbuildsycoca6 --noincremental 2>/dev/null || true
+    fi
+fi
+exit 0
+EOF
+chmod 755 "${BUILD_DIR}/DEBIAN/postrm"
+
+# 7. .deb paketini üret
 OUTPUT_DIR="${ROOT_DIR}/packaging"
 OUTPUT_DEB="${OUTPUT_DIR}/${DEB_FILE}"
 
@@ -156,12 +189,11 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     dpkg-deb --build --root-owner-group "${BUILD_DIR}" "${OUTPUT_DEB}"
 else
     # dpkg-deb olmayan sistemlerde (Arch vb.) standart ar/tar ile derle
-    TEMP_AR="${ROOT_DIR}/build-deb-ar"
     rm -rf "${TEMP_AR}"
     mkdir -p "${TEMP_AR}"
 
     echo "2.0" > "${TEMP_AR}/debian-binary"
-    (cd "${BUILD_DIR}/DEBIAN" && tar --owner=0 --group=0 -czf "${TEMP_AR}/control.tar.gz" control postinst)
+    (cd "${BUILD_DIR}/DEBIAN" && tar --owner=0 --group=0 -czf "${TEMP_AR}/control.tar.gz" control postinst postrm)
     (cd "${BUILD_DIR}" && tar --owner=0 --group=0 --exclude='./DEBIAN' -czf "${TEMP_AR}/data.tar.gz" .)
 
     (cd "${TEMP_AR}" && ar rcs "${OUTPUT_DEB}" debian-binary control.tar.gz data.tar.gz)

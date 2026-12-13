@@ -23,22 +23,65 @@ fi
 # Detect execution context (root / sudo vs standard user)
 if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
   REAL_USER="${SUDO_USER}"
-  REAL_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+  REAL_HOME="$(getent passwd "${SUDO_USER}" | cut -d: -f6 || true)"
 else
   REAL_USER="$(id -un)"
-  REAL_HOME="${HOME}"
+  REAL_HOME="${HOME:-}"
+fi
+
+if [ -z "${REAL_USER}" ] || ! id "${REAL_USER}" >/dev/null 2>&1; then
+  echo "Error: Could not resolve a valid target user (REAL_USER='${REAL_USER}')." >&2
+  exit 1
+fi
+
+if [ -z "${REAL_HOME}" ] || [ "${REAL_HOME}" = "/" ] || [ ! -d "${REAL_HOME}" ]; then
+  echo "Error: Could not resolve a valid home directory (REAL_HOME='${REAL_HOME}')." >&2
+  exit 1
+fi
+
+if [[ "${REAL_HOME}" =~ [[:space:]] ]]; then
+  echo "Error: Home directory path '${REAL_HOME}' contains whitespace, which is unsupported." >&2
+  exit 1
 fi
 
 run_as_real_user() {
   if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
-    if [ -n "${QT_PLUGIN_PATH:-}" ]; then
-      sudo -u "${REAL_USER}" env HOME="${REAL_HOME}" PATH="${REAL_HOME}/.cargo/bin:${PATH}" QT_PLUGIN_PATH="${QT_PLUGIN_PATH}" "$@"
-    else
-      sudo -u "${REAL_USER}" env HOME="${REAL_HOME}" PATH="${REAL_HOME}/.cargo/bin:${PATH}" "$@"
+    local real_uid
+    real_uid="$(id -u "${REAL_USER}")"
+    local env_args=(
+      "USER=${REAL_USER}"
+      "HOME=${REAL_HOME}"
+      "PATH=${REAL_HOME}/.cargo/bin:${PATH}"
+      "XDG_CONFIG_HOME=${REAL_HOME}/.config"
+      "XDG_DATA_HOME=${REAL_HOME}/.local/share"
+      "XDG_CACHE_HOME=${REAL_HOME}/.cache"
+    )
+    if [ -S "/run/user/${real_uid}/bus" ]; then
+      env_args+=(
+        "XDG_RUNTIME_DIR=/run/user/${real_uid}"
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${real_uid}/bus"
+      )
     fi
+    if [ -n "${QT_PLUGIN_PATH:-}" ]; then
+      env_args+=("QT_PLUGIN_PATH=${QT_PLUGIN_PATH}")
+    fi
+    sudo -u "${REAL_USER}" env "${env_args[@]}" "$@"
   else
     "$@"
   fi
+}
+
+resolve_user_qt_plugin_path() {
+  local qpp="${QT_PLUGIN_PATH:-}"
+  if [ -z "${qpp}" ] && [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+    if command -v systemctl >/dev/null 2>&1; then
+      qpp="$(run_as_real_user systemctl --user show-environment 2>/dev/null | sed -n 's/^QT_PLUGIN_PATH=//p' | head -n 1 || true)"
+    fi
+    if [ -z "${qpp}" ] && [ -d "${REAL_HOME}/.config/environment.d" ]; then
+      qpp="$(grep -h '^QT_PLUGIN_PATH=' "${REAL_HOME}/.config/environment.d/"*.conf 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+    fi
+  fi
+  printf '%s' "${qpp}"
 }
 
 qt_plugin_path_contains() {
@@ -64,7 +107,7 @@ if [ "${PREBUILT}" -eq 1 ]; then
   echo "==> 1. Using prebuilt binaries from ${SCRIPT_DIR} (no compilation needed)."
 else
   echo "==> 1. Building Rust Core Engine (konvert)..."
-  run_as_real_user cargo build --release
+  run_as_real_user cargo build --release --locked
 
   echo "==> 2. Building Qt6 / KDE Settings GUI (konvert-settings)..."
   if command -v cmake >/dev/null 2>&1; then
@@ -158,8 +201,9 @@ MIME_DIR="${REAL_HOME}/.local/share/mime/packages"
 mkdir -p "${MIME_DIR}"
 if [ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ]; then
   cp -f "${ROOT_DIR}/packaging/konvert-mime.xml" "${MIME_DIR}/konvert-mime.xml"
+  chmod 644 "${MIME_DIR}/konvert-mime.xml" 2>/dev/null || true
   if command -v update-mime-database >/dev/null 2>&1; then
-    update-mime-database "${REAL_HOME}/.local/share/mime" 2>/dev/null || true
+    run_as_real_user update-mime-database "${REAL_HOME}/.local/share/mime" 2>/dev/null || true
   fi
 fi
 
@@ -176,11 +220,11 @@ for size in 16 24 32 48 64 128 256 512; do
 done
 
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -f -t "${ICON_DIR}" 2>/dev/null || true
+  run_as_real_user gtk-update-icon-cache -f -t "${ICON_DIR}" 2>/dev/null || true
 fi
 
 if command -v kbuildsycoca6 >/dev/null 2>&1; then
-  kbuildsycoca6 --noincremental 2>/dev/null || true
+  run_as_real_user kbuildsycoca6 --noincremental 2>/dev/null || true
 fi
 
 echo "==> Installing desktop launcher and AppStream metainfo..."
@@ -189,12 +233,12 @@ if [ "${INSTALL_DIR}" != "/usr/bin" ] && [ -f "${INSTALL_DIR}/konvert-settings" 
   sed -i "s|^Exec=.*|Exec=${INSTALL_DIR}/konvert-settings|" "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop"
 fi
 cp -f packaging/io.github.enesehs.konvert.metainfo.xml "${METAINFO_DIR}/"
-chmod 644 "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop" 2>/dev/null || true
+chmod 644 "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop" "${METAINFO_DIR}/io.github.enesehs.konvert.metainfo.xml" 2>/dev/null || true
 if command -v update-desktop-database >/dev/null 2>&1; then
-  update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
+  run_as_real_user update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
 fi
 if command -v kbuildsycoca6 >/dev/null 2>&1; then
-  kbuildsycoca6 --noincremental 2>/dev/null || true
+  run_as_real_user kbuildsycoca6 --noincremental 2>/dev/null || true
 fi
 
 echo "==> Synchronizing desktop file manager context menus..."
@@ -206,7 +250,8 @@ if compgen -G "${SERVICEMENU_DIR}/konvert_*.desktop" >/dev/null; then
 fi
 
 if [ "${DOLPHIN_PLUGIN_INSTALLED}" -eq 1 ] && [ -f "${DOLPHIN_PLUGIN_DIR}/konvertfileitemaction.so" ]; then
-  if ! qt_plugin_path_contains "${DOLPHIN_PLUGIN_ROOT}" "${QT_PLUGIN_PATH:-}"; then
+  EFFECTIVE_QT_PLUGIN_PATH="$(resolve_user_qt_plugin_path)"
+  if ! qt_plugin_path_contains "${DOLPHIN_PLUGIN_ROOT}" "${EFFECTIVE_QT_PLUGIN_PATH}"; then
     echo "[INFO] Native Dolphin KF6 plugin installed to ${DOLPHIN_PLUGIN_DIR}/konvertfileitemaction.so,"
     echo "       but QT_PLUGIN_PATH does not currently include ${DOLPHIN_PLUGIN_ROOT}."
     echo "       .desktop ServiceMenus fallback stays active automatically until QT_PLUGIN_PATH is configured."
@@ -232,6 +277,8 @@ if [ -f "${INSTALL_DIR}/konvert-settings" ] && command -v ldd >/dev/null 2>&1; t
       fi
     elif command -v dnf >/dev/null 2>&1; then
       INSTALL_CMD="dnf install -y qt6-qtbase qt6-qtsvg"
+    elif command -v zypper >/dev/null 2>&1; then
+      INSTALL_CMD="zypper install -y libQt6Core6 libQt6Gui6 libQt6Widgets6 libQt6Network6 libQt6Svg6"
     elif command -v pacman >/dev/null 2>&1; then
       INSTALL_CMD="pacman -S --needed qt6-base qt6-svg"
     fi
@@ -268,9 +315,10 @@ ZSH_COMP_DIR="${REAL_HOME}/.local/share/zsh/site-functions"
 mkdir -p "${MAN_DIR}" "${BASH_COMP_DIR}" "${FISH_COMP_DIR}" "${ZSH_COMP_DIR}" 2>/dev/null || true
 [ -f "${ROOT_DIR}/docs/konvert.1" ] && cp -f "${ROOT_DIR}/docs/konvert.1" "${MAN_DIR}/konvert.1" 2>/dev/null || true
 chmod 644 "${MAN_DIR}/konvert.1" 2>/dev/null || true
-"${INSTALL_DIR}/konvert" --completions bash > "${BASH_COMP_DIR}/konvert" 2>/dev/null || true
-"${INSTALL_DIR}/konvert" --completions fish > "${FISH_COMP_DIR}/konvert.fish" 2>/dev/null || true
-"${INSTALL_DIR}/konvert" --completions zsh > "${ZSH_COMP_DIR}/_konvert" 2>/dev/null || true
+run_as_real_user "${INSTALL_DIR}/konvert" --completions bash > "${BASH_COMP_DIR}/konvert" 2>/dev/null || true
+run_as_real_user "${INSTALL_DIR}/konvert" --completions fish > "${FISH_COMP_DIR}/konvert.fish" 2>/dev/null || true
+run_as_real_user "${INSTALL_DIR}/konvert" --completions zsh > "${ZSH_COMP_DIR}/_konvert" 2>/dev/null || true
+chmod 644 "${BASH_COMP_DIR}/konvert" "${FISH_COMP_DIR}/konvert.fish" "${ZSH_COMP_DIR}/_konvert" 2>/dev/null || true
 
 # If script was run with sudo, fix ownership so standard user owns their local files
 if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then

@@ -11,9 +11,44 @@ on:
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
+  build-dolphin-plugin:
+    name: Build Dolphin KF6 Plugin (x86_64)
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Install Arch KF6 & Build Dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel \
+            cmake \
+            ninja \
+            qt6-base \
+            extra-cmake-modules \
+            kcoreaddons \
+            kio
+
+      - name: Build Dolphin KF6 Plugin
+        run: |
+          rm -rf dolphin-plugin/build
+          cmake -B dolphin-plugin/build -S dolphin-plugin -GNinja -DCMAKE_BUILD_TYPE=Release
+          ninja -C dolphin-plugin/build
+
+      - name: Upload Dolphin KF6 Plugin Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: konvert-dolphin-plugin-x86_64
+          path: dolphin-plugin/build/konvertfileitemaction.so
+
   build:
     name: Build & Package (Linux ${{ matrix.target.arch }})
+    needs: build-dolphin-plugin
     runs-on: ${{ matrix.target.runner }}
     strategy:
       fail-fast: false
@@ -28,7 +63,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Validate Flatpak Manifest & Packaging Metadata
         run: |
@@ -46,6 +81,7 @@ jobs:
             ninja-build \
             poppler-utils \
             ghostscript \
+            qpdf \
             desktop-file-utils \
             appstream \
             shellcheck \
@@ -80,7 +116,16 @@ jobs:
           python3 scripts/gen-i18n.py --check
           python3 scripts/gen-dolphin-actions.py --check
           bash scripts/sync-public-scripts.sh --check
-          shellcheck -S warning scripts/install.sh scripts/uninstall.sh scripts/sync-public-scripts.sh docs/public/install.sh docs/public/uninstall.sh packaging/build-deb.sh packaging/build-rpm.sh packaging/build-appimage.sh
+          shellcheck -S warning \
+            scripts/install.sh \
+            scripts/uninstall.sh \
+            scripts/sync-public-scripts.sh \
+            docs/public/install.sh \
+            docs/public/uninstall.sh \
+            packaging/build-deb.sh \
+            packaging/build-rpm.sh \
+            packaging/build-appimage.sh \
+            packaging/update-checksums.sh
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@cargo-audit
@@ -93,6 +138,16 @@ jobs:
           rm -rf gui/build
           cmake -B gui/build -S gui -GNinja -DCMAKE_BUILD_TYPE=Release
           ninja -C gui/build
+
+      - name: Download Dolphin KF6 Plugin (x86_64)
+        if: matrix.target.arch == 'x86_64'
+        uses: actions/download-artifact@v7
+        with:
+          name: konvert-dolphin-plugin-x86_64
+          path: dolphin-plugin/build
+
+      - name: Run End-to-End Verification Suite
+        run: python3 scripts/verify-e2e.py
 
       - name: Build Debian (.deb) Package
         run: |
@@ -108,24 +163,57 @@ jobs:
 
       - name: Build AppImage Package
         run: |
-          rm -f packaging/*.AppImage *.AppImage ./appimagetool
-          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.target.arch }}.AppImage" -o ./appimagetool
+          ARCH="${{ matrix.target.arch }}"
+          APPIMAGETOOL_TAG="1.9.1"
+          LINUXDEPLOY_TAG="1-alpha-20251107-1"
+          LINUXDEPLOY_QT_TAG="1-alpha-20250213-1"
+
+          if [ "${ARCH}" = "x86_64" ]; then
+            APPIMAGETOOL_SHA="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+            LINUXDEPLOY_SHA="c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d"
+          else
+            APPIMAGETOOL_SHA="f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158"
+            LINUXDEPLOY_SHA="620095110d693282b8ebeb244a95b5e911cf8f65f76c88b4b47d16ae6346fcff"
+          fi
+
+          rm -rf packaging/*.AppImage *.AppImage ./appimagetool ./.appimage-tools
+          mkdir -p ./.appimage-tools
+
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_TAG}/appimagetool-${ARCH}.AppImage" -o ./appimagetool
+          echo "${APPIMAGETOOL_SHA}  ./appimagetool" | sha256sum -c -
           chmod +x ./appimagetool
-          APPIMAGE_EXTRACT_AND_RUN=1 ./packaging/build-appimage.sh
-          rm -f ./appimagetool
-          mv packaging/*.AppImage .
+
+          curl -fsSL "https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_TAG}/linuxdeploy-${ARCH}.AppImage" -o ./.appimage-tools/linuxdeploy
+          echo "${LINUXDEPLOY_SHA}  ./.appimage-tools/linuxdeploy" | sha256sum -c -
+          chmod +x ./.appimage-tools/linuxdeploy
+
+          if curl -fsSL "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/${LINUXDEPLOY_QT_TAG}/linuxdeploy-plugin-qt-${ARCH}.AppImage" -o ./.appimage-tools/linuxdeploy-plugin-qt; then
+            chmod +x ./.appimage-tools/linuxdeploy-plugin-qt
+            if PATH="${PWD}/.appimage-tools:${PATH}" APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1 ./packaging/build-appimage.sh; then
+              mv packaging/*.AppImage .
+            else
+              echo "::warning::AppImage Qt6 bundling failed on ${ARCH}; skipping AppImage output."
+            fi
+          else
+            echo "::warning::Failed to download linuxdeploy-plugin-qt (${LINUXDEPLOY_QT_TAG}) for ${ARCH}; skipping AppImage output."
+          fi
+
+          rm -rf ./appimagetool ./.appimage-tools
 
       - name: Package Release Bundle
         run: |
           ARCH="${{ matrix.target.arch }}"
           VERSION="$(tr -d 'v' < VERSION | tr -d ' \n\r')"
           PKG_NAME="konvert-linux-${ARCH}"
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+          if [ "${{ github.ref_type }}" = "tag" ]; then
             PKG_NAME="konvert-${{ github.ref_name }}-linux-${ARCH}"
           fi
           mkdir -p "${PKG_NAME}/assets" "${PKG_NAME}/packaging" "${PKG_NAME}/docs"
           cp target/release/konvert "${PKG_NAME}/"
           cp gui/build/konvert-settings "${PKG_NAME}/"
+          if [ "${ARCH}" = "x86_64" ] && [ -f dolphin-plugin/build/konvertfileitemaction.so ]; then
+            cp dolphin-plugin/build/konvertfileitemaction.so "${PKG_NAME}/"
+          fi
           cp scripts/install.sh "${PKG_NAME}/"
           cp scripts/uninstall.sh "${PKG_NAME}/"
           chmod +x "${PKG_NAME}/install.sh" "${PKG_NAME}/uninstall.sh" 2>/dev/null || true
@@ -142,9 +230,10 @@ jobs:
           rm -rf "${PKG_NAME}"
 
       - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: konvert-binaries-${{ matrix.target.arch }}
+          if-no-files-found: warn
           path: |
             konvert-*.tar.gz
             *.deb
@@ -153,7 +242,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: build
+    needs: [build, build-dolphin-plugin]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -163,19 +252,25 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
-          pattern: konvert-binaries-*
+          pattern: konvert-*
           merge-multiple: true
 
       - name: Prepare Release Manifest & Notes
         run: |
           # 1. Generate clean unified SHA256SUMS.txt
-          rm -f *.sha256 SHA256SUMS.txt
-          sha256sum konvert-*.tar.gz *.deb *.rpm *.AppImage > SHA256SUMS.txt
+          rm -f ./*.sha256 SHA256SUMS.txt
+          shopt -s nullglob
+          ARTIFACTS=(konvert-*.tar.gz *.deb *.rpm *.AppImage konvertfileitemaction.so)
+          if [ "${#ARTIFACTS[@]}" -eq 0 ]; then
+            echo "Error: No release artifacts found." >&2
+            exit 1
+          fi
+          sha256sum "${ARTIFACTS[@]}" > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
 
           # 2. Extract release notes from CHANGELOG.md for the current tag
@@ -198,17 +293,18 @@ jobs:
           printf "\`\`\`\n\nVerify SLSA build provenance with GitHub CLI:\n\`\`\`bash\ngh attestation verify konvert-%s-linux-x86_64.tar.gz --repo enesehs/konvert\n\`\`\`\n" "${GITHUB_REF_NAME}" >> RELEASE_NOTES.md
 
       - name: Attest Build Provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             konvert-*.tar.gz
             *.deb
             *.rpm
             *.AppImage
+            konvertfileitemaction.so
             SHA256SUMS.txt
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Konvert ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
@@ -217,6 +313,7 @@ jobs:
             *.deb
             *.rpm
             *.AppImage
+            konvertfileitemaction.so
             SHA256SUMS.txt
           draft: false
           prerelease: ${{ contains(github.ref, '-beta') || contains(github.ref, '-alpha') || contains(github.ref, '-rc') }}

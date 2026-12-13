@@ -5,6 +5,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 RPM_TOPDIR="${ROOT_DIR}/build-rpm-tmp"
+ISOLATED_CFG_DIR="$(mktemp -d)"
+trap 'rm -rf "${ISOLATED_CFG_DIR}" "${RPM_TOPDIR}"' EXIT
 
 if [ -f "${ROOT_DIR}/VERSION" ]; then
     VERSION="$(tr -d 'v' < "${ROOT_DIR}/VERSION" | tr -d ' \n\r')"
@@ -42,7 +44,6 @@ mkdir -p \
     "${STAGE}/usr/share/applications" \
     "${STAGE}/usr/share/metainfo" \
     "${STAGE}/usr/share/man/man1" \
-    "${STAGE}/usr/share/licenses/${PKG_NAME}" \
     "${STAGE}/usr/share/kio/servicemenus" \
     "${STAGE}/usr/share/bash-completion/completions" \
     "${STAGE}/usr/share/zsh/site-functions" \
@@ -60,14 +61,19 @@ chmod 755 "${STAGE}/usr/bin/konvert" "${STAGE}/usr/bin/konvert-settings"
 cp "${ROOT_DIR}/io.github.enesehs.konvert.desktop" "${STAGE}/usr/share/applications/"
 cp "${ROOT_DIR}/packaging/io.github.enesehs.konvert.metainfo.xml" "${STAGE}/usr/share/metainfo/"
 gzip -9n -c "${ROOT_DIR}/docs/konvert.1" > "${STAGE}/usr/share/man/man1/konvert.1.gz"
-[ -f "${ROOT_DIR}/LICENSE" ] && cp "${ROOT_DIR}/LICENSE" "${STAGE}/usr/share/licenses/${PKG_NAME}/LICENSE"
+LICENSE_LINE=""
+if [ -f "${ROOT_DIR}/LICENSE" ]; then
+    cp "${ROOT_DIR}/LICENSE" "${RPM_TOPDIR}/BUILD/LICENSE"
+    chmod 644 "${RPM_TOPDIR}/BUILD/LICENSE"
+    LICENSE_LINE="%license LICENSE"
+fi
 chmod 644 \
     "${STAGE}/usr/share/applications/io.github.enesehs.konvert.desktop" \
     "${STAGE}/usr/share/metainfo/io.github.enesehs.konvert.metainfo.xml" \
     "${STAGE}/usr/share/man/man1/konvert.1.gz"
 
-# 3. Dolphin KIO ServiceMenus
-"${ROOT_DIR}/target/release/konvert" --sync-menu --menu-dir "${STAGE}/usr/share/kio/servicemenus" --menu-exec "konvert"
+# 3. Dolphin KIO ServiceMenus (isolated XDG_CONFIG_HOME prevents leaking/reading host config.toml)
+XDG_CONFIG_HOME="${ISOLATED_CFG_DIR}" "${ROOT_DIR}/target/release/konvert" --sync-menu --menu-dir "${STAGE}/usr/share/kio/servicemenus" --menu-exec "konvert"
 chmod 644 "${STAGE}/usr/share/kio/servicemenus"/*.desktop
 
 # 4. Shell completions
@@ -80,10 +86,17 @@ chmod 644 \
     "${STAGE}/usr/share/fish/vendor_completions.d/konvert.fish"
 
 # 5. MIME definitions & icons
-[ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ] && cp "${ROOT_DIR}/packaging/konvert-mime.xml" "${STAGE}/usr/share/mime/packages/konvert-mime.xml"
+if [ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ]; then
+    cp "${ROOT_DIR}/packaging/konvert-mime.xml" "${STAGE}/usr/share/mime/packages/konvert-mime.xml"
+    chmod 644 "${STAGE}/usr/share/mime/packages/konvert-mime.xml"
+fi
 cp "${ROOT_DIR}/assets/logo.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
 cp "${ROOT_DIR}/assets/logo.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
-[ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ] && cp "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+chmod 644 "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
+if [ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ]; then
+    cp "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+    chmod 644 "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+fi
 
 if [ -d "${ROOT_DIR}/assets/icons" ]; then
     cp -f "${ROOT_DIR}/assets/icons/"*.svg "${STAGE}/usr/share/icons/hicolor/scalable/actions/"
@@ -100,8 +113,11 @@ for SIZE in 16 24 32 48 64 128 256; do
     fi
     if [ -f "${DIR}/konvert.png" ]; then
         cp "${DIR}/konvert.png" "${DIR}/io.github.enesehs.konvert.png"
+        chmod 644 "${DIR}/konvert.png" "${DIR}/io.github.enesehs.konvert.png"
     fi
 done
+
+ICON_FILES="$(find "${STAGE}/usr/share/icons/hicolor" -type f | sed "s|^${STAGE}||" | sort)"
 
 # 6. Generate .spec file (AutoReqProv disabled for cross-distro Fedora/openSUSE compatibility)
 SPEC_FILE="${RPM_TOPDIR}/SPECS/${PKG_NAME}.spec"
@@ -116,6 +132,17 @@ Summary:        Offline right-click file converter and optimizer for Linux and K
 License:        GPL-3.0-or-later
 URL:            https://github.com/enesehs/konvert
 AutoReqProv:    no
+Requires:       (qt6-qtbase-gui or libQt6Gui6)
+Requires:       (qt6-qtsvg or libQt6Svg6)
+Requires:       (ffmpeg or ffmpeg-free)
+Requires:       ImageMagick
+Recommends:     poppler-utils
+Recommends:     ghostscript
+Recommends:     libreoffice
+Recommends:     libjxl-tools
+Recommends:     potrace
+Recommends:     qpdf
+Recommends:     oxipng
 
 %description
 Konvert is a fast, offline, parallel right-click file converter and optimizer
@@ -138,19 +165,35 @@ if command -v kbuildsycoca6 >/dev/null 2>&1; then
     kbuildsycoca6 --noincremental 2>/dev/null || true
 fi
 
+%postun
+if [ "\$1" -eq 0 ]; then
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+    fi
+    if command -v update-mime-database >/dev/null 2>&1; then
+        update-mime-database /usr/share/mime 2>/dev/null || true
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    fi
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        kbuildsycoca6 --noincremental 2>/dev/null || true
+    fi
+fi
+
 %files
+${LICENSE_LINE}
 /usr/bin/konvert
 /usr/bin/konvert-settings
 /usr/share/applications/io.github.enesehs.konvert.desktop
 /usr/share/metainfo/io.github.enesehs.konvert.metainfo.xml
 /usr/share/man/man1/konvert.1.gz
-/usr/share/licenses/${PKG_NAME}/*
 /usr/share/kio/servicemenus/*.desktop
 /usr/share/bash-completion/completions/konvert
 /usr/share/zsh/site-functions/_konvert
 /usr/share/fish/vendor_completions.d/konvert.fish
 /usr/share/mime/packages/konvert-mime.xml
-/usr/share/icons/hicolor/*
+${ICON_FILES}
 EOF
 
 rpmbuild --define "_topdir ${RPM_TOPDIR}" --target "${RPM_ARCH}" -bb "${SPEC_FILE}"
