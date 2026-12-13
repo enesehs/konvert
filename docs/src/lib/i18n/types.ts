@@ -1,15 +1,35 @@
 export type Locale = "tr" | "en" | "de";
 
+export type RoadmapStatus = "shipped" | "hardening" | "planned";
+
+export interface RoadmapMilestone {
+  version: string;
+  title: string;
+  subtitle: string;
+  status: RoadmapStatus;
+  statusLabel: string;
+  dateOrPhase: string;
+  items: Array<{
+    title: string;
+    desc: string;
+    tag: string;
+  }>;
+}
+
 export interface Translations {
   meta: {
     title: string;
     description: string;
     keywords: string[];
+    roadmapTitle: string;
+    roadmapDescription: string;
   };
   nav: {
     why: string;
     formats: string;
     metrics: string;
+    whatsNew: string;
+    roadmap: string;
     install: string;
     faq: string;
     github: string;
@@ -24,6 +44,8 @@ export interface Translations {
     switchToDark: string;
     starProject: string;
     supportProject: string;
+    logoAria: string;
+    copyContentTemplate: string;
   };
   hero: {
     seoH1: string;
@@ -122,6 +144,7 @@ export interface Translations {
       video: string;
       audio: string;
       doc: string;
+      subtitles: string;
     };
     engineTag: string;
     engineDetails: {
@@ -129,6 +152,7 @@ export interface Translations {
       video: string;
       audio: string;
       doc: string;
+      subtitles: string;
     };
     profilesTitle: string;
     profilesDesc: string;
@@ -137,9 +161,48 @@ export interface Translations {
       name: string;
       desc: string;
     }>;
+    capabilitiesTitle: string;
+    capabilitiesTag: string;
+    capabilities: Array<{
+      flag: string;
+      name: string;
+      desc: string;
+    }>;
     defaultRayon: string;
     perPage: string;
     params: Record<string, string>;
+  };
+  whatsNew: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    shippedBadge: string;
+    hardeningBadge: string;
+    shippedTitle: string;
+    shippedSubtitle: string;
+    shippedItems: Array<{
+      title: string;
+      desc: string;
+      flag: string;
+    }>;
+    hardeningTitle: string;
+    hardeningSubtitle: string;
+    hardeningItems: Array<{
+      title: string;
+      desc: string;
+      flag: string;
+    }>;
+    viewRoadmap: string;
+    viewReleases: string;
+  };
+  roadmap: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    backHome: string;
+    viewReleases: string;
+    viewIssues: string;
+    milestones: RoadmapMilestone[];
   };
   install: {
     badge: string;
@@ -152,7 +215,6 @@ export interface Translations {
       fedora: string;
       uninstall: string;
     };
-    comingSoonBadge: string;
     commands: {
       script: string;
       arch: string;

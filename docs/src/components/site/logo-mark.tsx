@@ -1,9 +1,15 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n";
+
 export function LogoMark({ className }: { className?: string }) {
+  const { t } = useI18n();
+
   return (
     <svg
       viewBox="0 0 1000 1000"
       role="img"
-      aria-label="Konvert logosu"
+      aria-label={t.nav.logoAria}
       className={className}
       suppressHydrationWarning
     >

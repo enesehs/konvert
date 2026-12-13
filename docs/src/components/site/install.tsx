@@ -8,7 +8,6 @@ import {
   RefreshCw,
   ExternalLink,
   ShieldCheck,
-  Clock,
 } from "lucide-react";
 import { Container, Section } from "./section";
 import { Reveal } from "./reveal";
@@ -47,11 +46,11 @@ export function Install() {
     }
   };
 
-  const tabs: Array<{ key: InstallTabKey; label: string; isUpcoming?: boolean }> = [
+  const tabs: Array<{ key: InstallTabKey; label: string }> = [
     { key: "script", label: t.install.tabs.script },
     { key: "arch", label: t.install.tabs.arch },
-    { key: "debian", label: t.install.tabs.debian, isUpcoming: true },
-    { key: "fedora", label: t.install.tabs.fedora, isUpcoming: true },
+    { key: "debian", label: t.install.tabs.debian },
+    { key: "fedora", label: t.install.tabs.fedora },
     { key: "uninstall", label: t.install.tabs.uninstall },
   ];
 
@@ -61,7 +60,7 @@ export function Install() {
         <Reveal>
           <div className="max-w-[720px]">
             <p className="font-mono text-[11px] font-semibold tracking-widest text-brand-strong uppercase">
-              04 / {t.install.badge}
+              05 / {t.install.badge}
             </p>
             <h2 className="mt-3 font-heading font-heading-expanded text-[1.95rem] font-bold tracking-tight text-foreground sm:text-[2.35rem]">
               {t.install.title}
@@ -83,11 +82,6 @@ export function Install() {
                   >
                     <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{tab.label}</span>
-                    {tab.isUpcoming && (
-                      <span className="ml-1 rounded-[2px] border border-amber-500/40 bg-amber-500/15 px-1 py-0.2 font-mono text-[9px] font-bold text-amber-600 dark:text-amber-400">
-                        {t.install.comingSoonBadge}
-                      </span>
-                    )}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -106,12 +100,6 @@ export function Install() {
                         <span className="font-semibold text-slate-900 dark:text-white">bash</span>
                         <span>—</span>
                         <span>{tab.label}</span>
-                        {tab.isUpcoming && (
-                          <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
-                            <Clock className="h-3 w-3" aria-hidden="true" />
-                            <span>{t.install.comingSoonBadge}</span>
-                          </span>
-                        )}
                       </div>
 
                       <button

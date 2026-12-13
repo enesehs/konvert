@@ -3,6 +3,7 @@ import { Hero } from "@/components/site/hero";
 import { Problem } from "@/components/site/problem";
 import { TrustMetrics } from "@/components/site/trust-metrics";
 import { Formats } from "@/components/site/formats";
+import { WhatsNew } from "@/components/site/whats-new";
 import { Install } from "@/components/site/install";
 import { Faq } from "@/components/site/faq";
 import { SiteFooter } from "@/components/site/site-footer";
@@ -27,6 +28,7 @@ export default function Home() {
         <Problem />
         <TrustMetrics />
         <Formats />
+        <WhatsNew />
         <Install />
         <Faq />
       </main>

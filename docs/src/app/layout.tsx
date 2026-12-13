@@ -66,9 +66,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className={monaSans.variable}>
-      <head>
-        <meta name="darkreader-lock" content="true" />
-      </head>
       <body
         suppressHydrationWarning
         className="font-sans antialiased bg-background text-foreground min-h-screen flex flex-col overflow-x-clip"

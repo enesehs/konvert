@@ -18,11 +18,16 @@ export const en: Translations = {
       "Rust",
       "open source",
     ],
+    roadmapTitle: "Roadmap — Konvert",
+    roadmapDescription:
+      "Explore Konvert's shipped v0.6.0 features, v0.6.1 security & reliability hardening, and v0.7.0 planned milestones.",
   },
   nav: {
     why: "Why Konvert",
     metrics: "Trust & Speed",
     formats: "Formats",
+    whatsNew: "What's New",
+    roadmap: "Roadmap",
     install: "Install",
     faq: "FAQ",
     github: "GitHub",
@@ -37,6 +42,8 @@ export const en: Translations = {
     switchToDark: "Switch to dark theme",
     starProject: "Star project",
     supportProject: "Support project",
+    logoAria: "Konvert logo",
+    copyContentTemplate: "Copy {label}",
   },
   hero: {
     seoH1: "Native Right-Click File Converter for Linux",
@@ -44,13 +51,14 @@ export const en: Translations = {
     displayTitle2: "Convert.",
     valueProposition:
       "Stop memorizing terminal flags and uploading private files to web converters. Convert 35+ formats offline directly inside Dolphin, Nautilus, Nemo, and Thunar.",
-    oneLinerLabel: "ONE-LINE INSTALLATION",
-    oneLinerCommand: "curl -fsSL https://enesehs.dev/konvert/install.sh | bash",
+    oneLinerLabel: "SHA-256 VERIFIED INSTALLER",
+    oneLinerCommand:
+      "curl -fsSL https://enesehs.dev/konvert/install.sh -o /tmp/install.sh && curl -fsSL https://enesehs.dev/konvert/install.sh.sha256 -o /tmp/install.sh.sha256 && (cd /tmp && sha256sum -c install.sh.sha256) && bash /tmp/install.sh",
     copied: "Copied!",
     copy: "Copy",
     exploreBtn: "Explore on GitHub",
     installBtn: "Install in 10s",
-    allInstallOptions: "See all installation options (AUR, Debian, Fedora, Source)",
+    allInstallOptions: "See all installation options (AUR, .deb, .rpm, Script)",
     supportedManagersTitle: "SUPPORTED FILE MANAGERS",
     supportedDesktops: [
       "KDE Plasma (Dolphin)",
@@ -103,7 +111,7 @@ export const en: Translations = {
       "Googling cryptic FFmpeg syntax (-vf scale=... -crf 23) every single time you need a quick convert",
       "Uploading personal documents to ad-riddled web converters with zero privacy guarantees",
       "Artificial upload caps (50 MB paywalls), slow queues, and mandatory internet connection",
-      "Broken workflow: Open terminal, cd to folder, type long commands, or drag into browser tabs",
+      "Broken workflow: open terminal, cd to folder, type long commands, or drag into browser tabs",
     ],
     oldWayResult: "RESULT: WASTED TIME · PRIVACY RISKS · BROKEN FLOW",
     newWayTitle: "The Konvert Way: Right-Click & Done",
@@ -170,19 +178,21 @@ export const en: Translations = {
     badge: "SUPPORTED FORMATS & ENGINES",
     title: "35+ Formats. Powered by the CLI engines you already trust.",
     subtitle:
-      "Optimized native toolchain for image, video, audio, and document conversions.",
+      "Optimized native toolchain for image, video, audio, document, and subtitle workflows.",
     tabs: {
       image: "Images",
       video: "Video",
       audio: "Audio",
       doc: "Documents",
+      subtitles: "Subtitles",
     },
     engineTag: "ENGINE",
     engineDetails: {
-      image: "Native memory safety, multi-threaded Rayon processing, SIMD-accelerated rasterization.",
-      video: "Hardware-accelerated (VA-API / NVENC / QSV) stream copying or smart transcoding.",
-      audio: "Studio-grade acoustic accuracy, lossless format conversion, and ID3 metadata preservation.",
-      doc: "Vector font fidelity, high-DPI rendering, and direct local document extraction.",
+      image: "Rust image-rs, ImageMagick, libjxl, Potrace vector tracing, and offline rqrr QR decoding.",
+      video: "Hardware-accelerated (VA-API / NVENC) stream copying, SVT-AV1, 3GP, and lossless audio mute.",
+      audio: "Studio-grade acoustic accuracy, EBU R128 loudness normalization, and metadata preservation.",
+      doc: "Poppler rendering, Ghostscript optimization, qpdf split/reorder, and native UDF/DOCX extraction.",
+      subtitles: "Pure-Rust parser for .srt and .vtt conversion plus clean timestamp-free plain-text extraction.",
     },
     profilesTitle: "4 Intelligent Quality Profiles",
     profilesDesc:
@@ -209,6 +219,40 @@ export const en: Translations = {
         desc: "Forces lossless image and CRF 0 video encoding with 320k audio for mathematically faithful masters.",
       },
     ],
+    capabilitiesTitle: "v0.6.0 Desktop & CLI Workflows",
+    capabilitiesTag: "BUILTIN TOOLS · NO EXTRA DAEMON",
+    capabilities: [
+      {
+        flag: "--quick-convert",
+        name: "One-Shot Quick Convert",
+        desc: "Opens a native Qt6 Breeze dialog to pick per-category targets, quality, naming, and Trash cleanup without changing saved defaults.",
+      },
+      {
+        flag: "--batch-open",
+        name: "Cross-Directory Batch Queue",
+        desc: "Collect files across multiple folders with --batch-add into a flock-safe persistent queue and convert them together.",
+      },
+      {
+        flag: "--watch <DIR>",
+        name: "Opt-In Watch Folder Mode",
+        desc: "Foreground watcher with 2-poll size/mtime stability checks and input/output deduplication—zero daemon unless requested.",
+      },
+      {
+        flag: "--decode-qr",
+        name: "Offline QR Code Decoder",
+        desc: "Decodes QR payloads completely offline via pure-Rust rqrr, prints to stdout, and copies straight to the clipboard.",
+      },
+      {
+        flag: "--split-pdf / --pdf-pages",
+        name: "PDF Split & Page Reorder",
+        desc: "Split every page into individual PDFs or extract and reorder custom page ranges (e.g. 1-3,5,r1) via qpdf, pdfseparate, or Ghostscript.",
+      },
+      {
+        flag: "KF6 Plugin",
+        name: "Native Dolphin KF6 Plugin",
+        desc: "Optional KAbstractFileItemActionPlugin for KDE Plasma 6 providing live nested hover submenus with automatic ServiceMenu fallback.",
+      },
+    ],
     defaultRayon: "DEFAULT: MULTI-CORE PARALLEL RAYON",
     perPage: "/page",
     params: {
@@ -224,6 +268,7 @@ export const en: Translations = {
       animatedFrames: "Animated Frames",
       extractMultiRes: "Extract Multi-Res",
       losslessCompress: "Lossless Compression",
+      qrDecodeOffline: "Offline Decode + Clipboard",
       crf30Html5: "CRF 30 / HTML5 Web",
       losslessStreamCopy: "Lossless Stream Copy",
       universalH264: "Universal H.264 / AAC",
@@ -231,7 +276,9 @@ export const en: Translations = {
       modernMp4Container: "Modern MP4 Container",
       h264Baseline: "H.264 Baseline / High",
       extractAudio320: "Extract 320 kbps Audio",
-      av1Opus: "AV1 / Opus Audio",
+      av1Opus: "SVT-AV1 / AV1 NVENC",
+      threeGpMobile: "H.264 Baseline 3.0 + AAC",
+      muteStreamCopy: "Lossless Mute (-c:v copy -an)",
       cbr320: "CBR 320 kbps",
       vbrV0: "VBR V0 Smart Encoding",
       mobileCompatible: "Mobile / Auto Compatible",
@@ -240,40 +287,231 @@ export const en: Translations = {
       universalPlayer: "Universal Playback",
       studioDaw: "Studio DAW Compatible",
       opusUltraClear: "Opus 128 kbps Ultra-Clear",
+      ebuR128Norm: "EBU R128 (-16 LUFS) Loudnorm",
       antiAliased300: "300 DPI Anti-Aliased",
       pageByPage: "Page-by-Page Image Output",
       layoutPreserve: "Typographic Layout Preserved",
       githubCssTemplate: "GitHub CSS Template",
       udfToPdf: "UDF Document to PDF",
       plainTextUtf8: "Extract UTF-8 Plain Text",
+      pdfSplitReorder: "Split Pages / Range Reorder",
+      srtToTxt: "Strip Timestamps & Tags",
+      vttToSrt: "SubRip <-> WebVTT Convert",
+      srtToVtt: "WebVTT Cue Header Output",
     },
+  },
+  whatsNew: {
+    badge: "WHAT'S NEW IN v0.6.x",
+    title: "Built for real desktop batch workflows.",
+    subtitle:
+      "v0.6.0 brings native KDE Plasma 6 menus, cross-directory batching, 3GP, subtitles, QR decoding, and PDF page tools—while v0.6.1 hardens security and edge cases.",
+    shippedBadge: "v0.6.0 · SHIPPED",
+    hardeningBadge: "v0.6.1 · HARDENING",
+    shippedTitle: "Desktop Workflows & Format Expansion",
+    shippedSubtitle: "Available today via AUR (konvert-bin), .deb, .rpm, and checksummed install script.",
+    shippedItems: [
+      {
+        title: "Quick Convert & Cross-Directory Batch Queue",
+        desc: "One-shot Qt6 Breeze dialog for per-category overrides plus a flock-safe persistent queue across directories.",
+        flag: "--quick-convert · --batch-open",
+      },
+      {
+        title: "Dolphin KF6 Plugin & Cascading Menus",
+        desc: "Top-level Dolphin placement with native KF6 hover submenus alongside cascading Nautilus, Nemo, and Thunar menus.",
+        flag: "--install-dolphin · --install-all",
+      },
+      {
+        title: "3GP, Subtitles, Audio Normalize & Mute",
+        desc: "Mixed-media target routing, 3GP/3G2 video, .srt/.vtt <-> .txt subtitles, EBU R128 loudness normalization, and lossless video mute.",
+        flag: "-t 3gp · -t normalize · -t remove-audio",
+      },
+      {
+        title: "PDF Split/Reorder, QR Decode & Watch Mode",
+        desc: "Split or reorder PDF pages, decode QR codes offline to clipboard, rotate/flip images, and watch folders on demand.",
+        flag: "--split-pdf · --decode-qr · --watch",
+      },
+    ],
+    hardeningTitle: "Security, Reliability & Quality of Life",
+    hardeningSubtitle: "Active stabilization sprint closing delegate edge cases and CI packaging gaps.",
+    hardeningItems: [
+      {
+        title: "Delegate & Path Security Hardening",
+        desc: "Strict path and protocol sanitization across FFmpeg and ImageMagick calls, protecting filenames with leading '-', '%', or ':'.",
+        flag: "im_input_arg · protocol guards",
+      },
+      {
+        title: "FileLock, Watch & Process Lifecycle",
+        desc: "Unified RAII FileLock (flock), PID identity verification before signal escalation, and clean D-Bus JobView teardown.",
+        flag: "FileLock · PID check · D-Bus",
+      },
+      {
+        title: "Configurable Discord Profile & Skip Prompt",
+        desc: "Configurable discord target size with verified upload headroom, auto_strip_metadata toggle, and smart skip_if_larger prompt.",
+        flag: "auto_strip_metadata · discord",
+      },
+      {
+        title: "HEIC/AVIF Doctor & Prebuilt KF6 Plugin",
+        desc: "ImageMagick libheif codec diagnostics in --doctor and bundled konvertfileitemaction.so in release archives and konvert-bin.",
+        flag: "--doctor · CI artifacts",
+      },
+    ],
+    viewRoadmap: "View Full Roadmap",
+    viewReleases: "GitHub Releases",
+  },
+  roadmap: {
+    badge: "PROJECT ROADMAP",
+    title: "From v0.6.0 desktop workflows to v0.7.0 polish.",
+    subtitle:
+      "Transparent milestone tracking from shipped releases to active hardening and upcoming features—100% offline, open source, and community-driven.",
+    backHome: "Back to Home",
+    viewReleases: "Release Notes on GitHub",
+    viewIssues: "Track Issues on GitHub",
+    milestones: [
+      {
+        version: "v0.6.0",
+        title: "Desktop Workflows & Format Expansion",
+        subtitle: "Shipped release introducing cross-directory batching, native KDE Plasma 6 menus, mixed-media routing, and new document/media tools.",
+        status: "shipped",
+        statusLabel: "Shipped",
+        dateOrPhase: "Released · 2026-12-10",
+        items: [
+          {
+            title: "Quick Convert Dialog (--quick-convert)",
+            desc: "One-shot Qt6 Breeze dialog for per-category target selection, quality/CRF, naming, and Trash cleanup without altering config.toml.",
+            tag: "Qt6 GUI",
+          },
+          {
+            title: "Cross-Directory Batch Queue (--batch-add / --batch-open)",
+            desc: "Persistent flock-safe JSON queue allowing users to stage files across multiple folders before converting together.",
+            tag: "Batching",
+          },
+          {
+            title: "Native KF6 Dolphin Plugin & Hierarchical Menus",
+            desc: "Top-level Dolphin integration with KAbstractFileItemActionPlugin hover submenus plus cascading Nautilus, Nemo, and Thunar trees.",
+            tag: "Desktop",
+          },
+          {
+            title: "Mixed Multi-Media Routing & 3GP Support",
+            desc: "Per-category batch flags (--target-image/video/audio/doc/subtitle), --ignore-unsupported, and full 3GP/3G2 H.264 baseline encoding.",
+            tag: "Formats",
+          },
+          {
+            title: "PDF Split & Page Reorder (--split-pdf / --pdf-pages)",
+            desc: "Split PDFs into per-page files or extract/reorder custom page ranges via qpdf, pdfseparate, and Ghostscript fallback.",
+            tag: "Documents",
+          },
+          {
+            title: "Offline QR Decode, Subtitles & Audio Tools",
+            desc: "Pure-Rust rqrr QR decoding to clipboard, .srt/.vtt <-> .txt subtitle conversion, EBU R128 normalization, and lossless video mute.",
+            tag: "CLI & Core",
+          },
+          {
+            title: "Image Rotate/Flip, Watch Mode & Russian GUI",
+            desc: "--rotate/--flip transforms, opt-in --watch folder mode with 2-poll stability checks, --skip-if-larger, and Russian Qt6 UI localization.",
+            tag: "i18n & UX",
+          },
+        ],
+      },
+      {
+        version: "v0.6.1",
+        title: "Security, Hardening & Quality of Life",
+        subtitle: "Active stabilization release strengthening delegate input safety, process/locking reliability, and package completeness.",
+        status: "hardening",
+        statusLabel: "In Hardening",
+        dateOrPhase: "Active Milestone",
+        items: [
+          {
+            title: "FFmpeg & ImageMagick Input Hardening",
+            desc: "Consistent path sanitization and protocol restrictions guarding special characters ('-', '%', ':', globs) across all delegates.",
+            tag: "Security",
+          },
+          {
+            title: "FileLock, Signal & D-Bus Lifecycle Fixes",
+            desc: "RAII flock wrapper, PID identity verification before SIGKILL escalation, watch-mode state cleanup, and clean KDE JobView teardown.",
+            tag: "Reliability",
+          },
+          {
+            title: "Automatic Metadata Stripping (auto_strip_metadata)",
+            desc: "Optional config & CLI toggle to automatically strip EXIF, GPS, and container tags during image, video, and audio conversions.",
+            tag: "Privacy",
+          },
+          {
+            title: "Smarter skip_if_larger & Flexible Discord Profile",
+            desc: "Prompt once on format conversions ('Keep anyway / Skip' + remember choice) and configurable discord target size with verified upload headroom.",
+            tag: "UX",
+          },
+          {
+            title: "HEIC/AVIF Diagnostics & Prebuilt KF6 Plugin in CI",
+            desc: "ImageMagick libheif codec checks in konvert --doctor and prebuilt konvertfileitemaction.so bundled in release archives and konvert-bin.",
+            tag: "Packaging",
+          },
+        ],
+      },
+      {
+        version: "v0.7.0",
+        title: "Complete Localization, Preset Editor & Store Distribution",
+        subtitle: "Planned release focused on finishing all 9 GUI languages, visual preset management, and official Linux app store publishing.",
+        status: "planned",
+        statusLabel: "Planned",
+        dateOrPhase: "Next Major Milestone",
+        items: [
+          {
+            title: "Complete Qt6 GUI Localization (it, zh, ja)",
+            desc: "Finish Italian, Chinese, and Japanese Qt6 Settings translations to reach full 9-language parity with the CLI.",
+            tag: "i18n",
+          },
+          {
+            title: "Batch Staging Tab & Custom Preset Editor",
+            desc: "Drag-and-drop batch staging tab and visual custom preset editor inside konvert-settings.",
+            tag: "Qt6 GUI",
+          },
+          {
+            title: "PDF Page Rotation, Watermarks & AV1/HEVC Tuning",
+            desc: "Lossless PDF page rotation and watermark utilities alongside hardware-accelerated AV1 and HEVC preset tuning.",
+            tag: "Engines",
+          },
+          {
+            title: "KDE Store, Flathub & Website Hub",
+            desc: "Official distribution on KDE Store (store.kde.org) and Flathub alongside expanded documentation at enesehs.dev/konvert.",
+            tag: "Distribution",
+          },
+        ],
+      },
+    ],
   },
   install: {
     badge: "INSTALL IN 10 SECONDS",
     title: "Install with a single command on your distro.",
     subtitle:
-      "Available via native package managers or a standalone installer script for all major Linux distributions.",
+      "Available via AUR, official .deb/.rpm GitHub Releases packages, or a SHA-256 verified standalone installer script.",
     tabs: {
-      script: "One-Liner (Script)",
+      script: "Verified Script",
       arch: "Arch / AUR",
       debian: "Debian / Ubuntu",
-      fedora: "Fedora",
+      fedora: "Fedora / openSUSE",
       uninstall: "Uninstall",
     },
-    comingSoonBadge: "Coming Soon",
     commands: {
-      script: "curl -fsSL https://enesehs.dev/konvert/install.sh | bash",
-      arch: "paru -S konvert\n# or with yay:\nyay -S konvert",
-      debian: "# Official Debian / Ubuntu repository in preparation (Coming Soon)\n# In the meantime, install via standalone script:\ncurl -fsSL https://enesehs.dev/konvert/install.sh | bash",
-      fedora: "# Official Fedora COPR repository in preparation (Coming Soon)\n# In the meantime, install via standalone script:\ncurl -fsSL https://enesehs.dev/konvert/install.sh | bash",
-      uninstall: "konvert --uninstall-all\n# or via remote script:\ncurl -fsSL https://enesehs.dev/konvert/uninstall.sh | bash",
+      script:
+        "# 1. Download script and SHA-256 checksum\ncurl -fsSL https://enesehs.dev/konvert/install.sh -o /tmp/install.sh\ncurl -fsSL https://enesehs.dev/konvert/install.sh.sha256 -o /tmp/install.sh.sha256\n(cd /tmp && sha256sum -c install.sh.sha256)\n\n# 2. Run verified installer\nbash /tmp/install.sh",
+      arch: "paru -S konvert-bin\n# or with yay:\nyay -S konvert-bin",
+      debian:
+        "# Download .deb from GitHub Releases (x86_64 / aarch64):\nsudo apt install ./konvert_*.deb\n\n# Or build locally from repository:\n./packaging/build-deb.sh",
+      fedora:
+        "# Download .rpm from GitHub Releases (Fedora / RHEL):\nsudo dnf install ./konvert-*.rpm\n\n# openSUSE:\nsudo zypper install ./konvert-*.rpm",
+      uninstall:
+        "konvert --uninstall-all\n\n# Or download and run the uninstall script:\ncurl -fsSL https://enesehs.dev/konvert/uninstall.sh -o /tmp/uninstall.sh && bash /tmp/uninstall.sh",
     },
     captions: {
-      script: "Downloads the prebuilt release, installs binaries to ~/.local/bin, and binds FreeDesktop actions to your active managers.",
-      arch: "Precompiled binary package via the AUR. Keeps up to date with regular system upgrades.",
-      debian: "Official .deb repository for Debian 12+ and Ubuntu in preparation. Script installer available now.",
-      fedora: "Official RPM package via Fedora COPR in preparation. Script installer available now.",
-      uninstall: "Unregisters desktop context menu actions and cleanly removes all binary files from your system.",
+      script:
+        "Verifies the script's SHA-256 digest before execution, installs binaries to ~/.local/bin, and binds FreeDesktop actions to your file managers.",
+      arch: "Precompiled binary package (konvert-bin) via the AUR. Keeps up to date with regular system upgrades.",
+      debian:
+        "Prebuilt .deb packages for Debian 12+ and Ubuntu (x86_64 & aarch64) are published on GitHub Releases with SHA256SUMS.",
+      fedora:
+        "Prebuilt .rpm packages for Fedora and openSUSE (x86_64 & aarch64) are published on GitHub Releases with SHA256SUMS.",
+      uninstall:
+        "Run konvert --uninstall-all to unregister all desktop context menus, Dolphin/Nautilus plugins, and installed binaries cleanly.",
     },
     integrationTitle: "Refresh Desktop Integrations",
     integrationDesc:
@@ -296,27 +534,27 @@ export const en: Translations = {
     items: [
       {
         q: "Which desktop environments and file managers are supported?",
-        a: "KDE Plasma (Dolphin), GNOME (Nautilus), Cinnamon (Nemo), and XFCE (Thunar) are fully supported out of the box. Any manager supporting standard FreeDesktop actions can easily be configured.",
+        a: "KDE Plasma (Dolphin, including an optional native KF6 plugin), GNOME (Nautilus with nautilus-python cascading menus), Cinnamon (Nemo), and XFCE (Thunar) are supported out of the box.",
       },
       {
         q: "Does Konvert require internet connectivity or collect telemetry?",
-        a: "No. All file conversions are 100% local and offline with zero background telemetry or analytics (the network is accessed only if you explicitly run konvert --check-update).",
+        a: "No. All file conversions—including offline QR decoding and subtitle parsing—run 100% locally with zero telemetry or analytics (the network is accessed only if you explicitly run konvert --check-update).",
       },
       {
         q: "Does Konvert consume RAM or CPU in the background?",
-        a: "0 MB. Konvert does not run a background daemon or service. It spawns only when you click a conversion action from the file manager, executes the task, and exits immediately.",
+        a: "0 MB by default. Konvert runs no background daemon or systemd service. It spawns on demand from your file manager or CLI and exits immediately. Watch mode (--watch) is strictly opt-in.",
       },
       {
         q: "Do I need to install FFmpeg or ImageMagick manually?",
-        a: "The installation scripts and distribution packages inspect your system for required engines. If an engine is missing, recommendations to install it via your distro's package manager are provided.",
+        a: "Distro packages declare dependencies automatically. Run konvert --doctor at any time to verify ffmpeg, ImageMagick, libjxl, Ghostscript, Poppler, qpdf, LibreOffice, and GPU acceleration.",
       },
       {
         q: "Can I convert multiple files simultaneously (batch processing)?",
-        a: "Yes. Selecting multiple files in your file manager and choosing a format triggers multi-threaded conversion using Rust's Rayon pool, processing items in parallel.",
+        a: "Yes. Selecting multiple files triggers multi-threaded Rayon conversion, and you can also collect files across different folders using --batch-add and --batch-open or convert mixed media types in one pass.",
       },
       {
         q: "Is there support for Windows or macOS?",
-        a: "Konvert is intentionally architected specifically for the Linux desktop (KDE ServiceMenus, Nautilus scripts, Nemo actions, Thunar UCA). Our dedication is to provide a premier Linux experience.",
+        a: "Konvert is intentionally architected specifically for the Linux desktop (KDE KF6/ServiceMenus, Nautilus extensions, Nemo actions, Thunar UCA). Our focus is delivering a premier native Linux experience.",
       },
     ],
   },
@@ -325,14 +563,16 @@ export const en: Translations = {
     copyright: "2026 Konvert Project. Free software under GPL-3.0-or-later.",
     navTitle: "NAVIGATION",
     devTitle: "SOURCE & DEVELOPER",
-    standards: "Build with Rust for Open-Source Community <3",
+    standards: "Built with Rust for the Open-Source Community <3",
     chips: ["RUST", "OFFLINE", "OPEN SOURCE", "GPLv3"],
     links: [
-      { href: "#neden", label: "Why Konvert" },
-      { href: "#metrikler", label: "Trust & Speed" },
-      { href: "#formatlar", label: "Formats" },
-      { href: "#kurulum", label: "Install" },
-      { href: "#sss", label: "FAQ" },
+      { href: "/#neden", label: "Why Konvert" },
+      { href: "/#metrikler", label: "Trust & Speed" },
+      { href: "/#formatlar", label: "Formats" },
+      { href: "/#yenilikler", label: "What's New" },
+      { href: "/roadmap", label: "Roadmap" },
+      { href: "/#kurulum", label: "Install" },
+      { href: "/#sss", label: "FAQ" },
       { href: "https://github.com/enesehs/konvert", label: "GitHub" },
     ],
   },

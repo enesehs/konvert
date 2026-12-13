@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Check, Copy } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export function CodeBlock({
   label,
@@ -14,6 +15,7 @@ export function CodeBlock({
   caption?: string;
   children?: React.ReactNode;
 }) {
+  const { t } = useI18n();
   const [copied, setCopied] = React.useState(false);
 
   const copy = async () => {
@@ -51,7 +53,7 @@ export function CodeBlock({
         <button
           type="button"
           onClick={copy}
-          aria-label={`${label} içeriğini kopyala`}
+          aria-label={t.nav.copyContentTemplate.replace("{label}", label)}
           className="inline-flex h-8 w-8 items-center justify-center text-[var(--term-cmt)] transition-colors hover:text-white"
         >
           {copied ? (

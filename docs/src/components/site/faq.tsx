@@ -19,7 +19,7 @@ export function Faq() {
         <Reveal>
           <div className="max-w-[720px]">
             <p className="font-mono text-[11px] font-semibold tracking-widest text-brand-strong uppercase">
-              05 / {t.faq.badge}
+              06 / {t.faq.badge}
             </p>
             <h2 className="mt-3 font-heading font-heading-expanded text-[1.95rem] font-bold tracking-tight text-foreground sm:text-[2.35rem]">
               {t.faq.title}

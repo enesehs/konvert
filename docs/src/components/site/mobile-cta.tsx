@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Terminal, X } from "lucide-react";
 import { LogoMark } from "./logo-mark";
 import { cn } from "@/lib/utils";
@@ -39,13 +40,13 @@ export function MobileCta() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <a
-            href="#kurulum"
+          <Link
+            href="/#kurulum"
             className="inline-flex h-8 items-center gap-1.5 bg-brand px-3 font-mono text-[11.5px] font-semibold text-primary-foreground transition-colors hover:bg-brand-strong"
           >
             <Terminal className="h-3 w-3" aria-hidden="true" />
             {t.mobileCta.download}
-          </a>
+          </Link>
           <button
             type="button"
             aria-label={t.mobileCta.dismiss}
