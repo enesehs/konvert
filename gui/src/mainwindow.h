@@ -128,4 +128,6 @@ private:
     QTimer *m_reloadGuardTimer = nullptr;
     QFileSystemWatcher *m_configWatcher = nullptr;
     bool m_isSavingConfig = false;
+    bool m_isClosing = false;
+    quint64 m_saveGeneration = 0;
 };
