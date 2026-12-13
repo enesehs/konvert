@@ -2,6 +2,8 @@ use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::converter::OutputPolicy;
+
 pub fn is_supported_audio_target(target: &str) -> bool {
     matches!(
         target.to_lowercase().as_str(),
@@ -10,12 +12,8 @@ pub fn is_supported_audio_target(target: &str) -> bool {
 }
 
 fn build_audio_to_video_command(input_path: &Path, output_path: &Path) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-filter_complex")
         .arg("[0:a]showwaves=s=1280x720:mode=line:colors=0x3daee9[v]")
@@ -42,11 +40,23 @@ pub fn convert_audio_to_video(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
-    let output_path = crate::converter::claim_output_path(crate::converter::determine_output_path(
-        input_path,
-        "mp4",
-        custom_output_dir,
-    ));
+    convert_audio_to_video_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn convert_audio_to_video_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_output_path_with_policy(
+            input_path,
+            "mp4",
+            custom_output_dir,
+            policy,
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -55,7 +65,7 @@ pub fn convert_audio_to_video(
     crate::converter::video::run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None)
         .with_context(|| crate::i18n::t("err_audio_to_video"))?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn parse_audio_bitrate_kbps(raw: &str, default_kbps: u32) -> u32 {
@@ -91,12 +101,8 @@ fn build_convert_audio_command(
     target: &str,
     bitrate: Option<&str>,
 ) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-vn"); // Gömülü kapak resimlerini yoksay (ses codec hatalarını önler)
 
@@ -162,12 +168,32 @@ pub fn convert_audio(
     bitrate: Option<&str>,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
-    let target = target_ext.to_lowercase();
-    let output_path = crate::converter::claim_output_path(crate::converter::determine_output_path(
+    convert_audio_with_policy(
         input_path,
-        &target,
+        target_ext,
+        bitrate,
         custom_output_dir,
-    ));
+        OutputPolicy::default(),
+    )
+}
+
+pub fn convert_audio_with_policy(
+    input_path: &Path,
+    target_ext: &str,
+    bitrate: Option<&str>,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    let target = target_ext.to_lowercase();
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_output_path_with_policy(
+            input_path,
+            &target,
+            custom_output_dir,
+            policy,
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -183,16 +209,12 @@ pub fn convert_audio(
         },
     )?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn build_strip_audio_metadata_command(input_path: &Path, output_path: &Path, ext: &str) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-vn")
         .arg("-map_metadata")
@@ -214,18 +236,28 @@ pub fn strip_audio_metadata(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    strip_audio_metadata_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn strip_audio_metadata_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("mp3")
         .to_lowercase();
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "clean",
             &ext,
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -234,16 +266,12 @@ pub fn strip_audio_metadata(
     crate::converter::video::run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None)
         .with_context(|| crate::i18n::t("err_audio_strip_metadata"))?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn build_normalize_audio_command(input_path: &Path, output_path: &Path, ext: &str) -> Command {
-    let safe_input = crate::converter::sanitize_cli_path(input_path);
-    let mut cmd = Command::new("ffmpeg");
-    cmd.arg("-y")
-        .args(["-protocol_whitelist", "file,pipe", "-i"])
-        .arg(safe_input)
-        .arg("-threads")
+    let mut cmd = crate::converter::ffmpeg_cmd(input_path);
+    cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .arg("-vn")
         .arg("-af")
@@ -287,18 +315,28 @@ fn build_normalize_audio_command(input_path: &Path, output_path: &Path, ext: &st
 /// Normalizes audio loudness using FFmpeg EBU R128 (`loudnorm=I=-16:TP=-1.5:LRA=11`)
 /// into `<stem>_normalized.<ext>`.
 pub fn normalize_audio(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    normalize_audio_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn normalize_audio_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("mp3")
         .to_lowercase();
-    let output_path =
-        crate::converter::claim_output_path(crate::converter::determine_suffixed_output_path(
+    let output_path = crate::converter::claim_output_path_with_policy(
+        crate::converter::determine_suffixed_output_path(
             input_path,
             "normalized",
             &ext,
             custom_output_dir,
-        ));
+        ),
+        policy,
+    )?;
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -314,7 +352,7 @@ pub fn normalize_audio(input_path: &Path, custom_output_dir: Option<&Path>) -> R
         },
     )?;
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 #[cfg(test)]
@@ -374,11 +412,13 @@ mod tests {
 
         // Verify NamingMode::Append on audio conversion
         {
-            let _g = crate::converter::enter_output_policy(crate::converter::OutputPolicy {
+            let policy = OutputPolicy {
                 naming: crate::converter::NamingMode::Append,
                 ..Default::default()
-            });
-            let appended = convert_audio(&src_wav, "opus", Some("96k"), Some(&dir)).unwrap();
+            };
+            let appended =
+                convert_audio_with_policy(&src_wav, "opus", Some("96k"), Some(&dir), policy)
+                    .unwrap();
             assert_eq!(
                 appended.file_name().and_then(|n| n.to_str()),
                 Some("tone.wav.opus")

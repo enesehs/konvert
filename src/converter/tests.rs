@@ -217,15 +217,18 @@ fn test_next_free_path() {
     let mut taken: HashSet<PathBuf> = HashSet::new();
     let candidate = Path::new("/tmp/photo.webp");
 
-    assert_eq!(next_free_path(candidate, |p| taken.contains(p)), candidate);
+    assert_eq!(
+        next_free_path(candidate, |p| taken.contains(p)).unwrap(),
+        candidate
+    );
     taken.insert(candidate.to_path_buf());
     assert_eq!(
-        next_free_path(candidate, |p| taken.contains(p)),
+        next_free_path(candidate, |p| taken.contains(p)).unwrap(),
         PathBuf::from("/tmp/photo_2.webp")
     );
     taken.insert(PathBuf::from("/tmp/photo_2.webp"));
     assert_eq!(
-        next_free_path(candidate, |p| taken.contains(p)),
+        next_free_path(candidate, |p| taken.contains(p)).unwrap(),
         PathBuf::from("/tmp/photo_3.webp")
     );
 
@@ -234,7 +237,7 @@ fn test_next_free_path() {
     taken.clear();
     taken.insert(dir.to_path_buf());
     assert_eq!(
-        next_free_path(dir, |p| taken.contains(p)),
+        next_free_path(dir, |p| taken.contains(p)).unwrap(),
         PathBuf::from("/tmp/photo_frames_2")
     );
 }
@@ -260,21 +263,21 @@ fn test_claim_output_path_avoids_existing_files_unless_forced() {
     std::fs::write(&candidate, b"old").unwrap();
 
     {
-        let _g = enter_output_policy(OutputPolicy {
+        let policy = OutputPolicy {
             force: false,
             ..Default::default()
-        });
-        let claimed = claim_output_path(candidate.clone());
+        };
+        let claimed = claim_output_path_with_policy(candidate.clone(), policy).unwrap();
         assert_ne!(claimed, candidate, "existing file must not be overwritten");
         assert!(claimed.to_string_lossy().contains("_2"));
     }
 
     {
-        let _g = enter_output_policy(OutputPolicy {
+        let policy = OutputPolicy {
             force: true,
             ..Default::default()
-        });
-        let forced = claim_output_path(candidate.clone());
+        };
+        let forced = claim_output_path_with_policy(candidate.clone(), policy).unwrap();
         assert_eq!(forced, candidate, "--force should overwrite existing file");
     }
 
@@ -288,13 +291,13 @@ fn test_pending_output_creates_backup_when_enabled() {
     std::fs::write(&target, b"original content").unwrap();
 
     {
-        let _g = enter_output_policy(OutputPolicy {
+        let policy = OutputPolicy {
             backup: true,
             ..Default::default()
-        });
+        };
         let pending = PendingOutput::new(&target);
         std::fs::write(pending.path(), b"new content").unwrap();
-        let committed = pending.commit().unwrap();
+        let committed = pending.commit_with_policy(policy).unwrap();
         assert_eq!(committed, target);
     }
 
@@ -313,8 +316,8 @@ fn test_pending_output_creates_backup_when_enabled() {
 fn test_claim_output_path_is_unique_within_process() {
     let dir = unique_test_dir("claim");
     let base = dir.join("sample.webp");
-    let first = claim_output_path(base.clone());
-    let second = claim_output_path(base.clone());
+    let first = claim_output_path(base.clone()).unwrap();
+    let second = claim_output_path(base.clone()).unwrap();
     assert_ne!(first, second);
     assert!(second.to_string_lossy().contains("_2"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -650,10 +653,10 @@ fn test_expand_files_recursive_matches_docs_and_gif_av1() {
 fn test_reset_claimed_outputs_clears_state() {
     let dir = unique_test_dir("reset_claim");
     let path = dir.join("unique_test.webp");
-    assert_eq!(claim_output_path(path.clone()), path);
-    assert_ne!(claim_output_path(path.clone()), path);
+    assert_eq!(claim_output_path(path.clone()).unwrap(), path);
+    assert_ne!(claim_output_path(path.clone()).unwrap(), path);
     reset_claimed_outputs();
-    assert_eq!(claim_output_path(path.clone()), path);
+    assert_eq!(claim_output_path(path.clone()).unwrap(), path);
     reset_claimed_outputs();
     let _ = fs::remove_dir_all(&dir);
 }

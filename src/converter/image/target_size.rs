@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    claim_output_path, determine_suffixed_output_path, ensure_parent_dir,
+    OutputPolicy, claim_output_path_with_policy, determine_suffixed_output_path, ensure_parent_dir,
     imagemagick_first_frame_arg,
 };
 
@@ -11,6 +11,20 @@ pub fn compress_image_to_size(
     input_path: &Path,
     target_bytes: u64,
     custom_output_dir: Option<&Path>,
+) -> Result<PathBuf> {
+    compress_image_to_size_with_policy(
+        input_path,
+        target_bytes,
+        custom_output_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn compress_image_to_size_with_policy(
+    input_path: &Path,
+    target_bytes: u64,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
 ) -> Result<PathBuf> {
     if target_bytes == 0 {
         bail!("{}", crate::i18n::t("err_target_size_zero"));
@@ -57,12 +71,10 @@ pub fn compress_image_to_size(
         bytes if bytes == 25 * 1024 * 1024 => "25mb",
         _ => "target",
     };
-    let output_path = claim_output_path(determine_suffixed_output_path(
-        input_path,
-        suffix,
-        target_ext,
-        custom_output_dir,
-    ));
+    let output_path = claim_output_path_with_policy(
+        determine_suffixed_output_path(input_path, suffix, target_ext, custom_output_dir),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     let pending = crate::converter::PendingOutput::new(&output_path);
@@ -129,7 +141,7 @@ pub fn compress_image_to_size(
         if let Some(len) = len_opt
             && len <= target_bytes
         {
-            return pending.commit();
+            return pending.commit_with_policy(policy);
         }
     }
 
@@ -143,7 +155,7 @@ pub fn compress_image_to_size(
         if let Some(len) = high_opt
             && len <= target_bytes
         {
-            return pending.commit();
+            return pending.commit_with_policy(policy);
         }
         let low_opt = try_encode(scale, Some(35), None);
         if crate::process::is_job_cancelled() {
@@ -177,7 +189,7 @@ pub fn compress_image_to_size(
                 }
             }
             if fs::metadata(pending.path()).is_ok_and(|m| m.len() <= target_bytes) {
-                return pending.commit();
+                return pending.commit_with_policy(policy);
             }
         }
     }

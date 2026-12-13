@@ -1,6 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HwAccel {
@@ -13,9 +16,50 @@ pub enum HwAccel {
 static DETECTED_HWACCEL: std::sync::OnceLock<HwAccel> = std::sync::OnceLock::new();
 static DETECTED_NVENC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 static DETECTED_VAAPI_NODE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
-static DETECTED_VP9_VAAPI: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+static DETECTED_VP9_VAAPI_NODE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
 static DETECTED_AV1_NVENC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-static DETECTED_AV1_VAAPI: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+static DETECTED_AV1_VAAPI_NODE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+
+pub(super) fn run_probe_with_timeout(cmd: &mut Command, timeout: Duration) -> bool {
+    let mut child = match cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(_) => return false,
+    };
+
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => {
+                let now = Instant::now();
+                if now >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return false;
+                }
+                let remaining = deadline.saturating_duration_since(now);
+                std::thread::sleep(remaining.min(Duration::from_millis(20)));
+            }
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
+}
+
+pub(super) fn find_vaapi_node_with(
+    nodes: &[PathBuf],
+    mut probe: impl FnMut(&Path) -> bool,
+) -> Option<PathBuf> {
+    nodes.iter().find(|node| probe(node)).cloned()
+}
 
 fn probe_nvenc_encoder(encoder: &str) -> bool {
     let has_nvidia = Path::new("/dev/nvidia0").exists()
@@ -24,25 +68,22 @@ fn probe_nvenc_encoder(encoder: &str) -> bool {
     if !has_nvidia {
         return false;
     }
-    let status = Command::new("ffmpeg")
-        .args([
-            "-nostdin",
-            "-loglevel",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            "color=c=black:s=256x256:d=0.04",
-            "-c:v",
-            encoder,
-            "-f",
-            "null",
-            "-",
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    matches!(status, Ok(s) if s.success())
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args([
+        "-nostdin",
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=black:s=256x256:d=0.04",
+        "-c:v",
+        encoder,
+        "-f",
+        "null",
+        "-",
+    ]);
+    run_probe_with_timeout(&mut cmd, PROBE_TIMEOUT)
 }
 
 fn collect_dri_render_nodes() -> Vec<PathBuf> {
@@ -79,10 +120,8 @@ fn probe_vaapi_encoder_on_node(node: &Path, encoder: &str, extra_args: &[&str]) 
             encoder,
         ])
         .args(extra_args)
-        .args(["-f", "null", "-"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    matches!(cmd.status(), Ok(s) if s.success())
+        .args(["-f", "null", "-"]);
+    run_probe_with_timeout(&mut cmd, PROBE_TIMEOUT)
 }
 
 pub fn probe_nvenc() -> bool {
@@ -96,9 +135,10 @@ pub fn probe_av1_nvenc() -> bool {
 pub fn probe_vaapi_device() -> Option<&'static Path> {
     DETECTED_VAAPI_NODE
         .get_or_init(|| {
-            collect_dri_render_nodes()
-                .into_iter()
-                .find(|node| probe_vaapi_encoder_on_node(node, "h264_vaapi", &[]))
+            let nodes = collect_dri_render_nodes();
+            find_vaapi_node_with(&nodes, |node| {
+                probe_vaapi_encoder_on_node(node, "h264_vaapi", &[])
+            })
         })
         .as_deref()
 }
@@ -107,30 +147,42 @@ pub fn probe_vaapi() -> bool {
     probe_vaapi_device().is_some()
 }
 
+pub fn probe_vp9_vaapi_device() -> Option<&'static Path> {
+    DETECTED_VP9_VAAPI_NODE
+        .get_or_init(|| {
+            let nodes = collect_dri_render_nodes();
+            find_vaapi_node_with(&nodes, |node| {
+                probe_vaapi_encoder_on_node(
+                    node,
+                    "vp9_vaapi",
+                    &["-rc_mode", "CQP", "-global_quality", "128"],
+                )
+            })
+        })
+        .as_deref()
+}
+
 pub fn probe_vp9_vaapi() -> bool {
-    *DETECTED_VP9_VAAPI.get_or_init(|| {
-        let Some(node) = probe_vaapi_device() else {
-            return false;
-        };
-        probe_vaapi_encoder_on_node(
-            node,
-            "vp9_vaapi",
-            &["-rc_mode", "CQP", "-global_quality", "128"],
-        )
-    })
+    probe_vp9_vaapi_device().is_some()
+}
+
+pub fn probe_av1_vaapi_device() -> Option<&'static Path> {
+    DETECTED_AV1_VAAPI_NODE
+        .get_or_init(|| {
+            let nodes = collect_dri_render_nodes();
+            find_vaapi_node_with(&nodes, |node| {
+                probe_vaapi_encoder_on_node(
+                    node,
+                    "av1_vaapi",
+                    &["-rc_mode", "CQP", "-global_quality", "128"],
+                )
+            })
+        })
+        .as_deref()
 }
 
 pub fn probe_av1_vaapi() -> bool {
-    *DETECTED_AV1_VAAPI.get_or_init(|| {
-        let Some(node) = probe_vaapi_device() else {
-            return false;
-        };
-        probe_vaapi_encoder_on_node(
-            node,
-            "av1_vaapi",
-            &["-rc_mode", "CQP", "-global_quality", "128"],
-        )
-    })
+    probe_av1_vaapi_device().is_some()
 }
 
 pub fn detect_hardware_acceleration() -> HwAccel {
@@ -217,5 +269,55 @@ pub fn resolve_hwaccel(mode_opt: Option<&str>) -> HwAccel {
         Some("none") | Some("cpu") => HwAccel::None,
         Some("auto") | None | Some("") => detect_hardware_acceleration(),
         _ => detect_hardware_acceleration(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_run_probe_with_timeout_kills_hanging_process() {
+        let mut sleep_cmd = Command::new("sleep");
+        sleep_cmd.arg("10");
+        let start = Instant::now();
+        let ok = run_probe_with_timeout(&mut sleep_cmd, Duration::from_millis(80));
+        let elapsed = start.elapsed();
+        assert!(!ok, "timed-out probe must return false");
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "timed-out probe must kill child promptly (took {:?})",
+            elapsed
+        );
+    }
+
+    #[test]
+    fn test_run_probe_with_timeout_success_and_failure() {
+        let mut ok_cmd = Command::new("true");
+        assert!(run_probe_with_timeout(&mut ok_cmd, Duration::from_secs(2)));
+
+        let mut fail_cmd = Command::new("false");
+        assert!(!run_probe_with_timeout(
+            &mut fail_cmd,
+            Duration::from_secs(2)
+        ));
+    }
+
+    #[test]
+    fn test_find_vaapi_node_probes_all_nodes_for_multi_gpu_vp9_av1() {
+        let nodes = vec![
+            PathBuf::from("/dev/dri/renderD128"),
+            PathBuf::from("/dev/dri/renderD129"),
+            PathBuf::from("/dev/dri/renderD130"),
+        ];
+
+        // First node supports h264_vaapi, second supports vp9_vaapi, third supports av1_vaapi.
+        let h264_node = find_vaapi_node_with(&nodes, |n| n.ends_with("renderD128"));
+        let vp9_node = find_vaapi_node_with(&nodes, |n| n.ends_with("renderD129"));
+        let av1_node = find_vaapi_node_with(&nodes, |n| n.ends_with("renderD130"));
+
+        assert_eq!(h264_node, Some(PathBuf::from("/dev/dri/renderD128")));
+        assert_eq!(vp9_node, Some(PathBuf::from("/dev/dri/renderD129")));
+        assert_eq!(av1_node, Some(PathBuf::from("/dev/dri/renderD130")));
     }
 }

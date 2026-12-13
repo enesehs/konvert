@@ -5,7 +5,7 @@ use crate::converter::{self, ConvertOptions};
 use crate::history::{self, HistoryEntry, add_history_entry, format_bytes};
 use crate::i18n::t;
 use crate::notification::{JobProgressUpdate, Notifier};
-use crate::process::{remove_pid_lock, write_pid_lock};
+use crate::process::{PidLockGuard, remove_pid_lock};
 
 use super::{
     WorkerProgressMsg, calculate_savings_pct, calculate_savings_str, format_action_headline,
@@ -56,7 +56,7 @@ pub fn run_merge_pdf(
         bail!("{}", t("err_no_merge_files"));
     }
 
-    write_pid_lock();
+    let _pid_guard = PidLockGuard::acquire();
     let orig_bytes: u64 = files
         .iter()
         .map(|f| f.metadata().map(|m| m.len()).unwrap_or(0))
@@ -214,9 +214,16 @@ pub fn run_dry_run(files: &[PathBuf], opts: &ConvertOptions, force: bool) -> Res
             Ok((predicted, exists_on_disk)) => {
                 let intra_conflict = planned_outputs.contains(&predicted);
                 let resolved = if intra_conflict {
-                    converter::next_free_path(&predicted, |p| {
+                    match converter::next_free_path(&predicted, |p| {
                         planned_outputs.contains(p) || (!force && p.exists())
-                    })
+                    }) {
+                        Ok(p) => p,
+                        Err(err) => {
+                            println!("  {:2}. {} -> [Error: {}]", i + 1, file.display(), err);
+                            errors += 1;
+                            continue;
+                        }
+                    }
                 } else {
                     predicted.clone()
                 };

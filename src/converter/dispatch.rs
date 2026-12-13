@@ -6,11 +6,11 @@ use std::sync::Mutex;
 
 use super::{
     BatchResult, ConvertOptions, ConvertOutcome, OutputPolicy, SkipReason, TargetAction, audio,
-    determine_output_path_with_naming, determine_suffixed_output_path, document,
-    enter_output_policy, get_output_dir, image, is_audio_ext, is_image_ext, is_subtitle_ext,
-    is_supported_subtitle_target, is_video_ext, next_free_path, paths_refer_to_same_target,
-    reset_claimed_outputs, restore_clean_name_after_trash, sanitize_cli_path, set_job_count,
-    should_skip_same_ext, trash_original_after_success, video,
+    determine_output_path_with_naming, determine_suffixed_output_path, document, get_output_dir,
+    image, is_audio_ext, is_image_ext, is_subtitle_ext, is_supported_subtitle_target, is_video_ext,
+    next_free_path, paths_refer_to_same_target, reset_claimed_outputs,
+    restore_clean_name_after_trash, sanitize_cli_path, set_job_count, should_skip_same_ext,
+    trash_original_after_success, video,
 };
 
 fn parse_action_and_jxl_lossless(target: &str) -> Result<(TargetAction, bool)> {
@@ -166,7 +166,7 @@ pub fn plan_output_path(
 
     let exists = candidate.exists();
     let final_path = if !force && exists {
-        next_free_path(&candidate, |p| p.exists())
+        next_free_path(&candidate, |p| p.exists())?
     } else {
         candidate
     };
@@ -446,7 +446,7 @@ pub fn convert_single_outcome_with_progress<F>(
 where
     F: FnMut(i32, &str),
 {
-    let _policy_guard = enter_output_policy(opts.output_policy());
+    let policy = opts.output_policy();
     crate::process::wait_if_paused_or_cancelled()?;
 
     let sanitized_input = sanitize_cli_path(input_path);
@@ -494,46 +494,46 @@ where
     let result = match action {
         TargetAction::StripMetadata => {
             if is_image_ext(&ext) {
-                image::strip_metadata(input_path, out_dir)
+                image::strip_metadata_with_policy(input_path, out_dir, policy)
             } else if is_video_ext(&ext) {
-                video::strip_video_metadata(input_path, out_dir)
+                video::strip_video_metadata_with_policy(input_path, out_dir, policy)
             } else if is_audio_ext(&ext) {
-                audio::strip_audio_metadata(input_path, out_dir)
+                audio::strip_audio_metadata_with_policy(input_path, out_dir, policy)
             } else {
                 bail!("{}: .{}", crate::i18n::t("err_unsupported_strip_meta"), ext)
             }
         }
         TargetAction::Resize(ref spec) => {
             if is_image_ext(&ext) {
-                image::resize_image(input_path, spec, out_dir)
+                image::resize_image_with_policy(input_path, spec, out_dir, policy)
             } else {
                 bail!("{}: .{}", crate::i18n::t("err_unsupported_resize"), ext)
             }
         }
         TargetAction::Rotate(angle) => {
             if is_image_ext(&ext) {
-                image::rotate_image(input_path, angle, out_dir)
+                image::rotate_image_with_policy(input_path, angle, out_dir, policy)
             } else {
                 bail!("Rotation is only supported for image files: .{}", ext)
             }
         }
         TargetAction::Flip(axis) => {
             if is_image_ext(&ext) {
-                image::flip_image(input_path, axis, out_dir)
+                image::flip_image_with_policy(input_path, axis, out_dir, policy)
             } else {
                 bail!("Flipping is only supported for image files: .{}", ext)
             }
         }
         TargetAction::SplitPdf => {
             if ext == "pdf" {
-                document::split_pdf_pages(input_path, out_dir)
+                document::split_pdf_pages_with_policy(input_path, out_dir, policy)
             } else {
                 bail!("PDF split requires a .pdf file: .{}", ext)
             }
         }
         TargetAction::PdfPages(ref spec) => {
             if ext == "pdf" {
-                document::reorder_pdf_pages(input_path, spec, out_dir)
+                document::reorder_pdf_pages_with_policy(input_path, spec, out_dir, policy)
             } else {
                 bail!("PDF page selection requires a .pdf file: .{}", ext)
             }
@@ -547,7 +547,7 @@ where
         }
         TargetAction::NormalizeAudio => {
             if is_audio_ext(&ext) {
-                audio::normalize_audio(input_path, out_dir)
+                audio::normalize_audio_with_policy(input_path, out_dir, policy)
             } else {
                 bail!(
                     "Audio loudness normalization requires an audio file: .{}",
@@ -557,23 +557,29 @@ where
         }
         TargetAction::RemoveAudio => {
             if is_video_ext(&ext) {
-                video::remove_audio(input_path, out_dir)
+                video::remove_audio_with_policy(input_path, out_dir, policy)
             } else {
                 bail!("Removing audio requires a video file: .{}", ext)
             }
         }
         TargetAction::Compress => {
             if is_video_ext(&ext) {
-                video::compress_video_with_progress(
+                video::compress_video_with_progress_and_policy(
                     input_path,
                     out_dir,
                     opts.hwaccel.as_deref(),
+                    policy,
                     Some(&mut on_progress),
                 )
             } else if is_image_ext(&ext) {
-                image::compress_image(input_path, opts.quality, out_dir)
+                image::compress_image_with_policy(input_path, opts.quality, out_dir, policy)
             } else if ext == "pdf" {
-                document::compress_pdf_with_options(input_path, out_dir, opts.skip_if_larger)
+                document::compress_pdf_with_options_and_policy(
+                    input_path,
+                    out_dir,
+                    opts.skip_if_larger,
+                    policy,
+                )
             } else {
                 bail!(
                     "{}: .{}",
@@ -584,17 +590,23 @@ where
         }
         TargetAction::TargetSize(target_bytes) => {
             if is_video_ext(&ext) {
-                video::compress_video_to_size_with_progress(
+                video::compress_video_to_size_with_progress_and_policy(
                     input_path,
                     target_bytes,
                     out_dir,
                     opts.hwaccel.as_deref(),
+                    policy,
                     Some(&mut on_progress),
                 )
             } else if is_image_ext(&ext) {
-                image::compress_image_to_size(input_path, target_bytes, out_dir)
+                image::compress_image_to_size_with_policy(input_path, target_bytes, out_dir, policy)
             } else if ext == "pdf" {
-                document::compress_pdf_to_size(input_path, target_bytes, out_dir)
+                document::compress_pdf_to_size_with_policy(
+                    input_path,
+                    target_bytes,
+                    out_dir,
+                    policy,
+                )
             } else {
                 bail!(
                     "{}: .{}",
@@ -605,16 +617,16 @@ where
         }
         TargetAction::WebOpt => {
             if is_video_ext(&ext) {
-                video::web_optimize_video(input_path, out_dir)
+                video::web_optimize_video_with_policy(input_path, out_dir, policy)
             } else if is_image_ext(&ext) {
-                image::web_optimize_image(input_path, out_dir)
+                image::web_optimize_image_with_policy(input_path, out_dir, policy)
             } else {
                 bail!("{}: .{}", crate::i18n::t("err_unsupported_web_opt"), ext)
             }
         }
         TargetAction::ExtractAudio => {
             if is_video_ext(&ext) {
-                video::extract_audio(input_path, out_dir)
+                video::extract_audio_with_policy(input_path, out_dir, policy)
             } else {
                 bail!(
                     "{}: .{}",
@@ -625,7 +637,7 @@ where
         }
         TargetAction::Frames => {
             if is_video_ext(&ext) {
-                video::extract_frames(input_path, out_dir)
+                video::extract_frames_with_policy(input_path, out_dir, policy)
             } else {
                 bail!(
                     "{}: .{}",
@@ -636,11 +648,12 @@ where
         }
         TargetAction::Gif => {
             if is_video_ext(&ext) {
-                video::convert_to_gif_with_progress(
+                video::convert_to_gif_with_progress_and_policy(
                     input_path,
                     out_dir,
                     opts.gif_duration,
                     opts.gif_fps,
+                    policy,
                     Some(&mut on_progress),
                 )
             } else {
@@ -653,7 +666,7 @@ where
         }
         TargetAction::AudioToVideo => {
             if is_audio_ext(&ext) {
-                audio::convert_audio_to_video(input_path, out_dir)
+                audio::convert_audio_to_video_with_policy(input_path, out_dir, policy)
             } else {
                 bail!(
                     "{}: .{}",
@@ -665,33 +678,35 @@ where
         TargetAction::Convert(ref target_fmt) => {
             if ext == "pdf" && (target_fmt == "png" || target_fmt == "jpg" || target_fmt == "jpeg")
             {
-                document::convert_pdf_to_images(
+                document::convert_pdf_to_images_with_policy(
                     input_path,
                     target_fmt,
                     opts.dpi.unwrap_or(300),
                     opts.max_pages,
                     out_dir,
+                    policy,
                 )
             } else if ext == "udf" {
-                document::convert_udf(input_path, target_fmt, out_dir)
+                document::convert_udf_with_policy(input_path, target_fmt, out_dir, policy)
             } else if ext == "docx" {
-                document::convert_docx(input_path, target_fmt, out_dir)
+                document::convert_docx_with_policy(input_path, target_fmt, out_dir, policy)
             } else if is_subtitle_ext(&ext) && is_supported_subtitle_target(target_fmt) {
-                document::convert_subtitle(input_path, target_fmt, out_dir)
+                document::convert_subtitle_with_policy(input_path, target_fmt, out_dir, policy)
             } else if is_image_ext(&ext) && target_fmt == "pdf" {
-                image::image_to_pdf(input_path, out_dir)
+                image::image_to_pdf_with_policy(input_path, out_dir, policy)
             } else if is_image_ext(&ext) && image::is_supported_image_target(target_fmt) {
-                image::convert_image(
+                image::convert_image_with_policy(
                     input_path,
                     target_fmt,
                     opts.quality,
                     opts.image_lossless || jxl_lossless_target,
                     out_dir,
+                    policy,
                 )
             } else if (is_video_ext(&ext) || ext == "gif")
                 && video::is_supported_video_target(target_fmt)
             {
-                video::convert_video_with_progress(
+                video::convert_video_with_progress_and_policy(
                     input_path,
                     target_fmt,
                     opts.crf,
@@ -699,13 +714,26 @@ where
                     opts.video_lossless,
                     opts.hwaccel.as_deref(),
                     out_dir,
+                    policy,
                     Some(&mut on_progress),
                 )
             } else if is_video_ext(&ext) && audio::is_supported_audio_target(target_fmt) {
                 // Videodan doğrudan ses çıkarma (ör. `-t mp3 video.mp4`).
-                audio::convert_audio(input_path, target_fmt, opts.bitrate.as_deref(), out_dir)
+                audio::convert_audio_with_policy(
+                    input_path,
+                    target_fmt,
+                    opts.bitrate.as_deref(),
+                    out_dir,
+                    policy,
+                )
             } else if is_audio_ext(&ext) && audio::is_supported_audio_target(target_fmt) {
-                audio::convert_audio(input_path, target_fmt, opts.bitrate.as_deref(), out_dir)
+                audio::convert_audio_with_policy(
+                    input_path,
+                    target_fmt,
+                    opts.bitrate.as_deref(),
+                    out_dir,
+                    policy,
+                )
             } else {
                 bail!(
                     "{}: .{} -> .{}",
@@ -807,8 +835,7 @@ pub fn merge_images_to_pdf_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
-    let _policy_guard = enter_output_policy(policy);
-    image::merge_images_to_pdf(images, custom_output_dir)
+    image::merge_images_to_pdf_with_policy(images, custom_output_dir, policy)
 }
 
 pub fn convert_batch_with_progress<F>(

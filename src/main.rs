@@ -19,8 +19,8 @@ use konvert::i18n::{self, t};
 use konvert::logger;
 use konvert::notification::Notifier;
 use konvert::process::{
-    list_active_konvert_pids, pause_file_path_for, pause_process, resume_process,
-    terminate_process, write_pid_lock,
+    PidLockGuard, list_active_konvert_pids, pause_file_path_for, pause_process, resume_process,
+    terminate_process,
 };
 use konvert::update::check_for_updates;
 use konvert::watch;
@@ -209,9 +209,11 @@ fn main() -> Result<()> {
     }
 
     if mixed_targets.any_set() || cli.ignore_unsupported {
-        if !cli.dry_run {
-            write_pid_lock();
-        }
+        let _pid_guard = if !cli.dry_run {
+            Some(PidLockGuard::acquire())
+        } else {
+            None
+        };
         return run_mixed_or_filtered_conversion(
             &files,
             &opts,
@@ -225,7 +227,7 @@ fn main() -> Result<()> {
         return run_dry_run(&files, &opts, cli.force);
     }
 
-    write_pid_lock();
+    let _pid_guard = PidLockGuard::acquire();
 
     let orig_total_bytes: u64 = files
         .iter()
@@ -610,25 +612,7 @@ fn try_handle_management_commands(
     }
 
     if cli.list_profiles {
-        println!("Available Conversion Profiles:");
-        println!("\n  Built-in:");
-        println!("    web        - quality: 80, crf: 28, preset: fast, bitrate: 128k, dpi: 150");
-        println!(
-            "    balanced   - quality: 85, crf: 23, preset: medium, bitrate: 192k, dpi: 300 (default)"
-        );
-        println!("    archive    - quality: 95, crf: 18, preset: slow, bitrate: 320k, dpi: 600");
-        println!("    lossless   - image/video lossless: true, crf: 0, bitrate: 320k");
-        println!("\n  Custom (from config.toml):");
-        if config.profiles.is_empty() {
-            println!("    (none saved yet - use --save-profile <name> to create one)");
-        } else {
-            for (name, p) in &config.profiles {
-                println!(
-                    "    {:<10} - quality: {:?}, crf: {:?}, preset: {:?}, bitrate: {:?}, dpi: {:?}",
-                    name, p.quality, p.crf, p.preset, p.bitrate, p.dpi
-                );
-            }
-        }
+        print!("{}", format_profiles_listing(config));
         return Ok(true);
     }
 
@@ -656,6 +640,48 @@ fn try_handle_management_commands(
     }
 
     Ok(false)
+}
+
+fn format_profiles_listing(config: &Config) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(out, "Available Conversion Profiles:");
+    let _ = writeln!(out, "\n  Built-in:");
+    let _ = writeln!(
+        out,
+        "    web        - quality: 80, crf: 28, preset: fast, bitrate: 128k, dpi: 150, lossless: false"
+    );
+    let _ = writeln!(
+        out,
+        "    balanced   - quality: 85, crf: 23, preset: medium, bitrate: 192k, dpi: 300, lossless: false (default)"
+    );
+    let _ = writeln!(
+        out,
+        "    archive    - quality: 95, crf: 18, preset: slow, bitrate: 320k, dpi: 600, lossless: false"
+    );
+    let _ = writeln!(
+        out,
+        "    lossless   - image/video lossless: true, crf: 0, bitrate: 320k"
+    );
+    let _ = writeln!(out, "\n  Custom (from config.toml):");
+    if config.profiles.is_empty() {
+        let _ = writeln!(
+            out,
+            "    (none saved yet - use --save-profile <name> to create one)"
+        );
+    } else {
+        let mut names: Vec<&String> = config.profiles.keys().collect();
+        names.sort();
+        for name in names {
+            let p = &config.profiles[name];
+            let _ = writeln!(
+                out,
+                "    {:<10} - quality: {:?}, crf: {:?}, preset: {:?}, bitrate: {:?}, dpi: {:?}, lossless: {:?}",
+                name, p.quality, p.crf, p.preset, p.bitrate, p.dpi, p.lossless
+            );
+        }
+    }
+    out
 }
 
 fn resolve_output_policy(cli: &Cli, config: &Config) -> Result<converter::OutputPolicy> {
@@ -999,5 +1025,26 @@ mod tests {
         );
         assert!(mixed_opts2.image_lossless);
         assert!(!mixed_opts2.video_lossless);
+    }
+
+    #[test]
+    fn test_format_profiles_listing_shows_lossless_field() {
+        let mut cfg = Config::default();
+        cfg.profiles.insert(
+            "my_arch".to_string(),
+            config::ProfileConfig {
+                quality: Some(92),
+                crf: Some(18),
+                preset: Some("slow".to_string()),
+                bitrate: Some("320k".to_string()),
+                dpi: Some(600),
+                lossless: Some(true),
+            },
+        );
+        let listing = format_profiles_listing(&cfg);
+        assert!(listing.contains("web"));
+        assert!(listing.contains("lossless: false"));
+        assert!(listing.contains("my_arch"));
+        assert!(listing.contains("lossless: Some(true)"));
     }
 }

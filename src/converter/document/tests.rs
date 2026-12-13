@@ -375,16 +375,22 @@ fn test_compress_pdf_with_options_second_pass_cancel_and_failure_never_commit() 
     let expected_out = dir.join("doc_compressed.pdf");
 
     // Case 1: 1st pass grows (>= orig_bytes), 2nd pass is cancelled -> must return JobCancelledError & leave no output
-    let res_cancel = compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
-        if setting.contains("/ebook") {
-            std::fs::write(out, vec![b'B'; 700])?;
-            Ok(())
-        } else {
-            // Simulate gs truncating/writing partial bytes before SIGTERM cancellation
-            std::fs::write(out, b"")?;
-            Err(crate::process::cancelled_error())
-        }
-    });
+    let res_cancel = compress_pdf_with_runner(
+        &src_pdf,
+        Some(&dir),
+        false,
+        crate::converter::OutputPolicy::default(),
+        |_, out, setting| {
+            if setting.contains("/ebook") {
+                std::fs::write(out, vec![b'B'; 700])?;
+                Ok(())
+            } else {
+                // Simulate gs truncating/writing partial bytes before SIGTERM cancellation
+                std::fs::write(out, b"")?;
+                Err(crate::process::cancelled_error())
+            }
+        },
+    );
     assert!(res_cancel.is_err());
     assert!(crate::process::is_cancelled_error(&res_cancel.unwrap_err()));
     assert!(
@@ -393,15 +399,21 @@ fn test_compress_pdf_with_options_second_pass_cancel_and_failure_never_commit() 
     );
 
     // Case 2: 1st pass grows, 2nd pass fails with error -> must return Err & never commit 0-byte/partial output
-    let res_fail = compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
-        if setting.contains("/ebook") {
-            std::fs::write(out, vec![b'B'; 700])?;
-            Ok(())
-        } else {
-            std::fs::write(out, b"partial")?;
-            anyhow::bail!("gs failed");
-        }
-    });
+    let res_fail = compress_pdf_with_runner(
+        &src_pdf,
+        Some(&dir),
+        false,
+        crate::converter::OutputPolicy::default(),
+        |_, out, setting| {
+            if setting.contains("/ebook") {
+                std::fs::write(out, vec![b'B'; 700])?;
+                Ok(())
+            } else {
+                std::fs::write(out, b"partial")?;
+                anyhow::bail!("gs failed");
+            }
+        },
+    );
     assert!(res_fail.is_err());
     assert!(
         !expected_out.exists(),
@@ -409,27 +421,39 @@ fn test_compress_pdf_with_options_second_pass_cancel_and_failure_never_commit() 
     );
 
     // Case 3: 1st pass grows, 2nd pass exits Ok but produces 0 bytes -> must return Err & never commit
-    let res_zero = compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
-        if setting.contains("/ebook") {
-            std::fs::write(out, vec![b'B'; 700])?;
-            Ok(())
-        } else {
-            std::fs::write(out, b"")?;
-            Ok(())
-        }
-    });
+    let res_zero = compress_pdf_with_runner(
+        &src_pdf,
+        Some(&dir),
+        false,
+        crate::converter::OutputPolicy::default(),
+        |_, out, setting| {
+            if setting.contains("/ebook") {
+                std::fs::write(out, vec![b'B'; 700])?;
+                Ok(())
+            } else {
+                std::fs::write(out, b"")?;
+                Ok(())
+            }
+        },
+    );
     assert!(res_zero.is_err());
     assert!(!expected_out.exists(), "0-byte 2nd pass must never commit");
 
     // Case 4: 1st pass grows, 2nd pass succeeds with smaller valid PDF -> commits 2nd pass output
-    let res_ok = compress_pdf_with_runner(&src_pdf, Some(&dir), false, |_, out, setting| {
-        if setting.contains("/ebook") {
-            std::fs::write(out, vec![b'B'; 700])?;
-        } else {
-            std::fs::write(out, vec![b'C'; 250])?;
-        }
-        Ok(())
-    })
+    let res_ok = compress_pdf_with_runner(
+        &src_pdf,
+        Some(&dir),
+        false,
+        crate::converter::OutputPolicy::default(),
+        |_, out, setting| {
+            if setting.contains("/ebook") {
+                std::fs::write(out, vec![b'B'; 700])?;
+            } else {
+                std::fs::write(out, vec![b'C'; 250])?;
+            }
+            Ok(())
+        },
+    )
     .unwrap();
     assert_eq!(std::fs::read(&res_ok).unwrap(), vec![b'C'; 250]);
 
@@ -448,19 +472,29 @@ fn test_compress_pdf_to_size_ignores_zero_byte_output_and_propagates_cancel() {
     std::fs::write(&src_pdf, vec![b'X'; 2000]).unwrap();
     let expected_out = dir.join("big_compressed.pdf");
 
-    let res_zero = compress_pdf_to_size_with_runner(&src_pdf, 1000, Some(&dir), |_, out, _, _| {
-        std::fs::write(out, b"")?;
-        Ok(())
-    });
+    let res_zero = compress_pdf_to_size_with_runner(
+        &src_pdf,
+        1000,
+        Some(&dir),
+        crate::converter::OutputPolicy::default(),
+        |_, out, _, _| {
+            std::fs::write(out, b"")?;
+            Ok(())
+        },
+    );
     assert!(res_zero.is_err());
     assert!(
         !expected_out.exists(),
         "0-byte output must never be committed"
     );
 
-    let res_cancel = compress_pdf_to_size_with_runner(&src_pdf, 1000, Some(&dir), |_, _, _, _| {
-        Err(crate::process::cancelled_error())
-    });
+    let res_cancel = compress_pdf_to_size_with_runner(
+        &src_pdf,
+        1000,
+        Some(&dir),
+        crate::converter::OutputPolicy::default(),
+        |_, _, _, _| Err(crate::process::cancelled_error()),
+    );
     assert!(crate::process::is_cancelled_error(&res_cancel.unwrap_err()));
     assert!(!expected_out.exists());
 
@@ -602,8 +636,15 @@ fn test_pdf_split_and_images_percent_dir_and_atomic_backup_swap() {
     write_minimal_two_page_pdf(&src_pdf);
 
     if crate::deps::command_exists("pdfseparate") {
-        let split_dir =
-            split_pdf_pages_with_tools(&src_pdf, Some(&pct_dir), false, true, false).unwrap();
+        let split_dir = split_pdf_pages_with_tools(
+            &src_pdf,
+            Some(&pct_dir),
+            false,
+            true,
+            false,
+            crate::converter::OutputPolicy::default(),
+        )
+        .unwrap();
         assert!(split_dir.starts_with(&pct_dir));
         let count = std::fs::read_dir(&split_dir)
             .unwrap()
@@ -616,18 +657,19 @@ fn test_pdf_split_and_images_percent_dir_and_atomic_backup_swap() {
     if crate::deps::command_exists("gs") {
         let bak_src_pdf = pct_dir.join("backup_pages.pdf");
         write_minimal_two_page_pdf(&bak_src_pdf);
-        let _policy = crate::converter::enter_output_policy(crate::converter::OutputPolicy {
+        let policy = crate::converter::OutputPolicy {
             force: true,
             backup: true,
             naming: crate::converter::NamingMode::Replace,
-        });
+        };
         // Sentinel inside existing pages dir to verify --backup preserves it
         let existing_pages = pct_dir.join("backup_pages_pages");
         std::fs::create_dir_all(&existing_pages).unwrap();
         std::fs::write(existing_pages.join("old_marker.txt"), b"old").unwrap();
 
         let split_dir =
-            split_pdf_pages_with_tools(&bak_src_pdf, Some(&pct_dir), false, false, true).unwrap();
+            split_pdf_pages_with_tools(&bak_src_pdf, Some(&pct_dir), false, false, true, policy)
+                .unwrap();
         assert_eq!(split_dir, existing_pages);
         let backup_dir = pct_dir.join("backup_pages_pages.bak");
         assert!(
@@ -648,9 +690,14 @@ fn test_pdf_split_and_images_percent_dir_and_atomic_backup_swap() {
     std::fs::write(target.join("keep.txt"), b"important").unwrap();
     let missing_stage = dir.join("nonexistent_stage");
     std::fs::create_dir_all(&missing_stage).unwrap();
-    let guard = TempDirGuard(missing_stage.clone());
+    let guard = TempDirGuard::new(missing_stage.clone());
     std::fs::remove_dir_all(&missing_stage).unwrap();
-    let swap_res = commit_staged_dir(&missing_stage, guard, &target);
+    let swap_res = commit_staged_dir(
+        &missing_stage,
+        guard,
+        &target,
+        crate::converter::OutputPolicy::default(),
+    );
     assert!(swap_res.is_err());
     assert_eq!(
         std::fs::read(target.join("keep.txt")).unwrap(),
@@ -671,9 +718,15 @@ fn test_reorder_pdf_pages_gs_fallback_propagates_cancellation() {
     let src_pdf = dir.join("two_pages.pdf");
     write_minimal_two_page_pdf(&src_pdf);
 
-    let res = reorder_pdf_pages_with_runner(&src_pdf, "1-2", Some(&dir), false, true, |_| {
-        Err(crate::process::cancelled_error())
-    });
+    let res = reorder_pdf_pages_with_runner(
+        &src_pdf,
+        "1-2",
+        Some(&dir),
+        false,
+        true,
+        crate::converter::OutputPolicy::default(),
+        |_| Err(crate::process::cancelled_error()),
+    );
     assert!(res.is_err());
     assert!(
         crate::process::is_cancelled_error(&res.unwrap_err()),
@@ -682,4 +735,17 @@ fn test_reorder_pdf_pages_gs_fallback_propagates_cancellation() {
     assert!(!dir.join("two_pages_reordered.pdf").exists());
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_soffice_mutex_recovers_from_poison() {
+    let handle = std::thread::spawn(|| {
+        let _guard = super::acquire_soffice_lock();
+        panic!("simulated panic while holding SOFFICE_MUTEX");
+    });
+    assert!(handle.join().is_err());
+
+    let recovered = super::acquire_soffice_lock();
+    drop(recovered);
+    super::reset_soffice_lock_poison();
 }

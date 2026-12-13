@@ -4,12 +4,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::{
-    TempFileGuard, claim_output_path, determine_suffixed_output_path, ensure_parent_dir,
+    OutputPolicy, TempFileGuard, claim_output_path_with_policy, determine_suffixed_output_path,
+    ensure_parent_dir,
     formats::{
         convert_to_jxl, encode_avif_with_quality, flatten_to_rgb8, image_needs_orientation_bake,
         open_dynamic_image, parse_image_format,
     },
-    optimize_png_with_oxipng, write_atomic_with_post,
+    optimize_png_with_oxipng, write_atomic_with_post_with_policy,
 };
 
 fn fit_within_bounds(w: u32, h: u32, max_w: u32, max_h: u32) -> (u32, u32) {
@@ -47,11 +48,33 @@ pub fn encode_webp_optimized(
     custom_output_dir: Option<&Path>,
     suffix: &str,
 ) -> Result<PathBuf> {
-    encode_webp_optimized_with(input_path, quality, custom_output_dir, suffix, |args| {
-        crate::converter::run_imagemagick(args)
-    })
+    encode_webp_optimized_with_policy(
+        input_path,
+        quality,
+        custom_output_dir,
+        suffix,
+        OutputPolicy::default(),
+    )
 }
 
+pub fn encode_webp_optimized_with_policy(
+    input_path: &Path,
+    quality: Option<u8>,
+    custom_output_dir: Option<&Path>,
+    suffix: &str,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    encode_webp_optimized_with_policy_and_runner(
+        input_path,
+        quality,
+        custom_output_dir,
+        suffix,
+        policy,
+        |args| crate::converter::run_imagemagick(args),
+    )
+}
+
+#[cfg(test)]
 pub(super) fn encode_webp_optimized_with<R>(
     input_path: &Path,
     quality: Option<u8>,
@@ -62,12 +85,31 @@ pub(super) fn encode_webp_optimized_with<R>(
 where
     R: FnOnce(&[&std::ffi::OsStr]) -> Result<()>,
 {
-    let output_path = claim_output_path(determine_suffixed_output_path(
+    encode_webp_optimized_with_policy_and_runner(
         input_path,
-        suffix,
-        "webp",
+        quality,
         custom_output_dir,
-    ));
+        suffix,
+        OutputPolicy::default(),
+        run_im,
+    )
+}
+
+pub(super) fn encode_webp_optimized_with_policy_and_runner<R>(
+    input_path: &Path,
+    quality: Option<u8>,
+    custom_output_dir: Option<&Path>,
+    suffix: &str,
+    policy: OutputPolicy,
+    run_im: R,
+) -> Result<PathBuf>
+where
+    R: FnOnce(&[&std::ffi::OsStr]) -> Result<()>,
+{
+    let output_path = claim_output_path_with_policy(
+        determine_suffixed_output_path(input_path, suffix, "webp", custom_output_dir),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     let q_str = quality.unwrap_or(82).to_string();
@@ -87,7 +129,7 @@ where
         return Err(crate::process::cancelled_error());
     }
     if im_res.is_ok() && pending.path().exists() {
-        return pending.commit();
+        return pending.commit_with_policy(policy);
     }
 
     let ext = input_path
@@ -111,7 +153,7 @@ where
                     std::process::id(),
                     cnt
                 ));
-                let guard = TempFileGuard(temp_png.clone());
+                let guard = TempFileGuard::new(temp_png.clone());
                 let img = open_dynamic_image(input_path)?;
                 img.save_with_format(&temp_png, ImageFormat::Png)?;
                 (Some(guard), temp_png)
@@ -127,7 +169,9 @@ where
             .stderr(Stdio::null());
         let status = crate::process::run_tracked_status(&mut cmd);
         match status {
-            Ok(st) if st.success() && pending.path().exists() => return pending.commit(),
+            Ok(st) if st.success() && pending.path().exists() => {
+                return pending.commit_with_policy(policy);
+            }
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
             _ => {}
         }
@@ -141,26 +185,54 @@ pub fn compress_image(
     quality: Option<u8>,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
-    encode_webp_optimized(input_path, quality, custom_output_dir, "compressed")
+    compress_image_with_policy(
+        input_path,
+        quality,
+        custom_output_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn compress_image_with_policy(
+    input_path: &Path,
+    quality: Option<u8>,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    encode_webp_optimized_with_policy(input_path, quality, custom_output_dir, "compressed", policy)
 }
 
 pub fn web_optimize_image(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
-    encode_webp_optimized(input_path, Some(82), custom_output_dir, "web")
+    web_optimize_image_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn web_optimize_image_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
+    encode_webp_optimized_with_policy(input_path, Some(82), custom_output_dir, "web", policy)
 }
 
 pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Result<PathBuf> {
+    strip_metadata_with_policy(input_path, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn strip_metadata_with_policy(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("png")
         .to_lowercase();
 
-    let output_path = claim_output_path(determine_suffixed_output_path(
-        input_path,
-        "clean",
-        &ext,
-        custom_output_dir,
-    ));
+    let output_path = claim_output_path_with_policy(
+        determine_suffixed_output_path(input_path, "clean", &ext, custom_output_dir),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     if ext == "jxl" {
@@ -172,7 +244,7 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
             std::process::id(),
             cnt
         ));
-        let _guard = TempFileGuard(temp_png.clone());
+        let _guard = TempFileGuard::new(temp_png.clone());
 
         let mut cmd = Command::new("djxl");
         cmd.arg(crate::converter::sanitize_cli_path(input_path))
@@ -189,7 +261,7 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
         if !status.success() || !temp_png.exists() {
             bail!("{}", crate::i18n::t("err_jxl_decode"));
         }
-        return convert_to_jxl(&temp_png, &output_path, None, true);
+        return convert_to_jxl(&temp_png, &output_path, None, true, policy);
     }
 
     // ImageMagick ile -auto-orient uygulayarak EXIF yönünü piksele göm, ardından tüm etiketleri temizle!
@@ -210,7 +282,7 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
         if ext == "png" {
             optimize_png_with_oxipng(pending.path())?;
         }
-        return pending.commit();
+        return pending.commit_with_policy(policy);
     }
 
     // Yedek: Yerel bellek içi kodlama
@@ -218,20 +290,26 @@ pub fn strip_metadata(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
         bail!("Desteklenmeyen hedef formatı: .{}", ext);
     };
     let img = open_dynamic_image(input_path)?;
-    write_atomic_with_post(&output_path, fmt == ImageFormat::Png, |writer| {
-        match fmt {
-            ImageFormat::Jpeg => {
-                let rgb = flatten_to_rgb8(&img);
-                let mut encoder = JpegEncoder::new_with_quality(writer, 95);
-                encoder.encode_image(&rgb)?;
+    write_atomic_with_post_with_policy(
+        &output_path,
+        fmt == ImageFormat::Png,
+        policy,
+        crate::process::global_job_control(),
+        |writer| {
+            match fmt {
+                ImageFormat::Jpeg => {
+                    let rgb = flatten_to_rgb8(&img);
+                    let mut encoder = JpegEncoder::new_with_quality(writer, 95);
+                    encoder.encode_image(&rgb)?;
+                }
+                ImageFormat::Avif => encode_avif_with_quality(&img, 85, writer)?,
+                _ => {
+                    img.write_to(writer, fmt)?;
+                }
             }
-            ImageFormat::Avif => encode_avif_with_quality(&img, 85, writer)?,
-            _ => {
-                img.write_to(writer, fmt)?;
-            }
-        }
-        Ok(())
-    })?;
+            Ok(())
+        },
+    )?;
 
     Ok(output_path)
 }
@@ -241,6 +319,15 @@ pub fn resize_image(
     spec: &crate::converter::ResizeSpec,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    resize_image_with_policy(input_path, spec, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn resize_image_with_policy(
+    input_path: &Path,
+    spec: &crate::converter::ResizeSpec,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
@@ -248,12 +335,10 @@ pub fn resize_image(
         .to_lowercase();
     let out_ext = if ext == "svg" { "png" } else { ext.as_str() };
 
-    let output_path = claim_output_path(determine_suffixed_output_path(
-        input_path,
-        "resized",
-        out_ext,
-        custom_output_dir,
-    ));
+    let output_path = claim_output_path_with_policy(
+        determine_suffixed_output_path(input_path, "resized", out_ext, custom_output_dir),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     if matches!(out_ext, "webp" | "heic" | "heif" | "gif" | "avif") {
@@ -285,7 +370,7 @@ pub fn resize_image(
             return Err(crate::process::cancelled_error());
         }
         if im_res.is_ok() && pending.path().exists() {
-            return pending.commit();
+            return pending.commit_with_policy(policy);
         }
     }
 
@@ -305,28 +390,34 @@ pub fn resize_image(
             std::process::id(),
             counter
         ));
-        let _guard = TempFileGuard(temp_png.clone());
+        let _guard = TempFileGuard::new(temp_png.clone());
         resized.save_with_format(&temp_png, ImageFormat::Png)?;
-        return convert_to_jxl(&temp_png, &output_path, None, false);
+        return convert_to_jxl(&temp_png, &output_path, None, false, policy);
     }
 
     let Some(fmt) = parse_image_format(out_ext) else {
         bail!("Desteklenmeyen hedef formatı: .{}", out_ext);
     };
-    write_atomic_with_post(&output_path, fmt == ImageFormat::Png, |writer| {
-        match fmt {
-            ImageFormat::Jpeg => {
-                let rgb = flatten_to_rgb8(&resized);
-                let mut encoder = JpegEncoder::new_with_quality(writer, 90);
-                encoder.encode_image(&rgb)?;
+    write_atomic_with_post_with_policy(
+        &output_path,
+        fmt == ImageFormat::Png,
+        policy,
+        crate::process::global_job_control(),
+        |writer| {
+            match fmt {
+                ImageFormat::Jpeg => {
+                    let rgb = flatten_to_rgb8(&resized);
+                    let mut encoder = JpegEncoder::new_with_quality(writer, 90);
+                    encoder.encode_image(&rgb)?;
+                }
+                ImageFormat::Avif => encode_avif_with_quality(&resized, 80, writer)?,
+                _ => {
+                    resized.write_to(writer, fmt)?;
+                }
             }
-            ImageFormat::Avif => encode_avif_with_quality(&resized, 80, writer)?,
-            _ => {
-                resized.write_to(writer, fmt)?;
-            }
-        }
-        Ok(())
-    })?;
+            Ok(())
+        },
+    )?;
 
     Ok(output_path)
 }
@@ -335,6 +426,7 @@ fn write_dynamic_image_to_path(
     img: &DynamicImage,
     output_path: &Path,
     out_ext: &str,
+    policy: OutputPolicy,
 ) -> Result<()> {
     if out_ext == "jxl" {
         static IMG_TEMP_COUNTER: std::sync::atomic::AtomicUsize =
@@ -345,29 +437,35 @@ fn write_dynamic_image_to_path(
             std::process::id(),
             counter
         ));
-        let _guard = TempFileGuard(temp_png.clone());
+        let _guard = TempFileGuard::new(temp_png.clone());
         img.save_with_format(&temp_png, ImageFormat::Png)?;
-        convert_to_jxl(&temp_png, output_path, None, false)?;
+        convert_to_jxl(&temp_png, output_path, None, false, policy)?;
         return Ok(());
     }
 
     let Some(fmt) = parse_image_format(out_ext) else {
         bail!("Desteklenmeyen hedef formatı: .{}", out_ext);
     };
-    write_atomic_with_post(output_path, fmt == ImageFormat::Png, |writer| {
-        match fmt {
-            ImageFormat::Jpeg => {
-                let rgb = flatten_to_rgb8(img);
-                let mut encoder = JpegEncoder::new_with_quality(writer, 90);
-                encoder.encode_image(&rgb)?;
+    write_atomic_with_post_with_policy(
+        output_path,
+        fmt == ImageFormat::Png,
+        policy,
+        crate::process::global_job_control(),
+        |writer| {
+            match fmt {
+                ImageFormat::Jpeg => {
+                    let rgb = flatten_to_rgb8(img);
+                    let mut encoder = JpegEncoder::new_with_quality(writer, 90);
+                    encoder.encode_image(&rgb)?;
+                }
+                ImageFormat::Avif => encode_avif_with_quality(img, 85, writer)?,
+                _ => {
+                    img.write_to(writer, fmt)?;
+                }
             }
-            ImageFormat::Avif => encode_avif_with_quality(img, 85, writer)?,
-            _ => {
-                img.write_to(writer, fmt)?;
-            }
-        }
-        Ok(())
-    })?;
+            Ok(())
+        },
+    )?;
     Ok(())
 }
 
@@ -376,26 +474,53 @@ fn transform_image_with_im_fallback<F>(
     suffix: &str,
     custom_output_dir: Option<&Path>,
     im_op_args: &[&str],
+    policy: OutputPolicy,
     in_memory_op: F,
 ) -> Result<PathBuf>
 where
     F: FnOnce(DynamicImage) -> DynamicImage,
 {
-    transform_image_with_im_runner(
+    transform_image_with_im_runner_and_policy(
         input_path,
         suffix,
         custom_output_dir,
         im_op_args,
+        policy,
         |args| crate::converter::run_imagemagick(args),
         in_memory_op,
     )
 }
 
+#[cfg(test)]
 pub(super) fn transform_image_with_im_runner<F, R>(
     input_path: &Path,
     suffix: &str,
     custom_output_dir: Option<&Path>,
     im_op_args: &[&str],
+    run_im: R,
+    in_memory_op: F,
+) -> Result<PathBuf>
+where
+    F: FnOnce(DynamicImage) -> DynamicImage,
+    R: FnOnce(&[std::ffi::OsString]) -> Result<()>,
+{
+    transform_image_with_im_runner_and_policy(
+        input_path,
+        suffix,
+        custom_output_dir,
+        im_op_args,
+        OutputPolicy::default(),
+        run_im,
+        in_memory_op,
+    )
+}
+
+pub(super) fn transform_image_with_im_runner_and_policy<F, R>(
+    input_path: &Path,
+    suffix: &str,
+    custom_output_dir: Option<&Path>,
+    im_op_args: &[&str],
+    policy: OutputPolicy,
     run_im: R,
     in_memory_op: F,
 ) -> Result<PathBuf>
@@ -410,12 +535,10 @@ where
         .to_lowercase();
     let out_ext = if ext == "svg" { "png" } else { ext.as_str() };
 
-    let output_path = claim_output_path(determine_suffixed_output_path(
-        input_path,
-        suffix,
-        out_ext,
-        custom_output_dir,
-    ));
+    let output_path = claim_output_path_with_policy(
+        determine_suffixed_output_path(input_path, suffix, out_ext, custom_output_dir),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     if matches!(
@@ -451,7 +574,7 @@ where
                 if out_ext == "png" {
                     optimize_png_with_oxipng(pending.path())?;
                 }
-                return pending.commit();
+                return pending.commit_with_policy(policy);
             }
             Ok(()) => {
                 if matches!(ext.as_str(), "svg" | "heic" | "heif") {
@@ -474,7 +597,7 @@ where
 
     let img = open_dynamic_image(input_path)?;
     let transformed = in_memory_op(img);
-    write_dynamic_image_to_path(&transformed, &output_path, out_ext)?;
+    write_dynamic_image_to_path(&transformed, &output_path, out_ext, policy)?;
     Ok(output_path)
 }
 
@@ -484,6 +607,20 @@ pub fn rotate_image(
     angle: crate::converter::RotateAngle,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    rotate_image_with_policy(
+        input_path,
+        angle,
+        custom_output_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn rotate_image_with_policy(
+    input_path: &Path,
+    angle: crate::converter::RotateAngle,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let suffix = format!("rotated_{}", angle.degrees());
     let deg_str = angle.degrees().to_string();
     transform_image_with_im_fallback(
@@ -491,6 +628,7 @@ pub fn rotate_image(
         &suffix,
         custom_output_dir,
         &["-rotate", &deg_str],
+        policy,
         |img| match angle {
             crate::converter::RotateAngle::Deg90 => img.rotate90(),
             crate::converter::RotateAngle::Deg180 => img.rotate180(),
@@ -505,6 +643,15 @@ pub fn flip_image(
     axis: crate::converter::FlipAxis,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    flip_image_with_policy(input_path, axis, custom_output_dir, OutputPolicy::default())
+}
+
+pub fn flip_image_with_policy(
+    input_path: &Path,
+    axis: crate::converter::FlipAxis,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let im_flag = match axis {
         crate::converter::FlipAxis::Horizontal => "-flop",
         crate::converter::FlipAxis::Vertical => "-flip",
@@ -514,6 +661,7 @@ pub fn flip_image(
         axis.suffix(),
         custom_output_dir,
         &[im_flag],
+        policy,
         |img| match axis {
             crate::converter::FlipAxis::Horizontal => img.fliph(),
             crate::converter::FlipAxis::Vertical => img.flipv(),

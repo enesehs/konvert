@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::{
-    TempFileGuard, claim_output_path, determine_output_path, ensure_parent_dir,
-    imagemagick_first_frame_arg, write_atomic_with_post,
+    OutputPolicy, TempFileGuard, claim_output_path_with_policy, determine_output_path_with_policy,
+    ensure_parent_dir, imagemagick_first_frame_arg, write_atomic_with_post_with_policy,
 };
 
 pub fn is_supported_image_target(target: &str) -> bool {
@@ -236,20 +236,38 @@ pub fn convert_image(
     lossless: bool,
     custom_output_dir: Option<&Path>,
 ) -> Result<PathBuf> {
+    convert_image_with_policy(
+        input_path,
+        target_ext,
+        quality,
+        lossless,
+        custom_output_dir,
+        OutputPolicy::default(),
+    )
+}
+
+pub fn convert_image_with_policy(
+    input_path: &Path,
+    target_ext: &str,
+    quality: Option<u8>,
+    lossless: bool,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     let target_lower = target_ext.to_lowercase();
 
     // JPEG XL (.jxl): use the standard output naming policy (collisions still get _2, _3...).
     if target_lower == "jxl" {
-        let candidate = determine_output_path(input_path, &target_lower, custom_output_dir);
-        let output_path = claim_output_path(candidate);
-        return convert_to_jxl(input_path, &output_path, quality, lossless);
+        let candidate =
+            determine_output_path_with_policy(input_path, &target_lower, custom_output_dir, policy);
+        let output_path = claim_output_path_with_policy(candidate, policy)?;
+        return convert_to_jxl(input_path, &output_path, quality, lossless, policy);
     }
 
-    let output_path = claim_output_path(determine_output_path(
-        input_path,
-        &target_lower,
-        custom_output_dir,
-    ));
+    let output_path = claim_output_path_with_policy(
+        determine_output_path_with_policy(input_path, &target_lower, custom_output_dir, policy),
+        policy,
+    )?;
     ensure_parent_dir(&output_path)?;
 
     // SVG (.svg) - Sistemde potrace varsa gerçek vektörizasyon (tracing), yoksa ImageMagick ile gömme.
@@ -368,7 +386,7 @@ pub fn convert_image(
             }
         }
 
-        return pending.commit();
+        return pending.commit_with_policy(policy);
     }
 
     // HEIC / HEIF (.heic, .heif)
@@ -384,7 +402,7 @@ pub fn convert_image(
             pending.path().as_os_str(),
         ]);
         match res {
-            Ok(()) if pending.path().exists() => return pending.commit(),
+            Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
             _ => {}
         }
@@ -412,7 +430,7 @@ pub fn convert_image(
                     pending.path().as_os_str(),
                 ]);
                 match res {
-                    Ok(()) if pending.path().exists() => return pending.commit(),
+                    Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
                     Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
                     _ => {}
                 }
@@ -421,7 +439,7 @@ pub fn convert_image(
                 );
             }
             let img = open_dynamic_image(input_path)?;
-            crate::converter::write_file_atomic(&output_path, |writer| {
+            crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 img.write_to(writer, ImageFormat::WebP)
                     .context("WebP kaydetme hatası")?;
                 Ok(())
@@ -429,11 +447,18 @@ pub fn convert_image(
         }
         ImageFormat::Png => {
             let img = open_dynamic_image(input_path)?;
-            return write_atomic_with_post(&output_path, true, |writer| {
-                img.write_to(writer, ImageFormat::Png)
-                    .with_context(|| format!("Görsel kaydedilemedi: {}", output_path.display()))?;
-                Ok(())
-            });
+            return write_atomic_with_post_with_policy(
+                &output_path,
+                true,
+                policy,
+                crate::process::global_job_control(),
+                |writer| {
+                    img.write_to(writer, ImageFormat::Png).with_context(|| {
+                        format!("Görsel kaydedilemedi: {}", output_path.display())
+                    })?;
+                    Ok(())
+                },
+            );
         }
         ImageFormat::Ico => {
             let pending = crate::converter::PendingOutput::new(&output_path);
@@ -446,7 +471,7 @@ pub fn convert_image(
                 pending.path().as_os_str(),
             ]);
             match res {
-                Ok(()) if pending.path().exists() => return pending.commit(),
+                Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
                 Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
                 _ => {}
             }
@@ -456,7 +481,7 @@ pub fn convert_image(
             } else {
                 img
             };
-            crate::converter::write_file_atomic(&output_path, |writer| {
+            crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 resized
                     .write_to(writer, ImageFormat::Ico)
                     .with_context(|| {
@@ -474,12 +499,12 @@ pub fn convert_image(
                 pending.path().as_os_str(),
             ]);
             match res {
-                Ok(()) if pending.path().exists() => return pending.commit(),
+                Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
                 Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
                 _ => {}
             }
             let img = open_dynamic_image(input_path)?;
-            crate::converter::write_file_atomic(&output_path, |writer| {
+            crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 img.write_to(writer, ImageFormat::Bmp).with_context(|| {
                     format!("BMP formatında kaydedilemedi: {}", output_path.display())
                 })?;
@@ -490,7 +515,7 @@ pub fn convert_image(
             let img = open_dynamic_image(input_path)?;
             let q = quality.unwrap_or(85).clamp(1, 100);
             let rgb = flatten_to_rgb8(&img);
-            crate::converter::write_file_atomic(&output_path, |writer| {
+            crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 let mut encoder = JpegEncoder::new_with_quality(writer, q);
                 encoder.encode_image(&rgb).context("JPEG kodlama hatası")?;
                 Ok(())
@@ -499,13 +524,13 @@ pub fn convert_image(
         ImageFormat::Avif => {
             let img = open_dynamic_image(input_path)?;
             let q = quality.unwrap_or(80).clamp(1, 100);
-            crate::converter::write_file_atomic(&output_path, |writer| {
+            crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 encode_avif_with_quality(&img, q, writer)
             })?;
         }
         _ => {
             let img = open_dynamic_image(input_path)?;
-            crate::converter::write_file_atomic(&output_path, |writer| {
+            crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 img.write_to(writer, format)
                     .with_context(|| format!("Görsel kaydedilemedi: {}", output_path.display()))?;
                 Ok(())
@@ -534,6 +559,7 @@ pub(super) fn convert_to_jxl(
     output_path: &Path,
     quality: Option<u8>,
     lossless: bool,
+    policy: OutputPolicy,
 ) -> Result<PathBuf> {
     ensure_parent_dir(output_path)?;
     let ext = input_path
@@ -554,7 +580,7 @@ pub(super) fn convert_to_jxl(
         let cnt = JXL_INPUT_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let temp_png =
             std::env::temp_dir().join(format!("konvert_jxl_in_{}_{}.png", std::process::id(), cnt));
-        let guard = TempFileGuard(temp_png.clone());
+        let guard = TempFileGuard::new(temp_png.clone());
         let img = open_dynamic_image(input_path)?;
         img.save_with_format(&temp_png, ImageFormat::Png)?;
         (Some(guard), temp_png)
@@ -588,7 +614,7 @@ pub(super) fn convert_to_jxl(
         }
     }
 
-    pending.commit()
+    pending.commit_with_policy(policy)
 }
 
 fn base64_encode(data: &[u8]) -> String {

@@ -13,6 +13,7 @@ pub struct Cli {
     #[arg(
         short = 't',
         long = "target",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
             "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
@@ -22,44 +23,54 @@ pub struct Cli {
     pub target: Option<String>,
 
     /// Files to convert (single or batch)
-    #[arg(value_name = "FILES")]
+    #[arg(value_name = "FILES", help_heading = "Conversion")]
     pub files: Vec<PathBuf>,
 
     /// Output quality (1-100)
-    #[arg(short = 'q', long = "quality", value_parser = clap::value_parser!(u8).range(1..=100))]
+    #[arg(short = 'q', long = "quality", help_heading = "Media Options", value_parser = clap::value_parser!(u8).range(1..=100))]
     pub quality: Option<u8>,
 
     /// Lossless compression / conversion mode
-    #[arg(short = 'l', long = "lossless", conflicts_with = "no_lossless")]
+    #[arg(
+        short = 'l',
+        long = "lossless",
+        help_heading = "Media Options",
+        conflicts_with = "no_lossless"
+    )]
     pub lossless: bool,
 
     /// Disable lossless mode even if enabled in config or profile
-    #[arg(long = "no-lossless", conflicts_with = "lossless")]
+    #[arg(
+        long = "no-lossless",
+        help_heading = "Media Options",
+        conflicts_with = "lossless"
+    )]
     pub no_lossless: bool,
 
     /// Overwrite existing output files instead of creating name_2, name_3, ...
-    #[arg(short = 'f', long = "force")]
+    #[arg(short = 'f', long = "force", help_heading = "Output & Safety")]
     pub force: bool,
 
     /// Create a .bak backup before overwriting existing files
-    #[arg(long = "backup")]
+    #[arg(long = "backup", help_heading = "Output & Safety")]
     pub backup: bool,
 
     /// Preview conversion plan and output destinations without modifying disk
-    #[arg(long = "dry-run")]
+    #[arg(long = "dry-run", help_heading = "Output & Safety")]
     pub dry_run: bool,
 
     /// Recursively scan directories for input files
-    #[arg(short = 'r', long = "recursive")]
+    #[arg(short = 'r', long = "recursive", help_heading = "Batch & Watch")]
     pub recursive: bool,
 
     /// Maximum number of files converted in parallel (default: CPU cores, capped at 4)
-    #[arg(short = 'j', long = "jobs", value_name = "N", value_parser = parse_jobs)]
+    #[arg(short = 'j', long = "jobs", value_name = "N", help_heading = "Batch & Watch", value_parser = parse_jobs)]
     pub jobs: Option<usize>,
 
     /// Merge multiple images into a single PDF document
     #[arg(
         long = "merge-pdf",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "resize", "target_size", "strip_metadata", "extract_frames",
             "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
@@ -71,6 +82,7 @@ pub struct Cli {
     /// Smart compression to target file size (e.g. 8MB, 25MB)
     #[arg(
         long = "target-size",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "resize", "strip_metadata", "extract_frames", "merge_pdf",
             "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
@@ -80,24 +92,25 @@ pub struct Cli {
     pub target_size: Option<String>,
 
     /// Conversion profile preset (web, balanced, archive, lossless, or custom)
-    #[arg(long = "profile")]
+    #[arg(long = "profile", help_heading = "Conversion")]
     pub profile: Option<String>,
 
     /// Save current CLI settings as a named preset profile in config
-    #[arg(long = "save-profile")]
+    #[arg(long = "save-profile", help_heading = "Conversion")]
     pub save_profile: Option<String>,
 
     /// List all available conversion profiles (built-in and custom)
-    #[arg(long = "list-profiles")]
+    #[arg(long = "list-profiles", help_heading = "Conversion")]
     pub list_profiles: bool,
 
     /// Check for online updates from GitHub releases
-    #[arg(long = "check-update")]
+    #[arg(long = "check-update", help_heading = "Configuration & Diagnostics")]
     pub check_update: bool,
 
     /// Strip EXIF, GPS, and privacy metadata
     #[arg(
         long = "strip-metadata",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "resize", "target_size", "extract_frames", "merge_pdf",
             "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
@@ -109,6 +122,7 @@ pub struct Cli {
     /// Resize images (e.g. 50%, 1080p, 720p)
     #[arg(
         long = "resize",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
             "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
@@ -121,6 +135,7 @@ pub struct Cli {
     #[arg(
         long = "rotate",
         value_name = "DEGREES",
+        help_heading = "Conversion",
         value_parser = ["90", "180", "270"],
         conflicts_with_all = [
             "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
@@ -134,6 +149,7 @@ pub struct Cli {
     #[arg(
         long = "flip",
         value_name = "AXIS",
+        help_heading = "Conversion",
         value_parser = ["horizontal", "vertical", "h", "v"],
         conflicts_with_all = [
             "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
@@ -146,6 +162,7 @@ pub struct Cli {
     /// Split each page of a PDF into separate PDF files
     #[arg(
         long = "split-pdf",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
             "rotate", "flip", "pdf_pages", "decode_qr",
@@ -158,6 +175,7 @@ pub struct Cli {
     #[arg(
         long = "pdf-pages",
         value_name = "SPEC",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
             "rotate", "flip", "split_pdf", "decode_qr",
@@ -169,6 +187,7 @@ pub struct Cli {
     /// Decode QR code from an image offline and copy payload to clipboard
     #[arg(
         long = "decode-qr",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "resize", "target_size", "strip_metadata", "extract_frames", "merge_pdf",
             "rotate", "flip", "split_pdf", "pdf_pages",
@@ -178,36 +197,41 @@ pub struct Cli {
     pub decode_qr: bool,
 
     /// Target format for image files in mixed multi-media batch
-    #[arg(long = "target-image", value_name = "FMT")]
+    #[arg(long = "target-image", value_name = "FMT", help_heading = "Conversion")]
     pub target_image: Option<String>,
 
     /// Target format for video files in mixed multi-media batch
-    #[arg(long = "target-video", value_name = "FMT")]
+    #[arg(long = "target-video", value_name = "FMT", help_heading = "Conversion")]
     pub target_video: Option<String>,
 
     /// Target format for audio files in mixed multi-media batch
-    #[arg(long = "target-audio", value_name = "FMT")]
+    #[arg(long = "target-audio", value_name = "FMT", help_heading = "Conversion")]
     pub target_audio: Option<String>,
 
     /// Target format for document files in mixed multi-media batch
-    #[arg(long = "target-doc", value_name = "FMT")]
+    #[arg(long = "target-doc", value_name = "FMT", help_heading = "Conversion")]
     pub target_doc: Option<String>,
 
     /// Target format for subtitle files in mixed multi-media batch
-    #[arg(long = "target-subtitle", value_name = "FMT")]
+    #[arg(
+        long = "target-subtitle",
+        value_name = "FMT",
+        help_heading = "Conversion"
+    )]
     pub target_subtitle: Option<String>,
 
     /// Skip unsupported or untargeted files cleanly during batch conversion
-    #[arg(long = "ignore-unsupported")]
+    #[arg(long = "ignore-unsupported", help_heading = "Output & Safety")]
     pub ignore_unsupported: bool,
 
     /// Video CRF value (0: Lossless, 18-28: Balanced, 35+: High compression)
-    #[arg(long = "crf", value_parser = clap::value_parser!(u8).range(0..=51))]
+    #[arg(long = "crf", help_heading = "Media Options", value_parser = clap::value_parser!(u8).range(0..=51))]
     pub crf: Option<u8>,
 
     /// Video encoding preset (ultrafast … veryslow)
     #[arg(
         long = "preset",
+        help_heading = "Media Options",
         value_parser = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", "placebo"]
     )]
     pub preset: Option<String>,
@@ -215,21 +239,23 @@ pub struct Cli {
     /// Hardware acceleration mode for video encoding (auto, vaapi, nvenc, none, cpu)
     #[arg(
         long = "hwaccel",
+        help_heading = "Media Options",
         value_parser = ["auto", "vaapi", "nvenc", "none", "cpu"]
     )]
     pub hwaccel: Option<String>,
 
     /// Audio bitrate value (e.g. 128k, 192k, 320k)
-    #[arg(short = 'b', long = "bitrate", value_parser = parse_bitrate)]
+    #[arg(short = 'b', long = "bitrate", help_heading = "Media Options", value_parser = parse_bitrate)]
     pub bitrate: Option<String>,
 
     /// Document / PDF rendering DPI resolution (default: 300)
-    #[arg(long = "dpi", value_parser = clap::value_parser!(u32).range(36..=1200))]
+    #[arg(long = "dpi", help_heading = "Media Options", value_parser = parse_pdf_dpi)]
     pub dpi: Option<u32>,
 
     /// Extract video frames to folder as PNG images
     #[arg(
         long = "extract-frames",
+        help_heading = "Conversion",
         conflicts_with_all = [
             "target", "resize", "target_size", "strip_metadata", "merge_pdf",
             "rotate", "flip", "split_pdf", "pdf_pages", "decode_qr",
@@ -239,206 +265,257 @@ pub struct Cli {
     pub extract_frames: bool,
 
     /// GIF length in seconds (0 = entire video; default: 15)
-    #[arg(long = "gif-duration", value_name = "SECONDS", value_parser = parse_gif_duration)]
+    #[arg(long = "gif-duration", value_name = "SECONDS", help_heading = "Media Options", value_parser = parse_gif_duration)]
     pub gif_duration: Option<f64>,
 
     /// Maximum pages to render from a PDF (0 = unlimited, default: 200)
-    #[arg(long = "max-pages", value_name = "N", value_parser = clap::value_parser!(u32).range(0..=10000))]
+    #[arg(long = "max-pages", value_name = "N", help_heading = "Media Options", value_parser = clap::value_parser!(u32).range(0..=10000))]
     pub max_pages: Option<u32>,
 
     /// GIF frame rate (1-60, default: 15)
-    #[arg(long = "gif-fps", value_parser = clap::value_parser!(u32).range(1..=60))]
+    #[arg(long = "gif-fps", help_heading = "Media Options", value_parser = clap::value_parser!(u32).range(1..=60))]
     pub gif_fps: Option<u32>,
 
     /// Output directory (default: same directory as input file)
-    #[arg(short = 'o', long = "output-dir")]
+    #[arg(short = 'o', long = "output-dir", help_heading = "Output & Safety")]
     pub output_dir: Option<PathBuf>,
 
     /// Output file naming mode: replace (image.jxl) or append (image.png.jxl)
-    #[arg(long = "naming", value_parser = ["replace", "append"])]
+    #[arg(long = "naming", help_heading = "Output & Safety", value_parser = ["replace", "append"])]
     pub naming: Option<String>,
 
     /// Move original input files to Trash after successful conversion (never permanently deletes)
-    #[arg(long = "delete-original", conflicts_with = "no_delete_original")]
+    #[arg(
+        long = "delete-original",
+        help_heading = "Output & Safety",
+        conflicts_with = "no_delete_original"
+    )]
     pub delete_original: bool,
 
     /// Keep original input files even if general.delete_original is enabled in config
-    #[arg(long = "no-delete-original", conflicts_with = "delete_original")]
+    #[arg(
+        long = "no-delete-original",
+        help_heading = "Output & Safety",
+        conflicts_with = "delete_original"
+    )]
     pub no_delete_original: bool,
 
     /// Skip input files whose extension already matches the target format
-    #[arg(long = "skip-same-ext", conflicts_with = "no_skip_same_ext")]
+    #[arg(
+        long = "skip-same-ext",
+        help_heading = "Output & Safety",
+        conflicts_with = "no_skip_same_ext"
+    )]
     pub skip_same_ext: bool,
 
     /// Convert even if the input extension matches the target format (overrides config)
-    #[arg(long = "no-skip-same-ext", conflicts_with = "skip_same_ext")]
+    #[arg(
+        long = "no-skip-same-ext",
+        help_heading = "Output & Safety",
+        conflicts_with = "skip_same_ext"
+    )]
     pub no_skip_same_ext: bool,
 
     /// Skip and discard outputs that are larger than or equal to the input file
-    #[arg(long = "skip-if-larger", conflicts_with = "no_skip_if_larger")]
+    #[arg(
+        long = "skip-if-larger",
+        help_heading = "Output & Safety",
+        conflicts_with = "no_skip_if_larger"
+    )]
     pub skip_if_larger: bool,
 
     /// Keep converted outputs even if larger than the input (overrides config)
-    #[arg(long = "no-skip-if-larger", conflicts_with = "skip_if_larger")]
+    #[arg(
+        long = "no-skip-if-larger",
+        help_heading = "Output & Safety",
+        conflicts_with = "skip_if_larger"
+    )]
     pub no_skip_if_larger: bool,
 
     /// Disable desktop system notifications
-    #[arg(long = "no-notify")]
+    #[arg(long = "no-notify", help_heading = "Output & Safety")]
     pub no_notify: bool,
 
     /// Enable verbose diagnostic logging to terminal and ~/.cache/konvert/konvert.log
-    #[arg(short = 'v', long = "verbose")]
+    #[arg(
+        short = 'v',
+        long = "verbose",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub verbose: bool,
 
     /// Pause running background conversion process
-    #[arg(long = "pause", conflicts_with_all = ["resume", "cancel"])]
+    #[arg(long = "pause", help_heading = "Batch & Watch", conflicts_with_all = ["resume", "cancel"])]
     pub pause: bool,
 
     /// Resume paused background conversion process
-    #[arg(long = "resume", conflicts_with_all = ["pause", "cancel"])]
+    #[arg(long = "resume", help_heading = "Batch & Watch", conflicts_with_all = ["pause", "cancel"])]
     pub resume: bool,
 
     /// Cancel running background conversion process
-    #[arg(long = "cancel", conflicts_with_all = ["pause", "resume"])]
+    #[arg(long = "cancel", help_heading = "Batch & Watch", conflicts_with_all = ["pause", "resume"])]
     pub cancel: bool,
 
     /// Generate shell auto-completion script (bash, zsh, fish)
-    #[arg(long = "completions", value_name = "SHELL")]
+    #[arg(
+        long = "completions",
+        value_name = "SHELL",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub completions: Option<clap_complete::Shell>,
 
     /// Run system diagnostic doctor and check external tool dependencies
-    #[arg(long = "doctor")]
+    #[arg(long = "doctor", help_heading = "Configuration & Diagnostics")]
     pub doctor: bool,
 
     /// Check external tool dependencies (ffmpeg, ImageMagick, ghostscript, ...)
-    #[arg(long = "check-deps")]
+    #[arg(long = "check-deps", help_heading = "Configuration & Diagnostics")]
     pub check_deps: bool,
 
     /// Override interface language (en, tr, de, fr, es, it, ru, zh, ja)
-    #[arg(long = "lang", value_name = "CODE")]
+    #[arg(
+        long = "lang",
+        value_name = "CODE",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub lang: Option<String>,
 
     /// Open Qt6 Settings GUI
-    #[arg(short = 's', long = "settings")]
+    #[arg(
+        short = 's',
+        long = "settings",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub settings: bool,
 
     /// Set a configuration value (e.g. image.quality=90, general.notification_enabled=false)
-    #[arg(long = "config-set", value_name = "KEY=VALUE")]
+    #[arg(
+        long = "config-set",
+        value_name = "KEY=VALUE",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub config_set: Option<String>,
 
     /// Get a configuration value by key (e.g. image.quality)
-    #[arg(long = "config-get", value_name = "KEY")]
+    #[arg(
+        long = "config-get",
+        value_name = "KEY",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub config_get: Option<String>,
 
     /// Save configuration payload from JSON string or stdin ('-') and sync menus
-    #[arg(long = "save-config-json", value_name = "JSON")]
+    #[arg(
+        long = "save-config-json",
+        value_name = "JSON",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub save_config_json: Option<String>,
 
     /// Dump active configuration as JSON (Single Source of Truth for GUI)
-    #[arg(long = "dump-config-json")]
+    #[arg(
+        long = "dump-config-json",
+        help_heading = "Configuration & Diagnostics"
+    )]
     pub dump_config_json: bool,
 
     /// Reset configuration to factory defaults and re-sync context menus
-    #[arg(long = "reset-config")]
+    #[arg(long = "reset-config", help_heading = "Configuration & Diagnostics")]
     pub reset_config: bool,
 
     /// Re-synchronize right-click context menu according to config
-    #[arg(long = "sync-menu")]
+    #[arg(long = "sync-menu", help_heading = "Desktop Integration")]
     pub sync_menu: bool,
 
     /// Target directory for generated menu files (for packaging)
-    #[arg(long = "menu-dir")]
+    #[arg(long = "menu-dir", help_heading = "Desktop Integration")]
     pub menu_dir: Option<PathBuf>,
 
     /// Binary command to use in desktop actions (e.g. /usr/bin/konvert or konvert)
-    #[arg(long = "menu-exec")]
+    #[arg(long = "menu-exec", help_heading = "Desktop Integration")]
     pub menu_exec: Option<String>,
 
     /// Install Dolphin context menu integration
-    #[arg(long = "install-dolphin")]
+    #[arg(long = "install-dolphin", help_heading = "Desktop Integration")]
     pub install_dolphin: bool,
 
     /// Uninstall Dolphin context menu integration
-    #[arg(long = "uninstall-dolphin")]
+    #[arg(long = "uninstall-dolphin", help_heading = "Desktop Integration")]
     pub uninstall_dolphin: bool,
 
     /// Install Nemo context menu integration
-    #[arg(long = "install-nemo")]
+    #[arg(long = "install-nemo", help_heading = "Desktop Integration")]
     pub install_nemo: bool,
 
     /// Uninstall Nemo context menu integration
-    #[arg(long = "uninstall-nemo")]
+    #[arg(long = "uninstall-nemo", help_heading = "Desktop Integration")]
     pub uninstall_nemo: bool,
 
     /// Install integrations for all supported file managers
-    #[arg(long = "install-all")]
+    #[arg(long = "install-all", help_heading = "Desktop Integration")]
     pub install_all: bool,
 
     /// Uninstall integrations from all file managers
-    #[arg(long = "uninstall-all")]
+    #[arg(long = "uninstall-all", help_heading = "Desktop Integration")]
     pub uninstall_all: bool,
 
     /// Print desktop file manager integration status as JSON
-    #[arg(long = "integration-status-json")]
+    #[arg(long = "integration-status-json", help_heading = "Desktop Integration")]
     pub integration_status_json: bool,
 
     /// Add files to the persistent cross-directory batch queue
-    #[arg(long = "batch-add")]
+    #[arg(long = "batch-add", help_heading = "Batch & Watch")]
     pub batch_add: bool,
 
     /// Remove files from the persistent cross-directory batch queue
-    #[arg(long = "batch-remove")]
+    #[arg(long = "batch-remove", help_heading = "Batch & Watch")]
     pub batch_remove: bool,
 
     /// List files currently in the cross-directory batch queue
-    #[arg(long = "batch-list")]
+    #[arg(long = "batch-list", help_heading = "Batch & Watch")]
     pub batch_list: bool,
 
     /// List files in the cross-directory batch queue as JSON
-    #[arg(long = "batch-list-json")]
+    #[arg(long = "batch-list-json", help_heading = "Batch & Watch")]
     pub batch_list_json: bool,
 
     /// Clear all files from the cross-directory batch queue
-    #[arg(long = "batch-clear")]
+    #[arg(long = "batch-clear", help_heading = "Batch & Watch")]
     pub batch_clear: bool,
 
     /// Open the GUI batch queue window with queued files
-    #[arg(long = "batch-open")]
+    #[arg(long = "batch-open", help_heading = "Batch & Watch")]
     pub batch_open: bool,
 
     /// Open the Quick Convert GUI dialog with the specified files
-    #[arg(long = "quick-convert")]
+    #[arg(long = "quick-convert", help_heading = "Batch & Watch")]
     pub quick_convert: bool,
 
     /// Watch a directory in the foreground and convert newly added files
-    #[arg(long = "watch", value_name = "DIR")]
+    #[arg(long = "watch", value_name = "DIR", help_heading = "Batch & Watch")]
     pub watch: Option<PathBuf>,
 
     /// Poll interval in milliseconds for --watch mode (default: 1500)
-    #[arg(long = "watch-interval", value_name = "MS")]
+    #[arg(
+        long = "watch-interval",
+        value_name = "MS",
+        help_heading = "Batch & Watch"
+    )]
     pub watch_interval: Option<u64>,
 }
 
 /// `128k`, `192k`, `1.5m` gibi ses bit hızlarını doğrular (`k` veya `m` soneki zorunludur).
 fn parse_bitrate(value: &str) -> Result<String, String> {
-    let trimmed = value.trim().to_lowercase();
-    if trimmed.is_empty() {
-        return Err("bit hızı boş olamaz".to_string());
-    }
-    let valid = if let Some(k_str) = trimmed.strip_suffix('k') {
-        matches!(k_str.parse::<f64>(), Ok(n) if n.is_finite() && n > 0.0 && n <= 1024.0)
-    } else if let Some(m_str) = trimmed.strip_suffix('m') {
-        matches!(m_str.parse::<f64>(), Ok(n) if n.is_finite() && n > 0.0 && n <= 10.0)
-    } else {
-        false
-    };
-    if valid {
-        Ok(trimmed)
-    } else {
-        Err(format!(
-            "geçersiz bit hızı: {value} ('k' veya 'm' soneki gerekli, örnek: 128k, 192k, 1.5m)"
-        ))
-    }
+    crate::config::validate_bitrate(value).map_err(|e| e.to_string())
+}
+
+/// `--dpi` için `36..=1200` aralığında PDF/belge DPI doğrulaması.
+fn parse_pdf_dpi(value: &str) -> Result<u32, String> {
+    let parsed: u32 = value
+        .trim()
+        .parse()
+        .map_err(|_| format!("geçersiz DPI değeri: {value}"))?;
+    crate::config::validate_pdf_dpi(parsed).map_err(|e| e.to_string())
 }
 
 /// `--jobs` için 1-64 aralığında tam sayı doğrulaması.
@@ -672,5 +749,35 @@ mod tests {
         assert_eq!(mixed_jxl.target_image.as_deref(), Some("jxl_lossless"));
         assert_eq!(mixed_jxl.target_video.as_deref(), Some("mp4"));
         assert!(mixed_jxl.no_lossless);
+    }
+
+    #[test]
+    fn test_cli_help_headings_and_dpi_bitrate_parity() {
+        use clap::CommandFactory;
+        let help = Cli::command().render_help().to_string();
+        for heading in [
+            "Conversion",
+            "Media Options",
+            "Output & Safety",
+            "Batch & Watch",
+            "Configuration & Diagnostics",
+            "Desktop Integration",
+        ] {
+            assert!(
+                help.contains(heading),
+                "missing help heading '{heading}' in --help"
+            );
+        }
+
+        // DPI bounds match config::PDF_DPI_MIN..=PDF_DPI_MAX (36..=1200)
+        assert!(Cli::try_parse_from(["konvert", "--dpi", "36", "a.pdf"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--dpi", "1200", "a.pdf"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "--dpi", "35", "a.pdf"]).is_err());
+        assert!(Cli::try_parse_from(["konvert", "--dpi", "1201", "a.pdf"]).is_err());
+
+        // Bitrate parity with config::validate_bitrate
+        assert!(Cli::try_parse_from(["konvert", "-b", "1.5m", "a.wav"]).is_ok());
+        assert!(Cli::try_parse_from(["konvert", "-b", "192", "a.wav"]).is_err());
+        assert!(Cli::try_parse_from(["konvert", "-b", "20m", "a.wav"]).is_err());
     }
 }
