@@ -1,0 +1,271 @@
+{
+  "categories": [
+    {
+      "id": "photos",
+      "rust_variant": "Photos",
+      "cpp_dolphin_enum": "Category::Photos",
+      "cpp_gui_enum": "GuiCategory::Photo",
+      "display_label": "Image",
+      "dolphin_desktop_file": "konvert_photos.desktop",
+      "thunar_use_wildcard": true,
+      "thunar_file_types": ["image-files"],
+      "extensions": [
+        "png",
+        "jpg",
+        "jpeg",
+        "webp",
+        "avif",
+        "jxl",
+        "bmp",
+        "ico",
+        "tiff",
+        "tif",
+        "qoi",
+        "svg",
+        "heic",
+        "heif",
+        "gif"
+      ],
+      "mime_mappings": [
+        ["image/png", "png"],
+        ["image/jpeg", "jpg"],
+        ["image/webp", "webp"],
+        ["image/avif", "avif"],
+        ["image/jxl", "jxl"],
+        ["image/bmp", "bmp"],
+        ["image/x-ms-bmp", "bmp"],
+        ["image/x-icon", "ico"],
+        ["image/vnd.microsoft.icon", "ico"],
+        ["image/tiff", "tiff"],
+        ["image/qoi", "qoi"],
+        ["image/x-qoi", "qoi"],
+        ["image/svg+xml", "svg"],
+        ["image/heic", "heic"],
+        ["image/heif", "heif"],
+        ["image/gif", "gif"]
+      ],
+      "targets": [
+        "png",
+        "jpg",
+        "jpeg",
+        "webp",
+        "gif",
+        "bmp",
+        "ico",
+        "tiff",
+        "tif",
+        "qoi",
+        "avif",
+        "jxl",
+        "svg",
+        "heic",
+        "heif",
+        "pdf"
+      ]
+    },
+    {
+      "id": "videos",
+      "rust_variant": "Videos",
+      "cpp_dolphin_enum": "Category::Videos",
+      "cpp_gui_enum": "GuiCategory::Video",
+      "display_label": "Video",
+      "dolphin_desktop_file": "konvert_videos.desktop",
+      "thunar_use_wildcard": true,
+      "thunar_file_types": ["video-files"],
+      "extensions": [
+        "mp4",
+        "mkv",
+        "webm",
+        "avi",
+        "mov",
+        "flv",
+        "wmv",
+        "m4v",
+        "ts",
+        "3gp",
+        "3g2"
+      ],
+      "mime_mappings": [
+        ["video/mp4", "mp4"],
+        ["video/x-matroska", "mkv"],
+        ["video/webm", "webm"],
+        ["video/avi", "avi"],
+        ["video/x-msvideo", "avi"],
+        ["video/msvideo", "avi"],
+        ["video/quicktime", "mov"],
+        ["video/x-flv", "flv"],
+        ["video/x-ms-wmv", "wmv"],
+        ["video/x-m4v", "m4v"],
+        ["video/mp2t", "ts"],
+        ["video/3gpp", "3gp"],
+        ["video/3gpp2", "3g2"]
+      ],
+      "targets": [
+        "mp4",
+        "mkv",
+        "webm",
+        "avi",
+        "mov",
+        "flv",
+        "av1",
+        "3gp",
+        "gif",
+        "mp3",
+        "wav",
+        "flac",
+        "ogg",
+        "opus",
+        "m4a",
+        "aac"
+      ]
+    },
+    {
+      "id": "music",
+      "rust_variant": "Music",
+      "cpp_dolphin_enum": "Category::Music",
+      "cpp_gui_enum": "GuiCategory::Audio",
+      "display_label": "Audio",
+      "dolphin_desktop_file": "konvert_music.desktop",
+      "thunar_use_wildcard": true,
+      "thunar_file_types": ["audio-files"],
+      "extensions": [
+        "mp3",
+        "wav",
+        "flac",
+        "ogg",
+        "m4a",
+        "aac",
+        "opus",
+        "wma",
+        "aiff"
+      ],
+      "mime_mappings": [
+        ["audio/mpeg", "mp3"],
+        ["audio/mp3", "mp3"],
+        ["audio/wav", "wav"],
+        ["audio/x-wav", "wav"],
+        ["audio/vnd.wave", "wav"],
+        ["audio/flac", "flac"],
+        ["audio/x-flac", "flac"],
+        ["audio/ogg", "ogg"],
+        ["audio/x-vorbis+ogg", "ogg"],
+        ["audio/mp4", "m4a"],
+        ["audio/x-m4a", "m4a"],
+        ["audio/aac", "aac"],
+        ["audio/x-aac", "aac"],
+        ["audio/opus", "opus"],
+        ["audio/x-opus+ogg", "opus"],
+        ["audio/x-ms-wma", "wma"],
+        ["audio/x-aiff", "aiff"]
+      ],
+      "targets": [
+        "mp3",
+        "wav",
+        "flac",
+        "ogg",
+        "opus",
+        "m4a",
+        "aac"
+      ]
+    },
+    {
+      "id": "pdf",
+      "rust_variant": "Pdf",
+      "cpp_dolphin_enum": "Category::Pdf",
+      "cpp_gui_enum": "GuiCategory::Document",
+      "display_label": "PDF",
+      "dolphin_desktop_file": "konvert_pdf.desktop",
+      "thunar_use_wildcard": false,
+      "thunar_file_types": ["other-files"],
+      "extensions": ["pdf"],
+      "mime_mappings": [
+        ["application/pdf", "pdf"]
+      ],
+      "targets": ["png", "jpg"]
+    },
+    {
+      "id": "udf",
+      "rust_variant": "Udf",
+      "cpp_dolphin_enum": "Category::Udf",
+      "cpp_gui_enum": "GuiCategory::Document",
+      "display_label": "UDF",
+      "dolphin_desktop_file": "konvert_udf.desktop",
+      "thunar_use_wildcard": false,
+      "thunar_file_types": ["other-files"],
+      "extensions": ["udf"],
+      "mime_mappings": [
+        ["application/x-udf", "udf"]
+      ],
+      "targets": ["pdf", "txt", "html"]
+    },
+    {
+      "id": "word",
+      "rust_variant": "Word",
+      "cpp_dolphin_enum": "Category::Word",
+      "cpp_gui_enum": "GuiCategory::Document",
+      "display_label": "Word",
+      "dolphin_desktop_file": "konvert_word.desktop",
+      "thunar_use_wildcard": false,
+      "thunar_file_types": ["other-files"],
+      "extensions": ["docx"],
+      "mime_mappings": [
+        ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"]
+      ],
+      "targets": ["pdf", "txt", "html"]
+    },
+    {
+      "id": "subtitles",
+      "rust_variant": "Subtitles",
+      "cpp_dolphin_enum": "Category::Subtitles",
+      "cpp_gui_enum": "GuiCategory::Subtitle",
+      "display_label": "Subtitle",
+      "dolphin_desktop_file": "konvert_subtitles.desktop",
+      "thunar_use_wildcard": false,
+      "thunar_file_types": ["text-files", "other-files"],
+      "extensions": ["srt", "vtt"],
+      "mime_mappings": [
+        ["application/x-subrip", "srt"],
+        ["text/vtt", "vtt"]
+      ],
+      "targets": ["srt", "vtt", "txt"]
+    }
+  ],
+  "document_categories": ["pdf", "udf", "word"],
+  "office_document_categories": ["udf", "word"],
+  "canonical_ext_aliases": {
+    "jpeg": "jpg",
+    "tiff": "tif",
+    "heif": "heic"
+  },
+  "mime_exclusions": {
+    "ts": {
+      "prefixes": ["text/"],
+      "substrings": ["linguist"]
+    }
+  },
+  "redundant_target_exts": [
+    ["to_webp", ["webp"]],
+    ["to_jpg", ["jpg", "jpeg"]],
+    ["to_png", ["png"]],
+    ["to_avif", ["avif"]],
+    ["to_jxl", ["jxl"]],
+    ["to_svg", ["svg"]],
+    ["to_ico", ["ico"]],
+    ["to_heic", ["heic", "heif"]],
+    ["to_bmp", ["bmp"]],
+    ["to_mp4", ["mp4"]],
+    ["to_webm", ["webm"]],
+    ["to_mkv", ["mkv"]],
+    ["to_gif", ["gif"]],
+    ["to_3gp", ["3gp", "3g2"]],
+    ["to_mp3", ["mp3"]],
+    ["to_opus", ["opus"]],
+    ["to_flac", ["flac"]],
+    ["to_wav", ["wav"]],
+    ["to_ogg", ["ogg"]],
+    ["to_aac", ["aac"]],
+    ["to_m4a", ["m4a"]],
+    ["sub_to_srt", ["srt"]],
+    ["sub_to_vtt", ["vtt"]]
+  ]
+}

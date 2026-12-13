@@ -3,10 +3,23 @@ use std::fs;
 use std::path::Path;
 
 #[test]
-fn test_quick_actions_exist_in_registry() {
-    for id in QUICK_ACTION_IDS {
-        assert!(find_action(id).is_some(), "kayıtta olmayan action: {id}");
-    }
+fn test_has_konvert_desktop_files_in_dir_detects_any_konvert_menu() {
+    let dir = std::env::temp_dir().join(format!(
+        "konvert_test_dolphin_detect_dir_{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    assert!(!has_konvert_desktop_files_in_dir(&dir));
+
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("ark_extract.desktop"), b"other").unwrap();
+    assert!(!has_konvert_desktop_files_in_dir(&dir));
+
+    // Any konvert_*.desktop (even without konvert_photos.desktop) must be detected.
+    fs::write(dir.join("konvert_videos.desktop"), b"videos").unwrap();
+    assert!(has_konvert_desktop_files_in_dir(&dir));
+
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

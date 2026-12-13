@@ -1,4 +1,5 @@
 #include "quickconvertdialog.h"
+#include "formats_data.h"
 #include "mainwindow_helpers.h"
 #include "translator.h"
 
@@ -73,27 +74,16 @@ QuickConvertDialog::FileCategory QuickConvertDialog::categorizePath(const QStrin
         return FileCategory::Unsupported;
     }
     const QString ext = fi.suffix().toLower();
-    if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" ||
-        ext == "avif" || ext == "jxl" || ext == "bmp" || ext == "ico" ||
-        ext == "tiff" || ext == "tif" || ext == "qoi" || ext == "svg" ||
-        ext == "heic" || ext == "heif" || ext == "gif") {
-        return FileCategory::Photo;
+    const auto cat = konvert::formats::categorizeGuiExtension(ext);
+    if (!cat.has_value()) {
+        return FileCategory::Unsupported;
     }
-    if (ext == "mp4" || ext == "mkv" || ext == "webm" || ext == "avi" ||
-        ext == "mov" || ext == "flv" || ext == "wmv" || ext == "m4v" ||
-        ext == "ts" || ext == "3gp" || ext == "3g2") {
-        return FileCategory::Video;
-    }
-    if (ext == "mp3" || ext == "wav" || ext == "flac" || ext == "ogg" ||
-        ext == "m4a" || ext == "aac" || ext == "opus" || ext == "wma" ||
-        ext == "aiff") {
-        return FileCategory::Audio;
-    }
-    if (ext == "pdf" || ext == "docx" || ext == "udf") {
-        return FileCategory::Document;
-    }
-    if (ext == "srt" || ext == "vtt") {
-        return FileCategory::Subtitle;
+    switch (*cat) {
+        case konvert::formats::GuiCategory::Photo: return FileCategory::Photo;
+        case konvert::formats::GuiCategory::Video: return FileCategory::Video;
+        case konvert::formats::GuiCategory::Audio: return FileCategory::Audio;
+        case konvert::formats::GuiCategory::Document: return FileCategory::Document;
+        case konvert::formats::GuiCategory::Subtitle: return FileCategory::Subtitle;
     }
     return FileCategory::Unsupported;
 }
@@ -466,9 +456,9 @@ void QuickConvertDialog::refreshCategories() {
             case FileCategory::Document: {
                 ++m_docCount;
                 const QString ext = QFileInfo(path).suffix().toLower();
-                if (ext == QStringLiteral("pdf")) {
+                if (konvert::formats::isPdfExtension(ext)) {
                     hasPdfDoc = true;
-                } else if (ext == QStringLiteral("docx") || ext == QStringLiteral("udf")) {
+                } else if (konvert::formats::isOfficeDocExtension(ext)) {
                     hasOfficeDoc = true;
                 }
                 break;

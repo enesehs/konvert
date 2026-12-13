@@ -994,12 +994,6 @@ pub const ALL_ACTIONS: &[ActionDef] = &[
     },
 ];
 
-/// Nautilus/Thunar gibi basit entegrasyonlarda sunulan ortak action kümesi.
-/// Tek kaynak: `ALL_ACTIONS` (isim, ikon ve komutlar oradan gelir).
-pub const QUICK_ACTION_IDS: &[&str] = &[
-    "to_webp", "to_png", "to_jpg", "to_avif", "to_mp3", "to_opus", "to_flac", "to_gif",
-];
-
 pub fn find_action(id: &str) -> Option<&'static ActionDef> {
     ALL_ACTIONS.iter().find(|action| action.id == id)
 }

@@ -65,38 +65,81 @@ fn format_dolphin_detail(
     }
 }
 
+fn format_nautilus_detail(
+    python_ext_path: Option<&std::path::Path>,
+    scripts_dir_path: Option<&std::path::Path>,
+    nautilus_py_available: bool,
+    detected: bool,
+) -> String {
+    match (python_ext_path, scripts_dir_path) {
+        (Some(py_path), Some(scripts_path)) => {
+            let mut detail = format!(
+                "nautilus-python extension — {} (legacy scripts also present at {})",
+                py_path.display(),
+                scripts_path.display()
+            );
+            if !nautilus_py_available {
+                detail.push_str(" (Note: libnautilus-python.so not detected)");
+            }
+            detail
+        }
+        (Some(py_path), None) => {
+            if nautilus_py_available {
+                format!("nautilus-python extension — {}", py_path.display())
+            } else {
+                format!(
+                    "nautilus-python extension — {} (Note: libnautilus-python.so not detected)",
+                    py_path.display()
+                )
+            }
+        }
+        (None, Some(scripts_path)) => {
+            format!("Nautilus scripts fallback — {}", scripts_path.display())
+        }
+        (None, None) if detected => {
+            if nautilus_py_available {
+                "Not installed (nautilus-python available)".to_string()
+            } else {
+                "Not installed (scripts fallback)".to_string()
+            }
+        }
+        (None, None) => "Not detected".to_string(),
+    }
+}
+
 pub fn check_integration_status() -> IntegrationStatus {
     let dolphin_detected = crate::deps::command_exists("dolphin");
     let dolphin_native_path = super::dolphin::find_dolphin_native_plugin_path();
+    let dolphin_user_menus = super::dolphin::has_user_service_menu_files();
+    let dolphin_system_menus = super::dolphin::has_system_service_menu_files();
     let dolphin_installed =
-        dolphin_native_path.is_some() || super::dolphin::has_user_service_menu_files();
-    let dolphin_service_dir = super::dolphin::get_service_menus_dir().ok();
+        dolphin_native_path.is_some() || dolphin_user_menus || dolphin_system_menus;
+    let dolphin_service_dir = if dolphin_user_menus {
+        super::dolphin::get_service_menus_dir().ok()
+    } else if dolphin_system_menus {
+        Some(PathBuf::from(super::dolphin::SYSTEM_SERVICE_MENUS_DIR))
+    } else {
+        super::dolphin::get_service_menus_dir().ok()
+    };
     let dolphin_detail = format_dolphin_detail(
         dolphin_native_path.as_deref(),
-        super::dolphin::has_legacy_system_service_menus(),
+        dolphin_system_menus,
         dolphin_installed,
         dolphin_detected,
         dolphin_service_dir.as_deref(),
     );
 
     let nautilus_detected = crate::deps::command_exists("nautilus");
-    let nautilus_installed = super::nautilus::is_nautilus_installed();
+    let nautilus_py_ext = super::nautilus::installed_nautilus_python_extension_path();
+    let nautilus_scripts_dir = super::nautilus::installed_nautilus_scripts_dir_path();
+    let nautilus_installed = nautilus_py_ext.is_some() || nautilus_scripts_dir.is_some();
     let nautilus_py = super::nautilus::is_nautilus_python_available();
-    let nautilus_detail = if nautilus_installed {
-        if nautilus_py {
-            "nautilus-python extension".to_string()
-        } else {
-            "Nautilus scripts fallback".to_string()
-        }
-    } else if nautilus_detected {
-        if nautilus_py {
-            "Not installed (nautilus-python available)".to_string()
-        } else {
-            "Not installed (scripts fallback)".to_string()
-        }
-    } else {
-        "Not detected".to_string()
-    };
+    let nautilus_detail = format_nautilus_detail(
+        nautilus_py_ext.as_deref(),
+        nautilus_scripts_dir.as_deref(),
+        nautilus_py,
+        nautilus_detected,
+    );
 
     let nemo_detected = crate::deps::command_exists("nemo");
     let nemo_installed = super::nemo::is_nemo_installed();
@@ -486,6 +529,61 @@ mod tests {
         );
         assert_eq!(
             format_dolphin_detail(None, false, false, false, None),
+            "Not detected"
+        );
+
+        let system_menus = format_dolphin_detail(
+            None,
+            true,
+            true,
+            true,
+            Some(std::path::Path::new(
+                super::super::dolphin::SYSTEM_SERVICE_MENUS_DIR,
+            )),
+        );
+        assert!(system_menus.contains(".desktop ServiceMenu"));
+        assert!(system_menus.contains("/usr/share/kio/servicemenus"));
+    }
+
+    #[test]
+    fn test_format_nautilus_detail_inspects_real_artifacts() {
+        let py_ext = std::path::Path::new(
+            "/home/alice/.local/share/nautilus-python/extensions/konvert_nautilus.py",
+        );
+        let scripts_dir = std::path::Path::new("/home/alice/.local/share/nautilus/scripts/Konvert");
+
+        // Scripts installed even though nautilus-python became available later
+        let scripts_only = format_nautilus_detail(None, Some(scripts_dir), true, true);
+        assert!(scripts_only.starts_with("Nautilus scripts fallback"));
+        assert!(scripts_only.contains("scripts/Konvert"));
+
+        // Python extension installed and nautilus-python available
+        let py_only = format_nautilus_detail(Some(py_ext), None, true, true);
+        assert!(py_only.starts_with("nautilus-python extension"));
+        assert!(py_only.contains("konvert_nautilus.py"));
+        assert!(!py_only.contains("not detected"));
+
+        // Python extension installed without detected libnautilus-python.so
+        let py_without_so = format_nautilus_detail(Some(py_ext), None, false, true);
+        assert!(py_without_so.starts_with("nautilus-python extension"));
+        assert!(py_without_so.contains("libnautilus-python.so not detected"));
+
+        // Both present
+        let both = format_nautilus_detail(Some(py_ext), Some(scripts_dir), true, true);
+        assert!(both.contains("konvert_nautilus.py"));
+        assert!(both.contains("scripts/Konvert"));
+
+        // Not installed
+        assert_eq!(
+            format_nautilus_detail(None, None, true, true),
+            "Not installed (nautilus-python available)"
+        );
+        assert_eq!(
+            format_nautilus_detail(None, None, false, true),
+            "Not installed (scripts fallback)"
+        );
+        assert_eq!(
+            format_nautilus_detail(None, None, false, false),
             "Not detected"
         );
     }

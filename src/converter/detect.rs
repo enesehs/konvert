@@ -305,61 +305,43 @@ pub fn detect_extension_from_bytes(bytes: &[u8]) -> &'static str {
     }
 }
 
+use crate::formats_generated::{
+    AUDIO_EXTENSIONS, DOC_EXTENSIONS, IMAGE_EXTENSIONS, SUBTITLE_EXTENSIONS, SUBTITLE_TARGETS,
+    VIDEO_EXTENSIONS, canonical_ext_alias,
+};
+pub use crate::formats_generated::{MediaCategory, detect_category_from_ext};
+
 pub fn is_image_ext(ext: &str) -> bool {
-    matches!(
-        ext.to_lowercase().as_str(),
-        "png"
-            | "jpg"
-            | "jpeg"
-            | "webp"
-            | "avif"
-            | "jxl"
-            | "bmp"
-            | "ico"
-            | "tiff"
-            | "tif"
-            | "qoi"
-            | "svg"
-            | "heic"
-            | "heif"
-            | "gif"
-    )
+    IMAGE_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext))
 }
 
 pub fn is_video_ext(ext: &str) -> bool {
-    matches!(
-        ext.to_lowercase().as_str(),
-        "mp4" | "mkv" | "webm" | "avi" | "mov" | "flv" | "wmv" | "m4v" | "ts" | "3gp" | "3g2"
-    )
+    VIDEO_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext))
 }
 
 pub fn is_audio_ext(ext: &str) -> bool {
-    matches!(
-        ext.to_lowercase().as_str(),
-        "mp3" | "wav" | "flac" | "ogg" | "m4a" | "aac" | "opus" | "wma" | "aiff"
-    )
+    AUDIO_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext))
+}
+
+pub fn is_doc_ext(ext: &str) -> bool {
+    DOC_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext))
 }
 
 pub fn is_subtitle_ext(ext: &str) -> bool {
-    matches!(ext.to_lowercase().as_str(), "srt" | "vtt")
+    SUBTITLE_EXTENSIONS
+        .iter()
+        .any(|e| e.eq_ignore_ascii_case(ext))
 }
 
 pub fn is_supported_subtitle_target(target: &str) -> bool {
-    matches!(target.to_lowercase().as_str(), "srt" | "vtt" | "txt")
+    SUBTITLE_TARGETS
+        .iter()
+        .any(|t| t.eq_ignore_ascii_case(target))
 }
 
 fn canonical_ext(ext: &str) -> String {
-    match ext
-        .trim()
-        .trim_start_matches('.')
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "jpeg" => "jpg".to_string(),
-        "tiff" => "tif".to_string(),
-        "heif" => "heic".to_string(),
-        other => other.to_string(),
-    }
+    let lower = ext.trim().trim_start_matches('.').to_ascii_lowercase();
+    canonical_ext_alias(&lower).unwrap_or(&lower).to_string()
 }
 
 /// Returns `true` when `input_path`'s extension already matches the requested conversion target
@@ -477,6 +459,25 @@ mod tests {
         assert!(is_supported_subtitle_target("vtt"));
         assert!(is_supported_subtitle_target("txt"));
         assert!(!is_supported_subtitle_target("pdf"));
+
+        assert!(is_doc_ext("pdf"));
+        assert!(is_doc_ext("UDF"));
+        assert!(is_doc_ext("docx"));
+        assert!(!is_doc_ext("doc"));
+        assert_eq!(detect_category_from_ext("png"), Some(MediaCategory::Photos));
+        assert_eq!(
+            detect_category_from_ext(".MP4"),
+            Some(MediaCategory::Videos)
+        );
+        assert_eq!(detect_category_from_ext("flac"), Some(MediaCategory::Music));
+        assert_eq!(detect_category_from_ext("pdf"), Some(MediaCategory::Pdf));
+        assert_eq!(detect_category_from_ext("udf"), Some(MediaCategory::Udf));
+        assert_eq!(detect_category_from_ext("docx"), Some(MediaCategory::Word));
+        assert_eq!(
+            detect_category_from_ext("vtt"),
+            Some(MediaCategory::Subtitles)
+        );
+        assert_eq!(detect_category_from_ext("unknown"), None);
     }
 
     fn make_zip_bytes(entry_name: &str, contents: &[u8]) -> Vec<u8> {

@@ -37,15 +37,20 @@ pub fn get_nautilus_python_dir() -> Result<PathBuf> {
         .join("extensions"))
 }
 
-#[allow(dead_code)]
+pub(crate) fn installed_nautilus_python_extension_path() -> Option<PathBuf> {
+    get_nautilus_python_dir()
+        .ok()
+        .map(|p| p.join("konvert_nautilus.py"))
+        .filter(|p| p.exists())
+}
+
+pub(crate) fn installed_nautilus_scripts_dir_path() -> Option<PathBuf> {
+    get_nautilus_scripts_dir().ok().filter(|p| p.exists())
+}
+
 pub fn is_nautilus_installed() -> bool {
-    let scripts_installed = get_nautilus_scripts_dir()
-        .map(|p| p.exists())
-        .unwrap_or(false);
-    let python_installed = get_nautilus_python_dir()
-        .map(|p| p.join("konvert_nautilus.py").exists())
-        .unwrap_or(false);
-    scripts_installed || python_installed
+    installed_nautilus_scripts_dir_path().is_some()
+        || installed_nautilus_python_extension_path().is_some()
 }
 
 fn shell_single_quote(input: &str) -> String {
@@ -60,16 +65,10 @@ fn resolve_exec_parts(custom_exec: Option<&str>) -> Vec<String> {
 }
 
 fn category_display_label(category: &str) -> &'static str {
-    match category {
-        "photos" => "Image",
-        "videos" => "Video",
-        "music" => "Audio",
-        "pdf" => "PDF",
-        "udf" => "UDF",
-        "word" => "Word",
-        "subtitles" => "Subtitle",
-        _ => "Other",
-    }
+    crate::formats_generated::MediaCategory::from_key(category).map_or(
+        "Other",
+        crate::formats_generated::MediaCategory::display_label,
+    )
 }
 
 fn nautilus_script_name(action: &ActionDef) -> String {
@@ -162,6 +161,10 @@ pub fn generate_nautilus_python_extension_with_cmd(
     let actions_literal = serde_json::to_string(&serde_json::to_string(&actions_json_val)?)?;
     let enabled_literal = serde_json::to_string(&serde_json::to_string(&enabled_action_ids)?)?;
     let exec_cmd_literal = serde_json::to_string(&serde_json::to_string(&exec_cmd)?)?;
+    let category_exts_literal =
+        serde_json::to_string(crate::formats_generated::NAUTILUS_CATEGORY_EXTENSIONS_JSON)?;
+    let redundant_exts_literal =
+        serde_json::to_string(crate::formats_generated::NAUTILUS_REDUNDANT_TARGET_EXTS_JSON)?;
 
     let py = format!(
         r##"# -*- coding: utf-8 -*-
@@ -179,13 +182,6 @@ try:
 except ValueError:
     gi.require_version("Nautilus", "4.0")
 
-try:
-    gi.require_version("Gtk", "4.0")
-    from gi.repository import Gtk
-    _POPOVER_FLAGS = Gtk.PopoverMenuFlags.NESTED
-except (ValueError, ImportError, AttributeError):
-    _POPOVER_FLAGS = None
-
 from gi.repository import GObject, Nautilus
 
 try:
@@ -197,41 +193,9 @@ KONVERT_CMD = json.loads({exec_cmd_literal})
 ACTIONS = json.loads({actions_literal})
 DEFAULT_ENABLED = set(json.loads({enabled_literal}))
 
-CATEGORY_EXTENSIONS = {{
-    "photos": {{"png", "jpg", "jpeg", "webp", "avif", "jxl", "bmp", "ico", "tiff", "tif", "qoi", "svg", "heic", "heif", "gif"}},
-    "videos": {{"mp4", "mkv", "webm", "avi", "mov", "flv", "wmv", "m4v", "ts", "3gp", "3g2"}},
-    "music": {{"mp3", "wav", "flac", "ogg", "m4a", "aac", "opus", "wma", "aiff"}},
-    "pdf": {{"pdf"}},
-    "udf": {{"udf"}},
-    "word": {{"docx"}},
-    "subtitles": {{"srt", "vtt"}},
-}}
+CATEGORY_EXTENSIONS = {{k: set(v) for k, v in json.loads({category_exts_literal}).items()}}
 
-REDUNDANT_TARGET_EXTS = {{
-    "to_webp": ("webp",),
-    "to_jpg": ("jpg", "jpeg"),
-    "to_png": ("png",),
-    "to_avif": ("avif",),
-    "to_jxl": ("jxl",),
-    "to_svg": ("svg",),
-    "to_ico": ("ico",),
-    "to_heic": ("heic", "heif"),
-    "to_bmp": ("bmp",),
-    "to_mp4": ("mp4",),
-    "to_webm": ("webm",),
-    "to_mkv": ("mkv",),
-    "to_gif": ("gif",),
-    "to_3gp": ("3gp", "3g2"),
-    "to_mp3": ("mp3",),
-    "to_opus": ("opus",),
-    "to_flac": ("flac",),
-    "to_wav": ("wav",),
-    "to_ogg": ("ogg",),
-    "to_aac": ("aac",),
-    "to_m4a": ("m4a",),
-    "sub_to_srt": ("srt",),
-    "sub_to_vtt": ("vtt",),
-}}
+REDUNDANT_TARGET_EXTS = {{k: tuple(v) for k, v in json.loads({redundant_exts_literal}).items()}}
 
 GROUP_ORDER = ["Convert", "Compress", "Rotate & Flip", "Transform", "Extract", "Tools"]
 
@@ -679,6 +643,8 @@ class KonvertMenuProvider(GObject.GObject, Nautilus.MenuProvider):
         exec_cmd_literal = exec_cmd_literal,
         actions_literal = actions_literal,
         enabled_literal = enabled_literal,
+        category_exts_literal = category_exts_literal,
+        redundant_exts_literal = redundant_exts_literal,
     );
 
     Ok(py)
@@ -927,7 +893,7 @@ mod tests {
         let content = fs::read_to_string(&py_path).unwrap();
 
         assert!(content.contains("Nautilus.MenuProvider"));
-        assert!(content.contains("Gtk.PopoverMenuFlags.NESTED"));
+        assert!(!content.contains("_POPOVER_FLAGS"));
         assert!(content.contains("subprocess.Popen"));
         assert!(content.contains("config.toml"));
         assert!(content.contains("REDUNDANT_TARGET_EXTS"));
@@ -957,7 +923,6 @@ class _DummyGObject: pass
 class _DummyMenuProvider: pass
 gi_repo.GObject = types.SimpleNamespace(GObject=_DummyGObject)
 gi_repo.Nautilus = types.SimpleNamespace(MenuProvider=_DummyMenuProvider, Menu=object, MenuItem=object)
-gi_repo.Gtk = types.SimpleNamespace(PopoverMenuFlags=types.SimpleNamespace(NESTED=1))
 sys.modules["gi"] = gi_mod
 sys.modules["gi.repository"] = gi_repo
 

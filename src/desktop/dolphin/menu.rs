@@ -1,4 +1,5 @@
 use super::actions::{ActionDef, MenuGroup};
+use crate::formats_generated::MediaCategory;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DolphinMenuOptions {
@@ -35,39 +36,39 @@ pub(super) struct CategoryInfo {
 
 pub(super) const CATEGORIES: &[CategoryInfo] = &[
     CategoryInfo {
-        key: "photos",
-        file_name: "konvert_photos.desktop",
-        mime_types: "image/png;image/jpeg;image/webp;image/bmp;image/svg+xml;image/x-icon;image/vnd.microsoft.icon;image/tiff;image/avif;image/jxl;image/qoi;image/heic;image/heif;image/gif;",
+        key: MediaCategory::Photos.key(),
+        file_name: MediaCategory::Photos.dolphin_desktop_file(),
+        mime_types: MediaCategory::Photos.dolphin_mime_types_line(),
     },
     CategoryInfo {
-        key: "videos",
-        file_name: "konvert_videos.desktop",
-        mime_types: "video/mp4;video/webm;video/x-matroska;video/avi;video/quicktime;video/x-msvideo;video/x-flv;video/mp2t;video/x-ms-wmv;video/x-m4v;video/3gpp;video/3gpp2;",
+        key: MediaCategory::Videos.key(),
+        file_name: MediaCategory::Videos.dolphin_desktop_file(),
+        mime_types: MediaCategory::Videos.dolphin_mime_types_line(),
     },
     CategoryInfo {
-        key: "music",
-        file_name: "konvert_music.desktop",
-        mime_types: "audio/mpeg;audio/x-wav;audio/wav;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/aac;audio/x-m4a;audio/x-ms-wma;audio/x-aiff;audio/x-opus+ogg;audio/x-vorbis+ogg;",
+        key: MediaCategory::Music.key(),
+        file_name: MediaCategory::Music.dolphin_desktop_file(),
+        mime_types: MediaCategory::Music.dolphin_mime_types_line(),
     },
     CategoryInfo {
-        key: "pdf",
-        file_name: "konvert_pdf.desktop",
-        mime_types: "application/pdf;",
+        key: MediaCategory::Pdf.key(),
+        file_name: MediaCategory::Pdf.dolphin_desktop_file(),
+        mime_types: MediaCategory::Pdf.dolphin_mime_types_line(),
     },
     CategoryInfo {
-        key: "udf",
-        file_name: "konvert_udf.desktop",
-        mime_types: "application/x-udf;",
+        key: MediaCategory::Udf.key(),
+        file_name: MediaCategory::Udf.dolphin_desktop_file(),
+        mime_types: MediaCategory::Udf.dolphin_mime_types_line(),
     },
     CategoryInfo {
-        key: "word",
-        file_name: "konvert_word.desktop",
-        mime_types: "application/vnd.openxmlformats-officedocument.wordprocessingml.document;",
+        key: MediaCategory::Word.key(),
+        file_name: MediaCategory::Word.dolphin_desktop_file(),
+        mime_types: MediaCategory::Word.dolphin_mime_types_line(),
     },
     CategoryInfo {
-        key: "subtitles",
-        file_name: "konvert_subtitles.desktop",
-        mime_types: "application/x-subrip;text/vtt;",
+        key: MediaCategory::Subtitles.key(),
+        file_name: MediaCategory::Subtitles.dolphin_desktop_file(),
+        mime_types: MediaCategory::Subtitles.dolphin_mime_types_line(),
     },
 ];
 
