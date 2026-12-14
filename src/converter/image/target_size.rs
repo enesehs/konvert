@@ -26,6 +26,22 @@ pub fn compress_image_to_size_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    compress_image_to_size_with_suffix_and_policy(
+        input_path,
+        target_bytes,
+        custom_output_dir,
+        None,
+        policy,
+    )
+}
+
+pub fn compress_image_to_size_with_suffix_and_policy(
+    input_path: &Path,
+    target_bytes: u64,
+    custom_output_dir: Option<&Path>,
+    suffix_override: Option<&str>,
+    policy: OutputPolicy,
+) -> Result<PathBuf> {
     if target_bytes == 0 {
         bail!("{}", crate::i18n::t("err_target_size_zero"));
     }
@@ -65,12 +81,12 @@ pub fn compress_image_to_size_with_policy(
         &ext
     };
 
-    let suffix = match target_bytes {
+    let suffix = suffix_override.unwrap_or(match target_bytes {
         bytes if bytes == 20 * 1024 * 1024 => "20mb",
         bytes if bytes == 8 * 1024 * 1024 => "8mb",
         bytes if bytes == 25 * 1024 * 1024 => "25mb",
         _ => "target",
-    };
+    });
     let output_path = claim_output_path_with_policy(
         determine_suffixed_output_path(input_path, suffix, target_ext, custom_output_dir),
         policy,

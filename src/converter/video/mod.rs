@@ -13,9 +13,23 @@ use target_size::{
     build_target_size_pass2_command, calculate_video_bitrates, next_backoff_video_kbps,
 };
 pub use target_size::{
-    compress_video_to_size, compress_video_to_size_with_progress,
-    compress_video_to_size_with_progress_and_policy, get_video_duration,
+    calculate_video_bitrates_with_options, compress_video_to_size,
+    compress_video_to_size_with_progress, compress_video_to_size_with_progress_and_policy,
+    compress_video_to_target_with_progress_and_policy, get_video_duration,
 };
+
+pub(super) fn apply_strip_metadata_args(cmd: &mut Command) {
+    cmd.args([
+        "-map_metadata",
+        "-1",
+        "-map_metadata:s",
+        "-1",
+        "-map_chapters",
+        "-1",
+        "-fflags",
+        "+bitexact",
+    ]);
+}
 
 pub(super) const EVEN_DIMENSIONS_VF: &str =
     "scale=iw:ih:force_original_aspect_ratio=decrease:force_divisible_by=2";
@@ -189,6 +203,8 @@ where
     Ok(())
 }
 
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
 fn build_convert_command(
     input_path: &Path,
     output_path: &Path,
@@ -197,6 +213,29 @@ fn build_convert_command(
     preset: Option<&str>,
     lossless: bool,
     hwaccel: HwAccel,
+) -> Command {
+    build_convert_command_with_strip(
+        input_path,
+        output_path,
+        target,
+        crf,
+        preset,
+        lossless,
+        hwaccel,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_convert_command_with_strip(
+    input_path: &Path,
+    output_path: &Path,
+    target: &str,
+    crf: Option<u8>,
+    preset: Option<&str>,
+    lossless: bool,
+    hwaccel: HwAccel,
+    strip_metadata: bool,
 ) -> Command {
     let vaapi_device = if !lossless && hwaccel == HwAccel::Vaapi {
         match target {
@@ -526,6 +565,10 @@ fn build_convert_command(
         }
     }
 
+    if strip_metadata {
+        apply_strip_metadata_args(&mut cmd);
+    }
+
     cmd.arg(output_path);
     cmd
 }
@@ -584,6 +627,33 @@ pub fn convert_video_with_progress_and_policy(
     hwaccel_mode: Option<&str>,
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
+    convert_video_with_progress_policy_and_strip(
+        input_path,
+        target_ext,
+        crf,
+        preset,
+        lossless,
+        hwaccel_mode,
+        custom_output_dir,
+        policy,
+        false,
+        on_progress,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn convert_video_with_progress_policy_and_strip(
+    input_path: &Path,
+    target_ext: &str,
+    crf: Option<u8>,
+    preset: Option<&str>,
+    lossless: bool,
+    hwaccel_mode: Option<&str>,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
     mut on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
     let target = target_ext.to_lowercase();
@@ -618,7 +688,7 @@ pub fn convert_video_with_progress_and_policy(
     };
 
     let effective_hwaccel = resolve_hwaccel(hwaccel_mode);
-    let cmd = build_convert_command(
+    let cmd = build_convert_command_with_strip(
         input_path,
         pending.path(),
         &target,
@@ -626,6 +696,7 @@ pub fn convert_video_with_progress_and_policy(
         preset,
         lossless,
         effective_hwaccel,
+        strip_metadata,
     );
 
     let res = run_ffmpeg_command(cmd, duration, on_progress.as_deref_mut());
@@ -637,7 +708,7 @@ pub fn convert_video_with_progress_and_policy(
                 crate::logger::warn(
                     "Hardware acceleration conversion failed, falling back to CPU encoder...",
                 );
-                let fallback_cmd = build_convert_command(
+                let fallback_cmd = build_convert_command_with_strip(
                     input_path,
                     pending.path(),
                     &target,
@@ -645,6 +716,7 @@ pub fn convert_video_with_progress_and_policy(
                     preset,
                     lossless,
                     HwAccel::None,
+                    strip_metadata,
                 );
                 run_ffmpeg_command(fallback_cmd, duration, on_progress)?;
             } else {
@@ -670,6 +742,7 @@ fn build_gif_command(
     output_path: &Path,
     duration_secs: f64,
     fps: u32,
+    strip_metadata: bool,
 ) -> Command {
     let mut cmd = if duration_secs > 0.0 {
         // `--gif-duration 0` verilirse video tamamı dönüştürülür.
@@ -687,8 +760,11 @@ fn build_gif_command(
         .arg(format!(
             "fps={},scale='min(640,iw)':'min(640,ih)':force_original_aspect_ratio=decrease:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
             fps.max(1)
-        ))
-        .arg(output_path);
+        ));
+    if strip_metadata {
+        apply_strip_metadata_args(&mut cmd);
+    }
+    cmd.arg(output_path);
     cmd
 }
 
@@ -717,6 +793,26 @@ pub fn convert_to_gif_with_progress_and_policy(
     policy: OutputPolicy,
     on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
+    convert_to_gif_with_progress_policy_and_strip(
+        input_path,
+        custom_output_dir,
+        duration_secs,
+        fps,
+        policy,
+        false,
+        on_progress,
+    )
+}
+
+pub fn convert_to_gif_with_progress_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    duration_secs: f64,
+    fps: u32,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
     let output_path = crate::converter::claim_output_path_with_policy(
         crate::converter::determine_output_path_with_policy(
             input_path,
@@ -729,7 +825,13 @@ pub fn convert_to_gif_with_progress_and_policy(
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
-    let cmd = build_gif_command(input_path, pending.path(), duration_secs, fps);
+    let cmd = build_gif_command(
+        input_path,
+        pending.path(),
+        duration_secs,
+        fps,
+        strip_metadata,
+    );
 
     if duration_secs > 0.0 {
         eprintln!(
@@ -936,12 +1038,22 @@ pub fn extract_audio_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
-    crate::converter::audio::convert_audio_with_policy(
+    extract_audio_with_policy_and_strip(input_path, custom_output_dir, policy, false)
+}
+
+pub fn extract_audio_with_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
+    crate::converter::audio::convert_audio_with_policy_and_strip(
         input_path,
         "mp3",
         Some("256k"),
         custom_output_dir,
         policy,
+        strip_metadata,
     )
 }
 
@@ -949,7 +1061,12 @@ pub fn compress_video(input_path: &Path, custom_output_dir: Option<&Path>) -> Re
     compress_video_with_progress(input_path, custom_output_dir, None, None)
 }
 
-fn build_compress_command(input_path: &Path, output_path: &Path, hw: HwAccel) -> Command {
+fn build_compress_command(
+    input_path: &Path,
+    output_path: &Path,
+    hw: HwAccel,
+    strip_metadata: bool,
+) -> Command {
     let mut cmd = if hw == HwAccel::Vaapi {
         crate::converter::ffmpeg_cmd_with_pre_args(
             input_path,
@@ -1026,6 +1143,9 @@ fn build_compress_command(input_path: &Path, output_path: &Path, hw: HwAccel) ->
             ]);
         }
     }
+    if strip_metadata {
+        apply_strip_metadata_args(&mut cmd);
+    }
     cmd.arg(output_path);
     cmd
 }
@@ -1050,6 +1170,24 @@ pub fn compress_video_with_progress_and_policy(
     custom_output_dir: Option<&Path>,
     hwaccel_mode: Option<&str>,
     policy: OutputPolicy,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
+    compress_video_with_progress_policy_and_strip(
+        input_path,
+        custom_output_dir,
+        hwaccel_mode,
+        policy,
+        false,
+        on_progress,
+    )
+}
+
+pub fn compress_video_with_progress_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    hwaccel_mode: Option<&str>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
     mut on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
     let output_path = crate::converter::claim_output_path_with_policy(
@@ -1073,7 +1211,12 @@ pub fn compress_video_with_progress_and_policy(
     let effective_hwaccel = resolve_hwaccel(hwaccel_mode);
 
     let res = run_ffmpeg_command(
-        build_compress_command(input_path, pending.path(), effective_hwaccel),
+        build_compress_command(
+            input_path,
+            pending.path(),
+            effective_hwaccel,
+            strip_metadata,
+        ),
         duration,
         on_progress.as_deref_mut(),
     );
@@ -1086,7 +1229,12 @@ pub fn compress_video_with_progress_and_policy(
                     "Hardware accelerated compression failed, falling back to CPU encoder...",
                 );
                 run_ffmpeg_command(
-                    build_compress_command(input_path, pending.path(), HwAccel::None),
+                    build_compress_command(
+                        input_path,
+                        pending.path(),
+                        HwAccel::None,
+                        strip_metadata,
+                    ),
                     duration,
                     on_progress,
                 )?;
@@ -1171,7 +1319,11 @@ pub fn strip_video_metadata_with_policy(
     pending.commit_with_policy(policy)
 }
 
-fn build_web_optimize_command(input_path: &Path, output_path: &Path) -> Command {
+fn build_web_optimize_command(
+    input_path: &Path,
+    output_path: &Path,
+    strip_metadata: bool,
+) -> Command {
     let mut cmd = crate::converter::ffmpeg_cmd(input_path);
     cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
@@ -1190,8 +1342,11 @@ fn build_web_optimize_command(input_path: &Path, output_path: &Path) -> Command 
         .arg("-b:a")
         .arg("128k")
         .arg("-movflags")
-        .arg("+faststart")
-        .arg(output_path);
+        .arg("+faststart");
+    if strip_metadata {
+        apply_strip_metadata_args(&mut cmd);
+    }
+    cmd.arg(output_path);
     cmd
 }
 
@@ -1203,6 +1358,15 @@ pub fn web_optimize_video_with_policy(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
+) -> Result<PathBuf> {
+    web_optimize_video_with_policy_and_strip(input_path, custom_output_dir, policy, false)
+}
+
+pub fn web_optimize_video_with_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
 ) -> Result<PathBuf> {
     let output_path = crate::converter::claim_output_path_with_policy(
         crate::converter::determine_suffixed_output_path(
@@ -1216,7 +1380,7 @@ pub fn web_optimize_video_with_policy(
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
-    let cmd = build_web_optimize_command(input_path, pending.path());
+    let cmd = build_web_optimize_command(input_path, pending.path(), strip_metadata);
 
     run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None)
         .with_context(|| crate::i18n::t("err_web_video_opt"))?;
@@ -1224,13 +1388,21 @@ pub fn web_optimize_video_with_policy(
     pending.commit_with_policy(policy)
 }
 
-fn build_remove_audio_command(input_path: &Path, output_path: &Path, ext: &str) -> Command {
+fn build_remove_audio_command(
+    input_path: &Path,
+    output_path: &Path,
+    ext: &str,
+    strip_metadata: bool,
+) -> Command {
     let mut cmd = crate::converter::ffmpeg_cmd(input_path);
     cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
         .args(["-c:v", "copy", "-an"]);
     if matches!(ext, "mp4" | "mov" | "m4v") {
         cmd.args(["-movflags", "+faststart"]);
+    }
+    if strip_metadata {
+        apply_strip_metadata_args(&mut cmd);
     }
     cmd.arg(output_path);
     cmd
@@ -1246,6 +1418,15 @@ pub fn remove_audio_with_policy(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
+) -> Result<PathBuf> {
+    remove_audio_with_policy_and_strip(input_path, custom_output_dir, policy, false)
+}
+
+pub fn remove_audio_with_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
 ) -> Result<PathBuf> {
     let ext = input_path
         .extension()
@@ -1264,7 +1445,7 @@ pub fn remove_audio_with_policy(
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
-    let cmd = build_remove_audio_command(input_path, pending.path(), &ext);
+    let cmd = build_remove_audio_command(input_path, pending.path(), &ext, strip_metadata);
 
     run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None).with_context(|| {
         format!(
@@ -1713,12 +1894,12 @@ mod tests {
                     false,
                     HwAccel::None,
                 ),
-                build_gif_command(Path::new(raw), Path::new("out.gif"), 2.0, 10),
+                build_gif_command(Path::new(raw), Path::new("out.gif"), 2.0, 10, false),
                 build_extract_frames_command(Path::new(raw), Path::new("out/frame_%04d.png")),
-                build_compress_command(Path::new(raw), Path::new("out.mp4"), HwAccel::None),
+                build_compress_command(Path::new(raw), Path::new("out.mp4"), HwAccel::None, false),
                 build_strip_metadata_command(Path::new(raw), Path::new("out.mp4"), "mp4"),
-                build_web_optimize_command(Path::new(raw), Path::new("out.mp4")),
-                build_remove_audio_command(Path::new(raw), Path::new("out.mp4"), "mp4"),
+                build_web_optimize_command(Path::new(raw), Path::new("out.mp4"), false),
+                build_remove_audio_command(Path::new(raw), Path::new("out.mp4"), "mp4", false),
                 build_target_size_command(
                     Path::new(raw),
                     Path::new("out.mp4"),
@@ -2016,15 +2197,19 @@ mod tests {
                 .any(|a| a.contains("force_divisible_by=2"))
         );
 
-        let comp_args: Vec<String> =
-            build_compress_command(Path::new("in.mp4"), Path::new("out.mp4"), HwAccel::None)
-                .get_args()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
+        let comp_args: Vec<String> = build_compress_command(
+            Path::new("in.mp4"),
+            Path::new("out.mp4"),
+            HwAccel::None,
+            false,
+        )
+        .get_args()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
         assert!(comp_args.iter().any(|a| a.contains("force_divisible_by=2")));
 
         let web_args: Vec<String> =
-            build_web_optimize_command(Path::new("in.mp4"), Path::new("out.mp4"))
+            build_web_optimize_command(Path::new("in.mp4"), Path::new("out.mp4"), false)
                 .get_args()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
@@ -2241,5 +2426,99 @@ mod tests {
             next_backoff_video_kbps(60, 64, Some(20_000_000), 10_000_000),
             None
         );
+    }
+
+    #[test]
+    fn test_discord_margin_is_not_double_applied_in_target_size() {
+        let raw_10mib = 10 * 1024 * 1024;
+        let safe_10mb = crate::converter::apply_discord_headroom(raw_10mib);
+        assert_eq!(safe_10mb, 9_961_472);
+
+        // Generic target_size applies 0.95 internally on raw_10mib
+        let (v_generic, a_generic, suffix_generic) =
+            calculate_video_bitrates_with_options(raw_10mib, 60.0, false, None).unwrap();
+        assert_eq!(suffix_generic, "target_size");
+
+        // Discord target already has 0.95 applied via apply_discord_headroom, so margin_already_applied=true
+        // produces the exact same bitrate without double-applying 0.95!
+        let (v_discord, a_discord, suffix_discord) =
+            calculate_video_bitrates_with_options(safe_10mb, 60.0, true, Some("discord")).unwrap();
+        assert_eq!(suffix_discord, "discord");
+        assert_eq!(a_discord, a_generic);
+        assert!((v_discord as i32 - v_generic as i32).abs() <= 1);
+    }
+
+    #[test]
+    fn test_auto_strip_metadata_adds_map_metadata_minus_one_and_strips_real_streams() {
+        let cmd = build_convert_command_with_strip(
+            Path::new("in.mp4"),
+            Path::new("out.mp4"),
+            "mp4",
+            Some(23),
+            None,
+            false,
+            HwAccel::None,
+            true,
+        );
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(args.windows(2).any(|w| w == ["-map_metadata", "-1"]));
+        assert!(args.windows(2).any(|w| w == ["-map_metadata:s", "-1"]));
+        assert!(args.windows(2).any(|w| w == ["-map_chapters", "-1"]));
+
+        if !crate::deps::command_exists("ffmpeg") || !crate::deps::command_exists("ffprobe") {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "konvert_vid_auto_strip_{}_{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("tagged.mkv");
+        let synth = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=duration=0.4:size=64x64:rate=10",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=0.4",
+                "-metadata",
+                "title=SecretVideoTitle",
+                "-metadata",
+                "artist=SecretAuthor",
+            ])
+            .arg(&src)
+            .output()
+            .unwrap();
+        if synth.status.success() {
+            let out = convert_video_with_progress_policy_and_strip(
+                &src,
+                "mp4",
+                Some(28),
+                Some("ultrafast"),
+                false,
+                Some("none"),
+                Some(&dir),
+                OutputPolicy::default(),
+                true,
+                None,
+            )
+            .unwrap();
+            let probe = crate::converter::ffprobe_cmd(&out)
+                .args(["-show_entries", "format_tags", "-of", "json"])
+                .output()
+                .unwrap();
+            let probe_out = String::from_utf8_lossy(&probe.stdout);
+            assert!(!probe_out.contains("SecretVideoTitle"));
+            assert!(!probe_out.contains("SecretAuthor"));
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 }

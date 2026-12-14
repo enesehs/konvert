@@ -73,6 +73,12 @@ pub struct GeneralConfig {
     pub skip_same_ext: bool,
     /// Skip (and discard) outputs that are larger than or equal to the input file.
     pub skip_if_larger: bool,
+    /// Configured target size limit for the `discord` preset (e.g. "10MB", "25MB", "50MB").
+    pub discord_target_size: String,
+    /// Automatically strip EXIF, GPS, and container metadata during conversions.
+    pub auto_strip_metadata: bool,
+    /// Policy when format conversions (`Convert(_)`) produce output >= input ("ask", "keep", "skip").
+    pub larger_convert_policy: String,
 }
 
 impl Default for GeneralConfig {
@@ -85,6 +91,9 @@ impl Default for GeneralConfig {
             delete_original: false,
             skip_same_ext: false,
             skip_if_larger: true,
+            discord_target_size: "10MB".to_string(),
+            auto_strip_metadata: false,
+            larger_convert_policy: "ask".to_string(),
         }
     }
 }
@@ -289,6 +298,28 @@ fn validate_naming_mode(raw: &str) -> Result<String> {
     Ok(parsed.as_str().to_string())
 }
 
+pub fn validate_discord_target_size(raw: &str) -> Result<String> {
+    let trimmed = raw.trim();
+    let bytes = crate::converter::parse_size_bytes(trimmed)
+        .ok_or_else(|| anyhow::anyhow!("Geçersiz Discord hedef boyutu: '{}'", raw))?;
+    anyhow::ensure!(
+        bytes > 0,
+        "Discord hedef boyutu 0'dan büyük olmalıdır: '{}'",
+        raw
+    );
+    Ok(trimmed.to_string())
+}
+
+pub fn validate_larger_convert_policy(raw: &str) -> Result<String> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    anyhow::ensure!(
+        matches!(trimmed.as_str(), "ask" | "keep" | "skip"),
+        "Geçersiz larger_convert_policy değeri: '{}' ('ask', 'keep' veya 'skip' olmalıdır)",
+        raw
+    );
+    Ok(trimmed)
+}
+
 fn deserialize_double_option<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -301,8 +332,8 @@ pub(super) fn migrate_action_list(actions: &mut Vec<String>) {
     let mut migrated = Vec::with_capacity(actions.len());
     for action in actions.drain(..) {
         let normalized = match action.as_str() {
-            "discord_8mb_video" => "discord_20mb_video".to_string(),
-            "discord_8mb_photo" => "discord_20mb_photo".to_string(),
+            "discord_20mb_video" | "discord_8mb_video" => "discord_video".to_string(),
+            "discord_20mb_photo" | "discord_8mb_photo" => "discord_photo".to_string(),
             _ => action,
         };
         if seen.insert(normalized.clone()) {
@@ -396,6 +427,15 @@ impl Config {
             if let Some(skip_larger) = general_cfg.skip_if_larger {
                 next.general.skip_if_larger = skip_larger;
             }
+            if let Some(discord_size) = general_cfg.discord_target_size {
+                next.general.discord_target_size = validate_discord_target_size(&discord_size)?;
+            }
+            if let Some(auto_strip) = general_cfg.auto_strip_metadata {
+                next.general.auto_strip_metadata = auto_strip;
+            }
+            if let Some(policy) = general_cfg.larger_convert_policy {
+                next.general.larger_convert_policy = validate_larger_convert_policy(&policy)?;
+            }
         }
         if let Some(ctx) = update.context_menu {
             if let Some(actions) = ctx.enabled_actions {
@@ -484,6 +524,17 @@ impl Config {
                     .parse::<bool>()
                     .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
             }
+            "general.discord_target_size" => {
+                self.general.discord_target_size = validate_discord_target_size(trimmed_val)?;
+            }
+            "general.auto_strip_metadata" => {
+                self.general.auto_strip_metadata = trimmed_val
+                    .parse::<bool>()
+                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+            }
+            "general.larger_convert_policy" => {
+                self.general.larger_convert_policy = validate_larger_convert_policy(trimmed_val)?;
+            }
             "image.quality" => {
                 let q = trimmed_val
                     .parse::<u8>()
@@ -568,6 +619,9 @@ impl Config {
             "general.delete_original" => Some(self.general.delete_original.to_string()),
             "general.skip_same_ext" => Some(self.general.skip_same_ext.to_string()),
             "general.skip_if_larger" => Some(self.general.skip_if_larger.to_string()),
+            "general.discord_target_size" => Some(self.general.discord_target_size.clone()),
+            "general.auto_strip_metadata" => Some(self.general.auto_strip_metadata.to_string()),
+            "general.larger_convert_policy" => Some(self.general.larger_convert_policy.clone()),
             "image.quality" => Some(self.image.quality.to_string()),
             "image.lossless" => Some(self.image.lossless.to_string()),
             "video.crf" => Some(self.video.crf.to_string()),
@@ -610,6 +664,9 @@ pub struct GeneralConfigUpdate {
     pub delete_original: Option<bool>,
     pub skip_same_ext: Option<bool>,
     pub skip_if_larger: Option<bool>,
+    pub discord_target_size: Option<String>,
+    pub auto_strip_metadata: Option<bool>,
+    pub larger_convert_policy: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]

@@ -151,6 +151,10 @@ fn base_options(target: &str) -> ConvertOptions {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     }
 }
 

@@ -332,6 +332,22 @@ pub struct Cli {
     )]
     pub no_skip_if_larger: bool,
 
+    /// Automatically strip EXIF, GPS, and container metadata during conversions
+    #[arg(
+        long = "auto-strip-metadata",
+        help_heading = "Output & Safety",
+        conflicts_with = "no_auto_strip_metadata"
+    )]
+    pub auto_strip_metadata: bool,
+
+    /// Keep metadata during conversions even if general.auto_strip_metadata is enabled in config
+    #[arg(
+        long = "no-auto-strip-metadata",
+        help_heading = "Output & Safety",
+        conflicts_with = "auto_strip_metadata"
+    )]
+    pub no_auto_strip_metadata: bool,
+
     /// Disable desktop system notifications
     #[arg(long = "no-notify", help_heading = "Output & Safety")]
     pub no_notify: bool,
@@ -779,5 +795,31 @@ mod tests {
         assert!(Cli::try_parse_from(["konvert", "-b", "1.5m", "a.wav"]).is_ok());
         assert!(Cli::try_parse_from(["konvert", "-b", "192", "a.wav"]).is_err());
         assert!(Cli::try_parse_from(["konvert", "-b", "20m", "a.wav"]).is_err());
+    }
+
+    #[test]
+    fn test_cli_auto_strip_metadata_flags_and_conflict() {
+        let pos = Cli::try_parse_from(["konvert", "-t", "webp", "--auto-strip-metadata", "a.png"])
+            .unwrap();
+        assert!(pos.auto_strip_metadata);
+        assert!(!pos.no_auto_strip_metadata);
+
+        let neg =
+            Cli::try_parse_from(["konvert", "-t", "webp", "--no-auto-strip-metadata", "a.png"])
+                .unwrap();
+        assert!(neg.no_auto_strip_metadata);
+        assert!(!neg.auto_strip_metadata);
+
+        assert!(
+            Cli::try_parse_from([
+                "konvert",
+                "-t",
+                "webp",
+                "--auto-strip-metadata",
+                "--no-auto-strip-metadata",
+                "a.png",
+            ])
+            .is_err()
+        );
     }
 }

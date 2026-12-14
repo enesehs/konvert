@@ -986,6 +986,39 @@
       "ru": "Уже в целевом формате",
       "zh": "已是目标格式",
       "ja": "既に出力形式と一致しています"
+    },
+    "prompt_larger_question": {
+      "en": "Output is larger than or equal to input",
+      "tr": "Çıktı dosyası girdiden büyük veya eşit",
+      "de": "Ausgabedatei ist größer oder gleich groß wie das Original",
+      "fr": "Le fichier de sortie est plus volumineux ou égal à l'original",
+      "es": "El archivo de salida es mayor o igual que el original",
+      "it": "Il file di output è più grande o uguale all'originale",
+      "ru": "Итоговый файл больше или равен исходному",
+      "zh": "输出文件大于或等于输入文件",
+      "ja": "出力ファイルが入力ファイル以上のサイズになりました"
+    },
+    "prompt_larger_choices": {
+      "en": "[K]eep / [S]kip / [A]lways keep / [N]ever keep (skip): ",
+      "tr": "[K]oru / [S]Atla / [A]Her zaman koru / [N]Hiçbir zaman koruma (atla): ",
+      "de": "[K]Behalten / [S]Überspringen / [A]Immer behalten / [N]Nie behalten (überspringen): ",
+      "fr": "[K]Conserver / [S]Ignorer / [A]Toujours conserver / [N]Ne jamais conserver (ignorer) : ",
+      "es": "[K]Conservar / [S]Omitir / [A]Conservar siempre / [N]No conservar nunca (omitir): ",
+      "it": "[K]Mantieni / [S]Salta / [A]Mantieni sempre / [N]Non mantenere mai (salta): ",
+      "ru": "[K]Оставить / [S]Пропустить / [A]Всегда оставлять / [N]Никогда не оставлять (пропускать): ",
+      "zh": "[K]保留 / [S]跳过 / [A]始终保留 / [N]从不保留（跳过）：",
+      "ja": "[K]保持 / [S]スキップ / [A]常に保持 / [N]保持しない（スキップ）: "
+    },
+    "prompt_larger_invalid": {
+      "en": "Invalid choice. Please enter K, S, A, or N.",
+      "tr": "Geçersiz seçim. Lütfen K, S, A veya N girin.",
+      "de": "Ungültige Auswahl. Bitte K, S, A oder N eingeben.",
+      "fr": "Choix invalide. Veuillez saisir K, S, A ou N.",
+      "es": "Opción no válida. Introduce K, S, A o N.",
+      "it": "Scelta non valida. Inserisci K, S, A o N.",
+      "ru": "Неверный выбор. Введите K, S, A или N.",
+      "zh": "无效选择。请输入 K、S、A 或 N。",
+      "ja": "無効な選択です。K、S、A、または N を入力してください。"
     }
   },
   "gui": {
@@ -2430,6 +2463,14 @@
         "es": "Decodificar código QR",
         "ru": "Распознать QR-код"
       },
+      "qc_opt_discord": {
+        "en": "Discord",
+        "tr": "Discord",
+        "de": "Discord",
+        "fr": "Discord",
+        "es": "Discord",
+        "ru": "Discord"
+      },
       "qc_opt_discord_20mb": {
         "en": "Discord (20 MB)",
         "tr": "Discord (20 MB)",
@@ -2437,6 +2478,118 @@
         "fr": "Discord (20 Mo)",
         "es": "Discord (20 MB)",
         "ru": "Discord (20 МБ)"
+      },
+      "lbl_discord_target_size": {
+        "en": "Discord target size:",
+        "tr": "Discord hedef boyutu:",
+        "de": "Discord-Zielgröße:",
+        "fr": "Taille cible Discord :",
+        "es": "Tamaño objetivo para Discord:",
+        "ru": "Целевой размер для Discord:"
+      },
+      "tip_discord_target_size": {
+        "en": "Maximum target file size used by the Compress for Discord action (e.g. 10MB, 25MB, 50MB, 500MB). Applies safe upload headroom.",
+        "tr": "Discord İçin Sıkıştır eyleminin hedefleyeceği azami dosya boyutu (örn. 10MB, 25MB, 50MB, 500MB). Güvenli yükleme payı otomatik uygulanır.",
+        "de": "Maximale Zieldateigröße für die Aktion 'Für Discord komprimieren' (z. B. 10MB, 25MB, 50MB, 500MB) inkl. Sicherheitsreserve.",
+        "fr": "Taille cible maximale utilisée par l'action Compresser pour Discord (ex. 10MB, 25MB, 50MB, 500MB) avec marge de sécurité.",
+        "es": "Tamaño máximo objetivo para la acción Comprimir para Discord (p. ej. 10MB, 25MB, 50MB, 500MB) con margen seguro.",
+        "ru": "Максимальный целевой размер файла для действия «Сжать для Discord» (напр. 10MB, 25MB, 50MB, 500MB) с безопасным запасом."
+      },
+      "lbl_auto_strip_metadata": {
+        "en": "Automatically strip EXIF, GPS, and container metadata",
+        "tr": "Dönüştürmelerde EXIF, GPS ve kapsayıcı üst verilerini otomatik temizle",
+        "de": "EXIF-, GPS- und Container-Metadaten automatisch entfernen",
+        "fr": "Supprimer automatiquement les métadonnées EXIF, GPS et conteneur",
+        "es": "Eliminar automáticamente metadatos EXIF, GPS y de contenedor",
+        "ru": "Автоматически удалять EXIF, GPS и метаданные контейнера"
+      },
+      "tip_auto_strip_metadata": {
+        "en": "Removes camera EXIF, GPS coordinates, and container metadata tags during all image, video, and audio conversions.",
+        "tr": "Tüm görsel, video ve ses dönüştürmelerinde kamera EXIF, GPS konumu ve kapsayıcı metadata etiketlerini temizler.",
+        "de": "Entfernt Kamera-EXIF, GPS-Koordinaten und Container-Metadaten bei allen Bild-, Video- und Audiokonvertierungen.",
+        "fr": "Supprime les données EXIF, coordonnées GPS et métadonnées de conteneur lors de toutes les conversions image, vidéo et audio.",
+        "es": "Elimina datos EXIF, coordenadas GPS y metadatos del contenedor en todas las conversiones de imagen, video y audio.",
+        "ru": "Удаляет EXIF камеры, координаты GPS и теги метаданных контейнера при любой конвертации изображений, видео и аудио."
+      },
+      "lbl_larger_convert_policy": {
+        "en": "When format conversion output is larger:",
+        "tr": "Format dönüşümü çıktısı daha büyük olduğunda:",
+        "de": "Wenn konvertierte Ausgabedatei größer ist:",
+        "fr": "Lorsque le fichier converti est plus volumineux :",
+        "es": "Si el archivo convertido es más grande:",
+        "ru": "Если итоговый файл при конвертации больше:"
+      },
+      "tip_larger_convert_policy": {
+        "en": "Choose how Konvert handles format conversions (e.g. JPG -> PNG) when the output file is larger than or equal to the input.",
+        "tr": "Konvert'in format dönüşümlerinde (örn. JPG -> PNG) çıktı dosyası girdi dosyasından büyük veya eşit olduğunda nasıl davranacağını seçin.",
+        "de": "Legt fest, wie Konvert bei Formatkonvertierungen (z. B. JPG -> PNG) verfährt, wenn die Ausgabedatei größer als das Original ist.",
+        "fr": "Choisissez le comportement lors des conversions de format (ex. JPG -> PNG) lorsque la sortie dépasse la taille d'origine.",
+        "es": "Elige cómo actúa Konvert en conversiones de formato (p. ej. JPG -> PNG) cuando la salida es mayor que el original.",
+        "ru": "Выберите действие Konvert при конвертации форматов (напр. JPG -> PNG), если выходной файл больше исходного."
+      },
+      "opt_larger_ask": {
+        "en": "Ask every time",
+        "tr": "Her seferinde sor",
+        "de": "Jedes Mal fragen",
+        "fr": "Demander à chaque fois",
+        "es": "Preguntar cada vez",
+        "ru": "Спрашивать каждый раз"
+      },
+      "opt_larger_keep": {
+        "en": "Always keep",
+        "tr": "Her zaman koru",
+        "de": "Immer behalten",
+        "fr": "Toujours conserver",
+        "es": "Conservar siempre",
+        "ru": "Всегда оставлять"
+      },
+      "opt_larger_skip": {
+        "en": "Always skip (discard)",
+        "tr": "Her zaman atla (sil)",
+        "de": "Immer überspringen (verwerfen)",
+        "fr": "Toujours ignorer (supprimer)",
+        "es": "Omitir siempre (descartar)",
+        "ru": "Всегда пропускать (удалять)"
+      },
+      "prompt_larger_title": {
+        "en": "Output File Is Larger",
+        "tr": "Çıktı Dosyası Daha Büyük",
+        "de": "Ausgabedatei ist größer",
+        "fr": "Le fichier de sortie est plus volumineux",
+        "es": "El archivo de salida es más grande",
+        "ru": "Итоговый файл больше исходного"
+      },
+      "prompt_larger_body": {
+        "en": "The converted file '%1' (%2) is larger than the original (%3). Do you want to keep it?",
+        "tr": "Dönüştürülen '%1' (%2) dosyası orijinalinden (%3) daha büyük. Tutmak istiyor musunuz?",
+        "de": "Die konvertierte Datei '%1' (%2) ist größer als das Original (%3). Möchten Sie sie behalten?",
+        "fr": "Le fichier converti '%1' (%2) est plus volumineux que l'original (%3). Voulez-vous le conserver ?",
+        "es": "El archivo convertido '%1' (%2) es más grande que el original (%3). ¿Deseas conservarlo?",
+        "ru": "Конвертированный файл «%1» (%2) больше исходного (%3). Оставить его?"
+      },
+      "prompt_larger_keep": {
+        "en": "Keep Output",
+        "tr": "Çıktıyı Koru",
+        "de": "Ausgabe behalten",
+        "fr": "Conserver la sortie",
+        "es": "Conservar salida",
+        "ru": "Оставить файл"
+      },
+      "prompt_larger_skip": {
+        "en": "Skip (Discard)",
+        "tr": "Atla (Sil)",
+        "de": "Überspringen (Verwerfen)",
+        "fr": "Ignorer (Supprimer)",
+        "es": "Omitir (Descartar)",
+        "ru": "Пропустить (удалить)"
+      },
+      "prompt_larger_remember": {
+        "en": "Remember my choice",
+        "tr": "Seçimimi hatırla",
+        "de": "Auswahl merken",
+        "fr": "Mémoriser mon choix",
+        "es": "Recordar mi elección",
+        "ru": "Запомнить выбор"
       },
       "qc_opt_email_25mb": {
         "en": "Email (25 MB)",
@@ -2616,6 +2769,14 @@
         "es": "Optimizar para la Web",
         "ru": "Оптимизировать для веба"
       },
+      "discord_photo": {
+        "en": "Compress for Discord",
+        "tr": "Discord İçin Sıkıştır",
+        "de": "Für Discord komprimieren",
+        "fr": "Compresser pour Discord",
+        "es": "Comprimir para Discord",
+        "ru": "Сжать для Discord"
+      },
       "discord_20mb_photo": {
         "en": "Compress for Discord (20 MB)",
         "tr": "Discord İçin Sıkıştır (20 MB)",
@@ -2687,6 +2848,14 @@
         "fr": "Extraire l'audio",
         "es": "Extraer audio",
         "ru": "Извлечь аудио"
+      },
+      "discord_video": {
+        "en": "Compress for Discord",
+        "tr": "Discord İçin Sıkıştır",
+        "de": "Für Discord komprimieren",
+        "fr": "Compresser pour Discord",
+        "es": "Comprimir para Discord",
+        "ru": "Сжать для Discord"
       },
       "discord_20mb_video": {
         "en": "Compress for Discord (20 MB)",
@@ -3074,6 +3243,14 @@
         "es": "Convierte a WebP al 82 % de calidad y sin EXIF para la Web.",
         "ru": "Конвертирует в WebP с качеством 82% и без EXIF для быстрой загрузки в вебе."
       },
+      "discord_photo": {
+        "en": "Optimizes image to fit within the configured Discord upload limit.",
+        "tr": "Görseli yapılandırılan Discord yükleme sınırına sığacak şekilde optimize eder.",
+        "de": "Optimiert das Bild passend für das konfigurierte Discord-Upload-Limit.",
+        "fr": "Optimise l'image pour respecter la limite d'envoi Discord configurée.",
+        "es": "Optimiza la imagen para ajustarse al límite de subida de Discord configurado.",
+        "ru": "Оптимизирует изображение под настроенный лимит загрузки Discord."
+      },
       "discord_20mb_photo": {
         "en": "Optimizes image to guarantee size under 20 MB.",
         "tr": "Görseli 20 MB sınırına sığacak şekilde optimize eder.",
@@ -3145,6 +3322,14 @@
         "fr": "Extrait directement la piste audio vers un fichier MP3.",
         "es": "Extrae directamente la pista de audio a un archivo MP3.",
         "ru": "Извлекает аудиопоток напрямую в файл MP3."
+      },
+      "discord_video": {
+        "en": "Automatically computes video bitrate according to length to fit within the configured Discord upload limit.",
+        "tr": "Videonun süresine göre bit hızını otomatik ayarlayarak yapılandırılan Discord yükleme sınırına sığdırır.",
+        "de": "Berechnet die Bitrate automatisch passend für das konfigurierte Discord-Upload-Limit.",
+        "fr": "Calcule automatiquement le débit vidéo pour respecter la limite Discord configurée.",
+        "es": "Calcula automáticamente el bitrate del video para ajustarse al límite de Discord configurado.",
+        "ru": "Автоматически рассчитывает битрейт видео по длительности под настроенный лимит загрузки Discord."
       },
       "discord_20mb_video": {
         "en": "Automatically computes video bitrate according to length to fit within 20 MB.",

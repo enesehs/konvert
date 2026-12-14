@@ -43,6 +43,7 @@ impl FlipAxis {
 pub enum TargetAction {
     Convert(String),
     Compress,
+    Discord,
     TargetSize(u64),
     WebOpt,
     StripMetadata,
@@ -106,6 +107,34 @@ pub fn parse_size_bytes(raw: &str) -> Option<u64> {
     Some(bytes as u64)
 }
 
+/// Applies safe Discord upload headroom (~5%: `bytes * 95 / 100`) to a binary-MiB parsed size.
+///
+/// Exact math:
+/// `parse_size_bytes("10MB")` returns `10 * 1024 * 1024 = 10_485_760` bytes (10 MiB).
+/// Platforms that enforce decimal MB caps treat 10 MB as `10 * 1000 * 1000 = 10_000_000` bytes
+/// (~4.63% smaller than 10 MiB). Applying a 5% margin (`* 95 / 100`) yields `9_961_472` bytes
+/// (~9.50 MiB), strictly below both `10_000_000` bytes and `10_485_760` bytes while leaving
+/// ~38 KB of safety margin below the decimal 10 MB limit.
+pub fn apply_discord_headroom(raw_bytes: u64) -> u64 {
+    if raw_bytes == 0 {
+        return 0;
+    }
+    ((raw_bytes as u128 * 95) / 100).max(1) as u64
+}
+
+/// Parses `discord_target_size` (defaulting empty strings to `"10MB"`) and applies
+/// [`apply_discord_headroom`] once.
+pub fn resolve_discord_target_bytes(raw_size: &str) -> Result<u64> {
+    let effective = if raw_size.trim().is_empty() {
+        "10MB"
+    } else {
+        raw_size.trim()
+    };
+    let raw_bytes = parse_size_bytes(effective)
+        .ok_or_else(|| anyhow::anyhow!("Invalid Discord target size '{}'", effective))?;
+    Ok(apply_discord_headroom(raw_bytes))
+}
+
 impl TargetAction {
     pub fn parse(target: &str) -> Result<Self> {
         let t = target.trim().to_lowercase();
@@ -113,8 +142,7 @@ impl TargetAction {
             "compress" => Ok(TargetAction::Compress),
             "web_opt" | "web-opt" => Ok(TargetAction::WebOpt),
             "strip-metadata" | "strip_metadata" => Ok(TargetAction::StripMetadata),
-            "discord_20mb" | "target_20mb" => Ok(TargetAction::TargetSize(20 * 1024 * 1024)),
-            "discord_8mb" | "target_8mb" => Ok(TargetAction::TargetSize(8 * 1024 * 1024)),
+            "discord" | "discord_20mb" | "discord_8mb" => Ok(TargetAction::Discord),
             "email_25mb" | "target_25mb" => Ok(TargetAction::TargetSize(25 * 1024 * 1024)),
             "audio-to-video" | "audio_to_video" => Ok(TargetAction::AudioToVideo),
             "extract-audio" | "extract_audio" => Ok(TargetAction::ExtractAudio),
@@ -423,7 +451,9 @@ mod tests {
         assert!(should_skip_same_ext(Path::new("anim.gif"), "gif"));
         assert!(!should_skip_same_ext(Path::new("photo.png"), "webp"));
         assert!(!should_skip_same_ext(Path::new("clip.mp4"), "compress"));
+        assert!(!should_skip_same_ext(Path::new("clip.mp4"), "discord"));
         assert!(!should_skip_same_ext(Path::new("clip.mp4"), "discord_20mb"));
+        assert!(!should_skip_same_ext(Path::new("clip.mp4"), "discord_8mb"));
         assert!(!should_skip_same_ext(Path::new("clip.mp4"), "av1"));
         assert!(!should_skip_same_ext(
             Path::new("photo.jpg"),
@@ -550,5 +580,36 @@ mod tests {
             ),
             "srt"
         );
+    }
+
+    #[test]
+    fn test_discord_headroom_and_target_resolution() {
+        // 10 MiB = 10_485_760 B; 5% headroom => 9_961_472 B (< 10_000_000 decimal MB)
+        let ten_mib = 10 * 1024 * 1024;
+        let safe_10mb = apply_discord_headroom(ten_mib);
+        assert_eq!(safe_10mb, 9_961_472);
+        assert!(safe_10mb < 10_000_000);
+        assert_eq!(resolve_discord_target_bytes("10MB").unwrap(), safe_10mb);
+        assert_eq!(resolve_discord_target_bytes("").unwrap(), safe_10mb);
+
+        // 50 MiB = 52_428_800 B; 5% headroom => 49_807_360 B (< 50_000_000 decimal MB)
+        let safe_50mb = resolve_discord_target_bytes("50MB").unwrap();
+        assert_eq!(safe_50mb, 49_807_360);
+        assert!(safe_50mb < 50_000_000);
+
+        // Legacy aliases parse cleanly to TargetAction::Discord
+        assert_eq!(
+            TargetAction::parse("discord").unwrap(),
+            TargetAction::Discord
+        );
+        assert_eq!(
+            TargetAction::parse("discord_20mb").unwrap(),
+            TargetAction::Discord
+        );
+        assert_eq!(
+            TargetAction::parse("discord_8mb").unwrap(),
+            TargetAction::Discord
+        );
+        assert!(resolve_discord_target_bytes("0mb").is_err());
     }
 }

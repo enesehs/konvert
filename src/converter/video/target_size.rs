@@ -45,9 +45,25 @@ pub fn get_video_duration(input_path: &Path) -> Result<f64> {
     Ok(duration)
 }
 
+#[cfg(test)]
 pub fn calculate_video_bitrates(
     target_bytes: u64,
     duration: f64,
+) -> Result<(u32, u32, &'static str)> {
+    calculate_video_bitrates_with_options(target_bytes, duration, false, None)
+}
+
+/// Computes `(video_kbps, audio_kbps, suffix)` for target-size encoding.
+///
+/// When `margin_already_applied` is `false` (generic `--target-size`), a 5% container/muxing
+/// margin (`* 0.95`) is applied to `target_bytes` for initial bitrate sizing.
+/// When `margin_already_applied` is `true` (e.g. `-t discord` after `apply_discord_headroom`),
+/// `target_bytes` already includes the 5% headroom so no second `* 0.95` reduction is applied.
+pub fn calculate_video_bitrates_with_options(
+    target_bytes: u64,
+    duration: f64,
+    margin_already_applied: bool,
+    suffix_override: Option<&'static str>,
 ) -> Result<(u32, u32, &'static str)> {
     if target_bytes == 0 {
         bail!("{}", crate::i18n::t("err_target_size_zero"));
@@ -57,7 +73,8 @@ pub fn calculate_video_bitrates(
     }
 
     let target_mb = (target_bytes as f64) / (1024.0 * 1024.0);
-    let available_bits = (target_bytes as f64) * 8.0 * 0.95;
+    let headroom_factor = if margin_already_applied { 1.0 } else { 0.95 };
+    let available_bits = (target_bytes as f64) * 8.0 * headroom_factor;
     let total_kbps = ((available_bits / duration) / 1000.0) as u32;
 
     // Minimum 114 kbps (50 video + 64 audio) gerekir, altı hedef boyutu garanti edemez
@@ -85,7 +102,7 @@ pub fn calculate_video_bitrates(
     };
 
     // Fixed suffix only for exact preset targets; custom sizes use `target_size`.
-    let suffix = if target_bytes == 20 * 1024 * 1024 {
+    let suffix = suffix_override.unwrap_or(if target_bytes == 20 * 1024 * 1024 {
         "discord_20mb"
     } else if target_bytes == 8 * 1024 * 1024 {
         "discord_8mb"
@@ -93,7 +110,7 @@ pub fn calculate_video_bitrates(
         "email_25mb"
     } else {
         "target_size"
-    };
+    });
 
     Ok((video_kbps, audio_kbps, suffix))
 }
@@ -198,6 +215,7 @@ pub(super) fn build_target_size_pass1_command(
     cmd
 }
 
+#[cfg(test)]
 pub(super) fn build_target_size_pass2_command(
     input_path: &Path,
     output_path: &Path,
@@ -205,15 +223,37 @@ pub(super) fn build_target_size_pass2_command(
     video_kbps: u32,
     audio_kbps: u32,
 ) -> Command {
+    build_target_size_pass2_command_with_strip(
+        input_path,
+        output_path,
+        pass_log_prefix,
+        video_kbps,
+        audio_kbps,
+        false,
+    )
+}
+
+pub(super) fn build_target_size_pass2_command_with_strip(
+    input_path: &Path,
+    output_path: &Path,
+    pass_log_prefix: &Path,
+    video_kbps: u32,
+    audio_kbps: u32,
+    strip_metadata: bool,
+) -> Command {
     let mut cmd = configure_cpu_target_size_base(input_path, video_kbps);
     cmd.args(["-pass", "2", "-passlogfile"])
         .arg(pass_log_prefix)
         .args(["-movflags", "+faststart", "-c:a", "aac", "-b:a"])
-        .arg(format!("{}k", audio_kbps))
-        .arg(output_path);
+        .arg(format!("{}k", audio_kbps));
+    if strip_metadata {
+        super::apply_strip_metadata_args(&mut cmd);
+    }
+    cmd.arg(output_path);
     cmd
 }
 
+#[cfg(test)]
 pub(super) fn build_target_size_command(
     input_path: &Path,
     output_path: &Path,
@@ -221,12 +261,33 @@ pub(super) fn build_target_size_command(
     audio_kbps: u32,
     hwaccel: HwAccel,
 ) -> Command {
+    build_target_size_command_with_strip(
+        input_path,
+        output_path,
+        video_kbps,
+        audio_kbps,
+        hwaccel,
+        false,
+    )
+}
+
+pub(super) fn build_target_size_command_with_strip(
+    input_path: &Path,
+    output_path: &Path,
+    video_kbps: u32,
+    audio_kbps: u32,
+    hwaccel: HwAccel,
+    strip_metadata: bool,
+) -> Command {
     let scale_filter = target_size_scale_filter(video_kbps);
     if hwaccel == HwAccel::None {
         let mut cmd = configure_cpu_target_size_base(input_path, video_kbps);
         cmd.args(["-movflags", "+faststart", "-c:a", "aac", "-b:a"])
-            .arg(format!("{}k", audio_kbps))
-            .arg(output_path);
+            .arg(format!("{}k", audio_kbps));
+        if strip_metadata {
+            super::apply_strip_metadata_args(&mut cmd);
+        }
+        cmd.arg(output_path);
         return cmd;
     }
 
@@ -289,8 +350,11 @@ pub(super) fn build_target_size_command(
         .arg("-c:a")
         .arg("aac")
         .arg("-b:a")
-        .arg(format!("{}k", audio_kbps))
-        .arg(output_path);
+        .arg(format!("{}k", audio_kbps));
+    if strip_metadata {
+        super::apply_strip_metadata_args(&mut cmd);
+    }
+    cmd.arg(output_path);
     cmd
 }
 
@@ -356,6 +420,31 @@ pub fn compress_video_to_size_with_progress_and_policy(
     custom_output_dir: Option<&Path>,
     hwaccel_mode: Option<&str>,
     policy: crate::converter::OutputPolicy,
+    on_progress: Option<VideoProgressFn<'_>>,
+) -> Result<PathBuf> {
+    compress_video_to_target_with_progress_and_policy(
+        input_path,
+        target_bytes,
+        false,
+        None,
+        false,
+        custom_output_dir,
+        hwaccel_mode,
+        policy,
+        on_progress,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn compress_video_to_target_with_progress_and_policy(
+    input_path: &Path,
+    target_bytes: u64,
+    margin_already_applied: bool,
+    suffix_override: Option<&'static str>,
+    strip_metadata: bool,
+    custom_output_dir: Option<&Path>,
+    hwaccel_mode: Option<&str>,
+    policy: crate::converter::OutputPolicy,
     mut on_progress: Option<VideoProgressFn<'_>>,
 ) -> Result<PathBuf> {
     if target_bytes == 0 {
@@ -381,8 +470,12 @@ pub fn compress_video_to_size_with_progress_and_policy(
     }
 
     let duration = get_video_duration(input_path)?;
-    let (initial_video_kbps, audio_kbps, suffix) =
-        calculate_video_bitrates(target_bytes, duration)?;
+    let (initial_video_kbps, audio_kbps, suffix) = calculate_video_bitrates_with_options(
+        target_bytes,
+        duration,
+        margin_already_applied,
+        suffix_override,
+    )?;
 
     let output_path = crate::converter::claim_output_path_with_policy(
         crate::converter::determine_suffixed_output_path(
@@ -423,12 +516,13 @@ pub fn compress_video_to_size_with_progress_and_policy(
                 build_target_size_pass1_command(input_path, &pass_log_prefix, video_kbps);
             match run_ffmpeg_command::<fn(i32, &str)>(pass1_cmd, Some(duration), None) {
                 Ok(()) => {
-                    let pass2_cmd = build_target_size_pass2_command(
+                    let pass2_cmd = build_target_size_pass2_command_with_strip(
                         input_path,
                         pending.path(),
                         &pass_log_prefix,
                         video_kbps,
                         audio_kbps,
+                        strip_metadata,
                     );
                     let prog_cb = on_progress.as_deref_mut();
                     run_ffmpeg_command(pass2_cmd, Some(duration), prog_cb)?;
@@ -438,24 +532,26 @@ pub fn compress_video_to_size_with_progress_and_policy(
                     crate::logger::warn(
                         "Two-pass analysis failed, falling back to single-pass CPU bitrate encoding...",
                     );
-                    let single_cmd = build_target_size_command(
+                    let single_cmd = build_target_size_command_with_strip(
                         input_path,
                         pending.path(),
                         video_kbps,
                         audio_kbps,
                         HwAccel::None,
+                        strip_metadata,
                     );
                     let prog_cb = on_progress.as_deref_mut();
                     run_ffmpeg_command(single_cmd, Some(duration), prog_cb)?;
                 }
             }
         } else {
-            let cmd = build_target_size_command(
+            let cmd = build_target_size_command_with_strip(
                 input_path,
                 pending.path(),
                 video_kbps,
                 audio_kbps,
                 effective_hwaccel,
+                strip_metadata,
             );
             let prog_cb = on_progress.as_deref_mut();
             let res = run_ffmpeg_command(cmd, Some(duration), prog_cb);
@@ -467,12 +563,13 @@ pub fn compress_video_to_size_with_progress_and_policy(
                     "Hardware acceleration failed for target size compression, falling back to CPU encoder...",
                 );
                 effective_hwaccel = HwAccel::None;
-                let fallback_cmd = build_target_size_command(
+                let fallback_cmd = build_target_size_command_with_strip(
                     input_path,
                     pending.path(),
                     video_kbps,
                     audio_kbps,
                     HwAccel::None,
+                    strip_metadata,
                 );
                 let prog_cb2 = on_progress.as_deref_mut();
                 run_ffmpeg_command(fallback_cmd, Some(duration), prog_cb2)?;

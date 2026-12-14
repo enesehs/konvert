@@ -832,8 +832,8 @@ mod tests {
         let actions = vec![
             "strip_metadata".to_string(),
             "strip_metadata_video".to_string(),
-            "discord_20mb_photo".to_string(),
-            "discord_20mb_video".to_string(),
+            "discord_photo".to_string(),
+            "discord_video".to_string(),
             "email_25mb_photo".to_string(),
             "email_25mb_video".to_string(),
         ];
@@ -855,12 +855,12 @@ mod tests {
         assert!(scripts_dir.join("Tools/Strip Metadata (Video)").exists());
         assert!(
             scripts_dir
-                .join("Compress/Compress for Discord (20 MB) (Image)")
+                .join("Compress/Compress for Discord (Image)")
                 .exists()
         );
         assert!(
             scripts_dir
-                .join("Compress/Compress for Discord (20 MB) (Video)")
+                .join("Compress/Compress for Discord (Video)")
                 .exists()
         );
         assert!(

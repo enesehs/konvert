@@ -171,7 +171,7 @@ pub fn format_action_headline(target: &str, target_display: &str) -> String {
     let normalized = target.trim().to_lowercase();
     match normalized.as_str() {
         "compress" => t("notify_status_compressing").to_string(),
-        "discord_20mb" | "discord_8mb" | "email_25mb" => {
+        "discord" | "discord_20mb" | "discord_8mb" | "email_25mb" => {
             format!("{}: {}", t("notify_status_compressing"), target_display)
         }
         s if s.starts_with("target_") => {
@@ -406,4 +406,200 @@ pub(super) fn notify_batch_outcome(
         build_batch_notification_message(success_count, skipped, fail_count, savings_str);
     notifier.finish_progress(progress_handle, &title, &body);
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LargerPromptChoice {
+    Keep,
+    Skip,
+    AlwaysKeep,
+    NeverKeep,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LargerPromptMode {
+    NonInteractiveKeep,
+    Tty,
+    DesktopGui,
+}
+
+pub fn detect_larger_prompt_mode(no_notify: bool) -> LargerPromptMode {
+    use std::io::IsTerminal;
+
+    let non_interactive = std::env::var("KONVERT_NON_INTERACTIVE")
+        .map(|v| {
+            let t = v.trim();
+            t == "1" || t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("yes")
+        })
+        .unwrap_or(false);
+    if non_interactive || cfg!(test) {
+        return LargerPromptMode::NonInteractiveKeep;
+    }
+    if std::io::stdin().is_terminal() {
+        return LargerPromptMode::Tty;
+    }
+    let has_display = std::env::var("WAYLAND_DISPLAY")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false)
+        || std::env::var("DISPLAY")
+            .map(|v| !v.trim().is_empty())
+            .unwrap_or(false);
+    if !no_notify && has_display {
+        return LargerPromptMode::DesktopGui;
+    }
+    LargerPromptMode::NonInteractiveKeep
+}
+
+pub fn parse_tty_larger_choice(raw: &str) -> Option<LargerPromptChoice> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "k" | "keep" => Some(LargerPromptChoice::Keep),
+        "s" | "skip" => Some(LargerPromptChoice::Skip),
+        "a" | "always" => Some(LargerPromptChoice::AlwaysKeep),
+        "n" | "never" => Some(LargerPromptChoice::NeverKeep),
+        _ => None,
+    }
+}
+
+fn prompt_larger_tty(file_name: &str, orig_bytes: u64, out_bytes: u64) -> LargerPromptChoice {
+    use std::io::{BufRead, Write};
+
+    eprintln!(
+        "{}: {} ({} -> {})",
+        t("prompt_larger_question"),
+        file_name,
+        format_bytes(orig_bytes),
+        format_bytes(out_bytes),
+    );
+    let stdin = std::io::stdin();
+    let mut reader = stdin.lock();
+    for _ in 0..3 {
+        eprint!("{}", t("prompt_larger_choices"));
+        let _ = std::io::stderr().flush();
+        let mut line = String::new();
+        match reader.read_line(&mut line) {
+            Ok(0) | Err(_) => return LargerPromptChoice::Keep,
+            Ok(_) => {
+                if let Some(choice) = parse_tty_larger_choice(&line) {
+                    return choice;
+                }
+                eprintln!("{}", t("prompt_larger_invalid"));
+            }
+        }
+    }
+    LargerPromptChoice::Keep
+}
+
+fn persist_larger_convert_policy(policy_val: &str, path_override: Option<&std::path::Path>) {
+    let mut cfg = match path_override {
+        Some(p) => crate::config::Config::load_from_path(p),
+        None => crate::config::Config::load(),
+    };
+    if cfg
+        .set_key_value("general.larger_convert_policy", policy_val)
+        .is_ok()
+    {
+        let res = match path_override {
+            Some(p) => cfg.save_to_path(p),
+            None => cfg.save(),
+        };
+        if let Err(err) = res {
+            crate::logger::warn(&format!(
+                "Failed to persist larger_convert_policy='{}': {:#}",
+                policy_val, err
+            ));
+        }
+    }
+}
+
+pub(crate) struct ResolvedLargerCandidates {
+    pub kept: Vec<(PathBuf, PathBuf)>,
+    pub skipped: Vec<(PathBuf, converter::SkipReason)>,
+}
+
+pub(crate) fn resolve_larger_candidates_with<F>(
+    candidates: Vec<converter::LargerConvertCandidate>,
+    mut prompt_fn: F,
+    persist_config_path: Option<&std::path::Path>,
+) -> ResolvedLargerCandidates
+where
+    F: FnMut(&converter::LargerConvertCandidate) -> LargerPromptChoice,
+{
+    let mut kept = Vec::new();
+    let mut skipped = Vec::new();
+    let mut session_remembered: Option<bool> = None;
+
+    for candidate in candidates {
+        let should_keep = match session_remembered {
+            Some(k) => k,
+            None => match prompt_fn(&candidate) {
+                LargerPromptChoice::Keep => true,
+                LargerPromptChoice::Skip => false,
+                LargerPromptChoice::AlwaysKeep => {
+                    session_remembered = Some(true);
+                    persist_larger_convert_policy("keep", persist_config_path);
+                    true
+                }
+                LargerPromptChoice::NeverKeep => {
+                    session_remembered = Some(false);
+                    persist_larger_convert_policy("skip", persist_config_path);
+                    false
+                }
+            },
+        };
+
+        if should_keep {
+            let inp = candidate.input_path.clone();
+            let out = converter::finalize_larger_convert_keep(candidate);
+            kept.push((inp, out));
+        } else {
+            let (inp, reason) = converter::finalize_larger_convert_skip(candidate);
+            skipped.push((inp, reason));
+        }
+    }
+
+    ResolvedLargerCandidates { kept, skipped }
+}
+
+pub(super) fn resolve_larger_candidates(
+    candidates: Vec<converter::LargerConvertCandidate>,
+    no_notify: bool,
+) -> ResolvedLargerCandidates {
+    if candidates.is_empty() {
+        return ResolvedLargerCandidates {
+            kept: Vec::new(),
+            skipped: Vec::new(),
+        };
+    }
+    let mode = detect_larger_prompt_mode(no_notify);
+    resolve_larger_candidates_with(
+        candidates,
+        |cand| match mode {
+            LargerPromptMode::NonInteractiveKeep => LargerPromptChoice::Keep,
+            LargerPromptMode::Tty => {
+                let name = cand
+                    .input_path
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("file");
+                prompt_larger_tty(name, cand.orig_bytes, cand.out_bytes)
+            }
+            LargerPromptMode::DesktopGui => {
+                let name = cand
+                    .input_path
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("file");
+                match crate::gui::prompt_larger_output_gui(name, cand.orig_bytes, cand.out_bytes) {
+                    Some(resp) => match (resp.action, resp.remember) {
+                        (crate::gui::GuiLargerAction::Keep, true) => LargerPromptChoice::AlwaysKeep,
+                        (crate::gui::GuiLargerAction::Keep, false) => LargerPromptChoice::Keep,
+                        (crate::gui::GuiLargerAction::Skip, true) => LargerPromptChoice::NeverKeep,
+                        (crate::gui::GuiLargerAction::Skip, false) => LargerPromptChoice::Skip,
+                    },
+                    None => LargerPromptChoice::Keep,
+                }
+            }
+        },
+        None,
+    )
 }

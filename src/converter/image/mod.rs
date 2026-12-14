@@ -12,8 +12,8 @@ pub use crate::converter::{
     get_output_dir,
 };
 pub use formats::{
-    convert_image, convert_image_with_policy, is_supported_image_target, open_dynamic_image,
-    parse_image_format,
+    convert_image, convert_image_with_policy, convert_image_with_policy_and_strip,
+    is_supported_image_target, open_dynamic_image, parse_image_format,
 };
 #[cfg(test)]
 use formats::{decode_with_orientation, image_needs_orientation_bake};
@@ -22,17 +22,22 @@ pub(crate) use formats::{flatten_to_rgb8, jxl_quality_to_distance};
 #[cfg(test)]
 use pdf::build_gs_merge_command;
 pub use pdf::{
-    image_to_pdf, image_to_pdf_with_policy, merge_images_to_pdf, merge_images_to_pdf_with_policy,
+    image_to_pdf, image_to_pdf_with_policy, image_to_pdf_with_policy_and_strip,
+    merge_images_to_pdf, merge_images_to_pdf_with_policy,
 };
 pub use qr::decode_qr_image;
-pub use target_size::{compress_image_to_size, compress_image_to_size_with_policy};
+pub use target_size::{
+    compress_image_to_size, compress_image_to_size_with_policy,
+    compress_image_to_size_with_suffix_and_policy,
+};
 #[allow(unused_imports)]
 pub(crate) use transform::compute_resize_dimensions;
 pub use transform::{
     compress_image, compress_image_with_policy, encode_webp_optimized, flip_image,
-    flip_image_with_policy, resize_image, resize_image_with_policy, rotate_image,
-    rotate_image_with_policy, strip_metadata, strip_metadata_with_policy, web_optimize_image,
-    web_optimize_image_with_policy,
+    flip_image_with_policy, flip_image_with_policy_and_strip, resize_image,
+    resize_image_with_policy, resize_image_with_policy_and_strip, rotate_image,
+    rotate_image_with_policy, rotate_image_with_policy_and_strip, strip_metadata,
+    strip_metadata_with_policy, web_optimize_image, web_optimize_image_with_policy,
 };
 #[cfg(test)]
 use transform::{encode_webp_optimized_with, transform_image_with_im_runner};

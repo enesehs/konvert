@@ -568,16 +568,11 @@ pinned_actions = [
     let loaded = Config::load_from_path(&cfg_path);
     assert_eq!(
         loaded.context_menu.enabled_actions,
-        vec![
-            "to_webp",
-            "discord_20mb_video",
-            "to_mp4",
-            "discord_20mb_photo"
-        ]
+        vec!["to_webp", "discord_video", "to_mp4", "discord_photo"]
     );
     assert_eq!(
         loaded.context_menu.pinned_actions,
-        vec!["discord_20mb_photo", "to_avif", "discord_20mb_video"]
+        vec!["discord_photo", "to_avif", "discord_video"]
     );
 
     let _ = fs::remove_dir_all(&dir);
@@ -648,4 +643,79 @@ fn test_bitrate_and_pdf_dpi_validation_parity() {
                 .is_err()
         );
     }
+}
+
+#[test]
+fn test_config_v070_fields_defaults_validation_and_roundtrip() {
+    let def = Config::default();
+    assert_eq!(def.general.discord_target_size, "10MB");
+    assert!(!def.general.auto_strip_metadata);
+    assert_eq!(def.general.larger_convert_policy, "ask");
+
+    // Partial TOML omitting v0.7.0 fields retains defaults
+    let parsed: Config = toml::from_str(&minimal_toml("")).unwrap();
+    assert_eq!(parsed.general.discord_target_size, "10MB");
+    assert!(!parsed.general.auto_strip_metadata);
+    assert_eq!(parsed.general.larger_convert_policy, "ask");
+
+    let mut cfg = Config::default();
+    cfg.set_key_value("general.discord_target_size", "25MB")
+        .unwrap();
+    cfg.set_key_value("general.auto_strip_metadata", "true")
+        .unwrap();
+    cfg.set_key_value("general.larger_convert_policy", "SKIP")
+        .unwrap();
+
+    assert_eq!(
+        cfg.get_key_value("general.discord_target_size").as_deref(),
+        Some("25MB")
+    );
+    assert_eq!(
+        cfg.get_key_value("general.auto_strip_metadata").as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        cfg.get_key_value("general.larger_convert_policy")
+            .as_deref(),
+        Some("skip")
+    );
+
+    // Invalid values rejected cleanly
+    assert!(
+        cfg.set_key_value("general.discord_target_size", "0mb")
+            .is_err()
+    );
+    assert!(
+        cfg.set_key_value("general.discord_target_size", "invalid")
+            .is_err()
+    );
+    assert!(
+        cfg.set_key_value("general.auto_strip_metadata", "maybe")
+            .is_err()
+    );
+    assert!(
+        cfg.set_key_value("general.larger_convert_policy", "delete")
+            .is_err()
+    );
+
+    // JSON update support
+    let payload = r#"{
+        "general": {
+            "discord_target_size": "50MB",
+            "auto_strip_metadata": false,
+            "larger_convert_policy": "keep"
+        }
+    }"#;
+    cfg.update_from_json(payload).unwrap();
+    assert_eq!(cfg.general.discord_target_size, "50MB");
+    assert!(!cfg.general.auto_strip_metadata);
+    assert_eq!(cfg.general.larger_convert_policy, "keep");
+
+    // TOML roundtrip preserves v0.7.0 fields
+    cfg.general.auto_strip_metadata = true;
+    let toml_str = toml::to_string_pretty(&cfg).unwrap();
+    let reloaded: Config = toml::from_str(&toml_str).unwrap();
+    assert_eq!(reloaded.general.discord_target_size, "50MB");
+    assert!(reloaded.general.auto_strip_metadata);
+    assert_eq!(reloaded.general.larger_convert_policy, "keep");
 }
