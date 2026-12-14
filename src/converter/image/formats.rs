@@ -547,7 +547,7 @@ pub fn convert_image_with_policy_and_strip(
                 img
             };
             crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
-                resized
+                image::DynamicImage::ImageRgba8(resized.to_rgba8())
                     .write_to(writer, ImageFormat::Ico)
                     .with_context(|| {
                         format!(

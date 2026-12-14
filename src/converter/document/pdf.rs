@@ -301,6 +301,13 @@ fn run_ghostscript_pdf(
     setting: &str,
     downsample_dpi: Option<u32>,
 ) -> Result<()> {
+    if crate::converter::gs_cmd()
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        bail!("{}", crate::i18n::t("err_gs_not_installed"));
+    }
     // Ghostscript treats `%` in -sOutputFile as printf format specifiers.
     let (gs_out_guard, _gs_stage_guard) = if output_path.to_string_lossy().contains('%') {
         let stage_dir = crate::converter::safe_dir_for_pattern(Path::new("%"));
@@ -363,13 +370,6 @@ pub fn compress_pdf_to_size_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
-    if crate::converter::gs_cmd()
-        .arg("--version")
-        .output()
-        .is_err()
-    {
-        bail!("{}", crate::i18n::t("err_gs_not_installed"));
-    }
     compress_pdf_to_size_with_runner(
         input_path,
         target_bytes,

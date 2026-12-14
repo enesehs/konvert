@@ -763,6 +763,9 @@ fn test_batch_skip_same_ext_skips_matching_files() {
 
 #[test]
 fn test_skip_if_larger_discards_bloated_output_and_keeps_existing_target() {
+    if !crate::deps::imagemagick_available() && !crate::deps::command_exists("cwebp") {
+        return;
+    }
     let dir = unique_test_dir("skip_if_larger");
     let input = dir.join("tiny.jpg");
 

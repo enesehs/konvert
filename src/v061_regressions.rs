@@ -180,12 +180,18 @@ fn write_noisy_low_q_jpg(path: &Path, w: u32, h: u32) {
         fs::create_dir_all(parent).unwrap();
     }
     let mut img = image::RgbImage::new(w, h);
-    for (x, y, px) in img.enumerate_pixels_mut() {
-        let v = ((x.wrapping_mul(73) ^ y.wrapping_mul(197)) % 256) as u8;
-        *px = image::Rgb([v, v.wrapping_mul(3), v.wrapping_add(41)]);
+    let mut state: u32 = 0x9E37_79B9;
+    for (_, _, px) in img.enumerate_pixels_mut() {
+        state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+        let r = (state >> 24) as u8;
+        state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+        let g = (state >> 24) as u8;
+        state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+        let b = (state >> 24) as u8;
+        *px = image::Rgb([r, g, b]);
     }
     let mut file = File::create(path).expect("create noisy jpg");
-    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 5);
+    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 1);
     enc.encode_image(&img).expect("encode noisy jpg");
 }
 
@@ -436,7 +442,7 @@ fn v061_sec_special_filenames_and_percent_dir_cli_safety() {
                 "-f",
                 "lavfi",
                 "-i",
-                "testsrc=duration=0.4:size=64x64:rate=10",
+                "testsrc=duration=1.2:size=64x64:rate=10",
                 "-c:v",
                 "libx264",
                 "-pix_fmt",
@@ -843,27 +849,29 @@ fn v061_integrity_dotdot_and_symlink_force_delete_original() {
     );
 
     // Case C: Symlink `alias.jpg -> photo.jpg` in same dir with `-t compress --force --delete-original`
-    let case_c = work.join("case_c");
-    fs::create_dir_all(&case_c).unwrap();
-    let orig_c = case_c.join("photo.png");
-    write_compressible_png(&orig_c, 256, 192);
-    let link_c = case_c.join("alias.png");
-    std::os::unix::fs::symlink(&orig_c, &link_c).unwrap();
+    if crate::deps::imagemagick_available() || crate::deps::command_exists("cwebp") {
+        let case_c = work.join("case_c");
+        fs::create_dir_all(&case_c).unwrap();
+        let orig_c = case_c.join("photo.png");
+        write_compressible_png(&orig_c, 256, 192);
+        let link_c = case_c.join("alias.png");
+        std::os::unix::fs::symlink(&orig_c, &link_c).unwrap();
 
-    let mut opts_comp = base_options("compress");
-    opts_comp.force = true;
-    opts_comp.delete_original = true;
-    let res_c = convert_single_outcome_with_progress(&link_c, &opts_comp, |_, _| {}).unwrap();
-    let out_c = match res_c {
-        ConvertOutcome::Converted(p) => p,
-        other => panic!("expected Converted for symlink compress, got {other:?}"),
-    };
-    assert!(out_c.is_file() && fs::metadata(&out_c).unwrap().len() > 0);
-    assert_eq!(image::open(&out_c).unwrap().dimensions(), (256, 192));
-    assert!(
-        orig_c.is_file(),
-        "symlink target photo.png must remain intact"
-    );
+        let mut opts_comp = base_options("compress");
+        opts_comp.force = true;
+        opts_comp.delete_original = true;
+        let res_c = convert_single_outcome_with_progress(&link_c, &opts_comp, |_, _| {}).unwrap();
+        let out_c = match res_c {
+            ConvertOutcome::Converted(p) => p,
+            other => panic!("expected Converted for symlink compress, got {other:?}"),
+        };
+        assert!(out_c.is_file() && fs::metadata(&out_c).unwrap().len() > 0);
+        assert_eq!(image::open(&out_c).unwrap().dimensions(), (256, 192));
+        assert!(
+            orig_c.is_file(),
+            "symlink target photo.png must remain intact"
+        );
+    }
 }
 
 #[test]
@@ -947,6 +955,9 @@ fn v061_concurrency_parallel_batch_delete_original_and_skip_if_larger() {
     // 1. Parallel compress batch with colliding stems across 4 subdirs:
     //    4 compressible PNGs -> must succeed, output 4 unique files, trash 4 PNGs
     //    4 incompressible tiny low-q JPEGs -> must skip (LargerThanInput), keep 4 JPEGs intact
+    if !crate::deps::imagemagick_available() && !crate::deps::command_exists("cwebp") {
+        return;
+    }
     let out_comp = xdg.work.join("out_compress");
     fs::create_dir_all(&out_comp).unwrap();
 
@@ -958,7 +969,7 @@ fn v061_concurrency_parallel_batch_delete_original_and_skip_if_larger() {
         let png = sub.join("shot.png");
         let jpg = sub.join("tiny.jpg");
         write_compressible_png(&png, 256, 192);
-        write_noisy_low_q_jpg(&jpg, 32, 32);
+        write_noisy_low_q_jpg(&jpg, 256, 256);
         png_inputs.push(png.clone());
         jpg_inputs.push(jpg.clone());
         comp_inputs.push(png);
