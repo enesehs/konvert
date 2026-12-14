@@ -170,10 +170,166 @@ fn test_mixed_targets_resolution_and_ignore_unsupported() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
     let notifier = Notifier::new(false);
     run_mixed_or_filtered_conversion(&[srt, unknown], &opts, &mixed, false, &notifier).unwrap();
     assert!(dir.join("sub.vtt").exists());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_tty_and_gui_larger_prompt_parsers_and_session_persistence() {
+    use crate::gui::{GuiLargerAction, parse_larger_output_prompt_json};
+
+    assert_eq!(parse_tty_larger_choice(""), Some(LargerPromptChoice::Keep));
+    assert_eq!(parse_tty_larger_choice("k"), Some(LargerPromptChoice::Keep));
+    assert_eq!(
+        parse_tty_larger_choice("Keep"),
+        Some(LargerPromptChoice::Keep)
+    );
+    assert_eq!(parse_tty_larger_choice("s"), Some(LargerPromptChoice::Skip));
+    assert_eq!(
+        parse_tty_larger_choice("SKIP"),
+        Some(LargerPromptChoice::Skip)
+    );
+    assert_eq!(
+        parse_tty_larger_choice("a"),
+        Some(LargerPromptChoice::AlwaysKeep)
+    );
+    assert_eq!(
+        parse_tty_larger_choice("always"),
+        Some(LargerPromptChoice::AlwaysKeep)
+    );
+    assert_eq!(
+        parse_tty_larger_choice("n"),
+        Some(LargerPromptChoice::NeverKeep)
+    );
+    assert_eq!(
+        parse_tty_larger_choice("never"),
+        Some(LargerPromptChoice::NeverKeep)
+    );
+    assert_eq!(parse_tty_larger_choice("bogus"), None);
+
+    let gui_keep =
+        parse_larger_output_prompt_json(r#"{"action":"keep","remember":false}"#).unwrap();
+    assert_eq!(gui_keep.action, GuiLargerAction::Keep);
+    assert!(!gui_keep.remember);
+    let gui_skip = parse_larger_output_prompt_json(r#"{"action":"skip","remember":true}"#).unwrap();
+    assert_eq!(gui_skip.action, GuiLargerAction::Skip);
+    assert!(gui_skip.remember);
+    assert!(parse_larger_output_prompt_json("not-json").is_none());
+    assert!(parse_larger_output_prompt_json(r#"{"action":"unknown"}"#).is_none());
+
+    // Test batch resolution + NeverKeep persistence to isolated config.toml
+    let dir = std::env::temp_dir().join(format!(
+        "konvert_larger_prompt_res_{}_{}",
+        std::process::id(),
+        chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let cfg_path = dir.join("config.toml");
+
+    let in1 = dir.join("one.png");
+    let out1 = dir.join("one.bmp");
+    let in2 = dir.join("two.png");
+    let out2 = dir.join("two.bmp");
+    for (i_p, o_p) in [(&in1, &out1), (&in2, &out2)] {
+        std::fs::write(i_p, b"small").unwrap();
+        std::fs::write(o_p, b"much-larger-output").unwrap();
+    }
+
+    let cands = vec![
+        converter::LargerConvertCandidate {
+            input_path: in1.clone(),
+            output_path: out1.clone(),
+            orig_bytes: 5,
+            out_bytes: 18,
+            is_restorable_in_place: false,
+            custom_output_dir: None,
+            naming: converter::NamingMode::Replace,
+            delete_original: false,
+            pre_existing_snapshot: None,
+        },
+        converter::LargerConvertCandidate {
+            input_path: in2.clone(),
+            output_path: out2.clone(),
+            orig_bytes: 5,
+            out_bytes: 18,
+            is_restorable_in_place: false,
+            custom_output_dir: None,
+            naming: converter::NamingMode::Replace,
+            delete_original: false,
+            pre_existing_snapshot: None,
+        },
+    ];
+
+    let mut prompt_calls = 0usize;
+    let resolved = resolve_larger_candidates_with(
+        cands,
+        |_| {
+            prompt_calls += 1;
+            LargerPromptChoice::NeverKeep
+        },
+        Some(&cfg_path),
+    );
+    assert_eq!(
+        prompt_calls, 1,
+        "NeverKeep must apply to rest of batch without re-prompting"
+    );
+    assert!(resolved.kept.is_empty());
+    assert_eq!(resolved.skipped.len(), 2);
+    assert!(!out1.exists() && !out2.exists());
+    assert!(in1.exists() && in2.exists());
+
+    let persisted = crate::config::Config::load_readonly_from_path(&cfg_path);
+    assert_eq!(persisted.general.larger_convert_policy, "skip");
+
+    // AlwaysKeep persists "keep" and keeps remaining candidates
+    std::fs::write(&out1, b"much-larger-output").unwrap();
+    std::fs::write(&out2, b"much-larger-output").unwrap();
+    let cands2 = vec![
+        converter::LargerConvertCandidate {
+            input_path: in1.clone(),
+            output_path: out1.clone(),
+            orig_bytes: 5,
+            out_bytes: 18,
+            is_restorable_in_place: false,
+            custom_output_dir: None,
+            naming: converter::NamingMode::Replace,
+            delete_original: false,
+            pre_existing_snapshot: None,
+        },
+        converter::LargerConvertCandidate {
+            input_path: in2.clone(),
+            output_path: out2.clone(),
+            orig_bytes: 5,
+            out_bytes: 18,
+            is_restorable_in_place: false,
+            custom_output_dir: None,
+            naming: converter::NamingMode::Replace,
+            delete_original: false,
+            pre_existing_snapshot: None,
+        },
+    ];
+    let mut prompt_calls2 = 0usize;
+    let resolved2 = resolve_larger_candidates_with(
+        cands2,
+        |_| {
+            prompt_calls2 += 1;
+            LargerPromptChoice::AlwaysKeep
+        },
+        Some(&cfg_path),
+    );
+    assert_eq!(prompt_calls2, 1);
+    assert_eq!(resolved2.kept.len(), 2);
+    assert!(out1.exists() && out2.exists());
+    let persisted2 = crate::config::Config::load_readonly_from_path(&cfg_path);
+    assert_eq!(persisted2.general.larger_convert_policy, "keep");
 
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -126,8 +126,16 @@ fn test_target_action_parse() {
         TargetAction::WebOpt
     );
     assert_eq!(
+        TargetAction::parse("discord").unwrap(),
+        TargetAction::Discord
+    );
+    assert_eq!(
+        TargetAction::parse("discord_20mb").unwrap(),
+        TargetAction::Discord
+    );
+    assert_eq!(
         TargetAction::parse("discord_8mb").unwrap(),
-        TargetAction::TargetSize(8 * 1024 * 1024)
+        TargetAction::Discord
     );
     assert_eq!(
         TargetAction::parse("email_25mb").unwrap(),
@@ -346,6 +354,10 @@ fn test_batch_empty() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
     let result = convert_batch_with_progress(&[], &opts, |_, _, _, _| {});
     assert!(result.succeeded.is_empty());
@@ -381,6 +393,10 @@ fn test_convert_single_image_to_pdf() {
             delete_original: false,
             skip_same_ext: false,
             skip_if_larger: false,
+            discord_target_size: "10MB".to_string(),
+            auto_strip_metadata: false,
+            larger_convert_policy: "ask".to_string(),
+            no_notify: true,
         };
         let res = convert_single(&test_img, &opts);
         if let Ok(pdf_path) = res {
@@ -420,6 +436,10 @@ fn test_plan_output_path_detects_collision() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
 
     // force = false -> collision detected, new name predicted
@@ -484,6 +504,10 @@ fn test_plan_output_path_matches_all_five_actions() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
 
     let (p_vid_comp, _) = plan_output_path(Path::new("clip.mkv"), &base_opts, true).unwrap();
@@ -495,15 +519,20 @@ fn test_plan_output_path_matches_all_five_actions() {
     assert_eq!(p_vid_web, PathBuf::from("/tmp/clip_web.mp4"));
 
     let mut disc_opts = base_opts.clone();
+    disc_opts.target = "discord".to_string();
+    let (p_vid_disc, _) = plan_output_path(Path::new("clip.mov"), &disc_opts, true).unwrap();
+    assert_eq!(p_vid_disc, PathBuf::from("/tmp/clip_discord.mp4"));
+
+    let (p_pdf_disc, _) = plan_output_path(Path::new("doc.pdf"), &disc_opts, true).unwrap();
+    assert_eq!(p_pdf_disc, PathBuf::from("/tmp/doc_compressed.pdf"));
+
+    let (p_png_disc, _) = plan_output_path(Path::new("img.png"), &disc_opts, true).unwrap();
+    assert_eq!(p_png_disc, PathBuf::from("/tmp/img_discord.webp"));
+
+    // Legacy discord_20mb alias plans the same discord output
     disc_opts.target = "discord_20mb".to_string();
     let (p_vid_20, _) = plan_output_path(Path::new("clip.mov"), &disc_opts, true).unwrap();
-    assert_eq!(p_vid_20, PathBuf::from("/tmp/clip_discord_20mb.mp4"));
-
-    let (p_pdf_20, _) = plan_output_path(Path::new("doc.pdf"), &disc_opts, true).unwrap();
-    assert_eq!(p_pdf_20, PathBuf::from("/tmp/doc_compressed.pdf"));
-
-    let (p_png_20, _) = plan_output_path(Path::new("img.png"), &disc_opts, true).unwrap();
-    assert_eq!(p_png_20, PathBuf::from("/tmp/img_20mb.webp"));
+    assert_eq!(p_vid_20, PathBuf::from("/tmp/clip_discord.mp4"));
 
     let mut resize_opts = base_opts.clone();
     resize_opts.target = "resize_1080p".to_string();
@@ -719,6 +748,10 @@ fn test_batch_skip_same_ext_skips_matching_files() {
         delete_original: false,
         skip_same_ext: true,
         skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
     let res = convert_batch_with_progress(std::slice::from_ref(&already), &opts, |_, _, _, _| {});
     assert_eq!(res.skipped.len(), 1);
@@ -773,6 +806,10 @@ fn test_skip_if_larger_discards_bloated_output_and_keeps_existing_target() {
         delete_original: true,
         skip_same_ext: false,
         skip_if_larger: true,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
 
     let outcome = convert_single_outcome_with_progress(&input, &opts, |_, _| {}).unwrap();
@@ -843,6 +880,10 @@ fn test_skip_if_larger_preserves_format_conversions() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: true,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
 
     let outcome = convert_single_outcome_with_progress(&input_png, &opts, |_, _| {}).unwrap();
@@ -945,6 +986,10 @@ fn test_pre_existing_snapshot_no_leak_and_no_sibling_clobber() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: true,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
     assert!(convert_single_outcome_with_progress(&bad_jpg, &opts, |_, _| {}).is_err());
     assert_eq!(fs::read(&existing).unwrap(), b"sibling-output");
@@ -981,6 +1026,10 @@ fn test_jxl_lossless_direct_convert_options() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: true,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
 
     let (planned, _) = plan_output_path(&png, &opts, false).unwrap();
@@ -1042,6 +1091,10 @@ fn test_gif_rotate_flip_dispatch() {
         delete_original: false,
         skip_same_ext: false,
         skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
     };
     let (planned_rot, _) = plan_output_path(&gif, &opts, false).unwrap();
     assert_eq!(planned_rot, dir.join("anim_rotated_90.gif"));
@@ -1200,4 +1253,188 @@ fn test_target_action_parse_v060_variants() {
         TargetAction::parse("mute").unwrap(),
         TargetAction::RemoveAudio
     );
+}
+
+#[test]
+fn test_auto_strip_metadata_removes_real_image_and_audio_metadata() {
+    let dir = unique_test_dir("auto_strip_meta");
+
+    // 1. Real JPEG with injected EXIF APP1 payload -> convert to webp/jpg/png with auto_strip_metadata=true
+    let base_jpg = dir.join("base.jpg");
+    let img = ::image::DynamicImage::new_rgb8(32, 32);
+    img.save_with_format(&base_jpg, ::image::ImageFormat::Jpeg)
+        .unwrap();
+    let raw_jpg = fs::read(&base_jpg).unwrap();
+    assert!(raw_jpg.starts_with(b"\xFF\xD8"));
+
+    // Inject fake EXIF APP1 marker immediately after SOI
+    let exif_payload = b"Exif\x00\x00II*\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00GPS_SECRET";
+    let seg_len = (exif_payload.len() + 2) as u16;
+    let mut tagged_jpg = Vec::with_capacity(raw_jpg.len() + exif_payload.len() + 4);
+    tagged_jpg.extend_from_slice(&raw_jpg[..2]);
+    tagged_jpg.extend_from_slice(&[0xFF, 0xE1]);
+    tagged_jpg.extend_from_slice(&seg_len.to_be_bytes());
+    tagged_jpg.extend_from_slice(exif_payload);
+    tagged_jpg.extend_from_slice(&raw_jpg[2..]);
+    let exif_jpg = dir.join("tagged.jpg");
+    fs::write(&exif_jpg, &tagged_jpg).unwrap();
+    assert!(
+        fs::read(&exif_jpg)
+            .unwrap()
+            .windows(10)
+            .any(|w| w == b"GPS_SECRET")
+    );
+
+    let mut opts = ConvertOptions {
+        target: "webp".to_string(),
+        quality: Some(80),
+        image_lossless: false,
+        video_lossless: false,
+        jobs: 1,
+        gif_duration: 15.0,
+        gif_fps: 15,
+        max_pages: 200,
+        crf: None,
+        preset: None,
+        bitrate: None,
+        dpi: None,
+        custom_output_dir: Some(dir.clone()),
+        hwaccel: None,
+        force: true,
+        backup: false,
+        naming: NamingMode::Replace,
+        delete_original: false,
+        skip_same_ext: false,
+        skip_if_larger: false,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: true,
+        larger_convert_policy: "ask".to_string(),
+        no_notify: true,
+    };
+
+    for fmt in ["webp", "png", "jpg"] {
+        opts.target = fmt.to_string();
+        let out = convert_single(&exif_jpg, &opts).unwrap();
+        let out_bytes = fs::read(&out).unwrap();
+        assert!(
+            !out_bytes.windows(10).any(|w| w == b"GPS_SECRET"),
+            "EXIF payload leaked into {} output",
+            fmt
+        );
+        assert!(
+            !out_bytes.windows(6).any(|w| w == b"Exif\x00\x00"),
+            "Exif header leaked into {} output",
+            fmt
+        );
+    }
+
+    // 2. Real audio metadata removal via convert_audio_with_policy_and_strip
+    if crate::deps::command_exists("ffmpeg") && crate::deps::command_exists("ffprobe") {
+        let tagged_mp3 = dir.join("tagged.mp3");
+        let synth = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=0.3",
+                "-metadata",
+                "title=SecretAudioTitle",
+                "-metadata",
+                "comment=SecretComment",
+            ])
+            .arg(&tagged_mp3)
+            .output()
+            .unwrap();
+        if synth.status.success() {
+            opts.target = "flac".to_string();
+            let out_flac = convert_single(&tagged_mp3, &opts).unwrap();
+            let probe = crate::converter::ffprobe_cmd(&out_flac)
+                .args(["-show_entries", "format_tags", "-of", "json"])
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&probe.stdout);
+            assert!(!stdout.contains("SecretAudioTitle"));
+            assert!(!stdout.contains("SecretComment"));
+        }
+    }
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_larger_convert_policy_keep_skip_and_defer_ask() {
+    let dir = unique_test_dir("larger_convert_policy");
+    let png = dir.join("tiny.png");
+    ::image::DynamicImage::new_rgb8(32, 32)
+        .save_with_format(&png, ::image::ImageFormat::Png)
+        .unwrap();
+
+    let mut opts = ConvertOptions {
+        target: "bmp".to_string(),
+        quality: None,
+        image_lossless: false,
+        video_lossless: false,
+        jobs: 1,
+        gif_duration: 15.0,
+        gif_fps: 15,
+        max_pages: 200,
+        crf: None,
+        preset: None,
+        bitrate: None,
+        dpi: None,
+        custom_output_dir: None,
+        hwaccel: None,
+        force: true,
+        backup: false,
+        naming: NamingMode::Replace,
+        delete_original: true,
+        skip_same_ext: false,
+        skip_if_larger: true,
+        discord_target_size: "10MB".to_string(),
+        auto_strip_metadata: false,
+        larger_convert_policy: "skip".to_string(),
+        no_notify: true,
+    };
+
+    // 1. "skip" removes bloated BMP and preserves original PNG + pre-existing target
+    let existing_bmp = dir.join("tiny.bmp");
+    fs::write(&existing_bmp, b"preserve-bmp").unwrap();
+    match convert_single_for_dispatch(&png, &opts, true, |_, _| {}).unwrap() {
+        DispatchConvertOutcome::Skipped(p, SkipReason::LargerThanInput { .. }) => {
+            assert_eq!(p, png);
+        }
+        other => panic!("expected Skipped(LargerThanInput), got {:?}", other),
+    }
+    assert!(png.exists(), "original must not be trashed on skip");
+    assert_eq!(fs::read(&existing_bmp).unwrap(), b"preserve-bmp");
+
+    // 2. "ask" with defer_ask=true returns NeedsLargerDecision without trashing original
+    opts.larger_convert_policy = "ask".to_string();
+    let cand = match convert_single_for_dispatch(&png, &opts, true, |_, _| {}).unwrap() {
+        DispatchConvertOutcome::NeedsLargerDecision(c) => c,
+        other => panic!("expected NeedsLargerDecision, got {:?}", other),
+    };
+    assert!(
+        png.exists(),
+        "original must remain untouched until user chooses"
+    );
+    assert!(cand.out_bytes > cand.orig_bytes);
+    let (_inp, reason) = finalize_larger_convert_skip(cand);
+    assert!(matches!(reason, SkipReason::LargerThanInput { .. }));
+    assert_eq!(fs::read(&existing_bmp).unwrap(), b"preserve-bmp");
+
+    // 3. "keep" keeps output
+    reset_claimed_outputs();
+    opts.larger_convert_policy = "keep".to_string();
+    opts.delete_original = false;
+    match convert_single_for_dispatch(&png, &opts, true, |_, _| {}).unwrap() {
+        DispatchConvertOutcome::Converted(out) => {
+            assert_eq!(out, existing_bmp);
+            assert!(fs::metadata(&out).unwrap().len() > fs::metadata(&png).unwrap().len());
+        }
+        other => panic!("expected Converted, got {:?}", other),
+    }
+
+    let _ = fs::remove_dir_all(&dir);
 }

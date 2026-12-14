@@ -1,5 +1,6 @@
 use super::NamingMode;
 use super::OutputPolicy;
+use super::dispatch::PreExistingSnapshotGuard;
 use std::path::PathBuf;
 
 pub struct BatchResult {
@@ -22,6 +23,36 @@ pub enum SkipReason {
 pub enum ConvertOutcome {
     Converted(PathBuf),
     Skipped(PathBuf, SkipReason),
+}
+
+#[derive(Debug)]
+pub struct LargerConvertCandidate {
+    pub input_path: PathBuf,
+    pub output_path: PathBuf,
+    pub orig_bytes: u64,
+    pub out_bytes: u64,
+    pub is_restorable_in_place: bool,
+    pub custom_output_dir: Option<PathBuf>,
+    pub naming: NamingMode,
+    pub delete_original: bool,
+    pub(crate) pre_existing_snapshot: Option<PreExistingSnapshotGuard>,
+}
+
+#[derive(Debug)]
+pub enum DispatchConvertOutcome {
+    Converted(PathBuf),
+    Skipped(PathBuf, SkipReason),
+    NeedsLargerDecision(LargerConvertCandidate),
+}
+
+pub struct DispatchBatchResult {
+    pub succeeded: Vec<PathBuf>,
+    pub succeeded_inputs: Vec<PathBuf>,
+    pub skipped: Vec<PathBuf>,
+    pub skipped_details: Vec<(PathBuf, SkipReason)>,
+    pub larger_candidates: Vec<LargerConvertCandidate>,
+    pub failed: Vec<(PathBuf, String)>,
+    pub cancelled: bool,
 }
 
 #[derive(Clone)]
@@ -55,6 +86,14 @@ pub struct ConvertOptions {
     pub skip_same_ext: bool,
     /// Skip and discard outputs that are larger than or equal to the input file.
     pub skip_if_larger: bool,
+    /// Configured target size string for `-t discord` (e.g. `"10MB"`, `"25MB"`, `"50MB"`).
+    pub discord_target_size: String,
+    /// Automatically strip EXIF, GPS, and container metadata during conversions.
+    pub auto_strip_metadata: bool,
+    /// Policy for format conversions (`Convert(_)`) when output >= input (`"ask"`, `"keep"`, `"skip"`).
+    pub larger_convert_policy: String,
+    /// Whether `--no-notify` was passed on CLI (suppresses desktop GUI prompts/notifications).
+    pub no_notify: bool,
 }
 
 impl ConvertOptions {

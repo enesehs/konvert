@@ -332,11 +332,13 @@ QString resolveKonvertBinary()
 QString normalizeActionId(QString id)
 {
     id = id.trimmed();
-    if (id == QLatin1String("discord_8mb_video")) {
-        return QStringLiteral("discord_20mb_video");
+    if (id == QLatin1String("discord_8mb_video")
+        || id == QLatin1String("discord_20mb_video")) {
+        return QStringLiteral("discord_video");
     }
-    if (id == QLatin1String("discord_8mb_photo")) {
-        return QStringLiteral("discord_20mb_photo");
+    if (id == QLatin1String("discord_8mb_photo")
+        || id == QLatin1String("discord_20mb_photo")) {
+        return QStringLiteral("discord_photo");
     }
     return id;
 }

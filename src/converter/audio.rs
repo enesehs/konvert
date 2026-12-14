@@ -11,7 +11,22 @@ pub fn is_supported_audio_target(target: &str) -> bool {
     )
 }
 
-fn build_audio_to_video_command(input_path: &Path, output_path: &Path) -> Command {
+fn apply_strip_audio_metadata_args(cmd: &mut Command) {
+    cmd.args([
+        "-map_metadata",
+        "-1",
+        "-map_metadata:s",
+        "-1",
+        "-fflags",
+        "+bitexact",
+    ]);
+}
+
+fn build_audio_to_video_command(
+    input_path: &Path,
+    output_path: &Path,
+    strip_metadata: bool,
+) -> Command {
     let mut cmd = crate::converter::ffmpeg_cmd(input_path);
     cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
@@ -31,8 +46,11 @@ fn build_audio_to_video_command(input_path: &Path, output_path: &Path) -> Comman
         .arg("192k")
         .arg("-movflags")
         .arg("+faststart")
-        .arg("-shortest")
-        .arg(output_path);
+        .arg("-shortest");
+    if strip_metadata {
+        apply_strip_audio_metadata_args(&mut cmd);
+    }
+    cmd.arg(output_path);
     cmd
 }
 
@@ -48,6 +66,15 @@ pub fn convert_audio_to_video_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    convert_audio_to_video_with_policy_and_strip(input_path, custom_output_dir, policy, false)
+}
+
+pub fn convert_audio_to_video_with_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
     let output_path = crate::converter::claim_output_path_with_policy(
         crate::converter::determine_output_path_with_policy(
             input_path,
@@ -60,7 +87,7 @@ pub fn convert_audio_to_video_with_policy(
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
-    let cmd = build_audio_to_video_command(input_path, pending.path());
+    let cmd = build_audio_to_video_command(input_path, pending.path(), strip_metadata);
 
     crate::converter::video::run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None)
         .with_context(|| crate::i18n::t("err_audio_to_video"))?;
@@ -95,11 +122,22 @@ fn parse_audio_bitrate_kbps(raw: &str, default_kbps: u32) -> u32 {
     }
 }
 
+#[cfg(test)]
 fn build_convert_audio_command(
     input_path: &Path,
     output_path: &Path,
     target: &str,
     bitrate: Option<&str>,
+) -> Command {
+    build_convert_audio_command_with_strip(input_path, output_path, target, bitrate, false)
+}
+
+fn build_convert_audio_command_with_strip(
+    input_path: &Path,
+    output_path: &Path,
+    target: &str,
+    bitrate: Option<&str>,
+    strip_metadata: bool,
 ) -> Command {
     let mut cmd = crate::converter::ffmpeg_cmd(input_path);
     cmd.arg("-threads")
@@ -158,6 +196,10 @@ fn build_convert_audio_command(
         _ => {}
     }
 
+    if strip_metadata {
+        apply_strip_audio_metadata_args(&mut cmd);
+    }
+
     cmd.arg(output_path);
     cmd
 }
@@ -184,6 +226,24 @@ pub fn convert_audio_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    convert_audio_with_policy_and_strip(
+        input_path,
+        target_ext,
+        bitrate,
+        custom_output_dir,
+        policy,
+        false,
+    )
+}
+
+pub fn convert_audio_with_policy_and_strip(
+    input_path: &Path,
+    target_ext: &str,
+    bitrate: Option<&str>,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
     let target = target_ext.to_lowercase();
     let output_path = crate::converter::claim_output_path_with_policy(
         crate::converter::determine_output_path_with_policy(
@@ -197,7 +257,13 @@ pub fn convert_audio_with_policy(
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
-    let cmd = build_convert_audio_command(input_path, pending.path(), &target, bitrate);
+    let cmd = build_convert_audio_command_with_strip(
+        input_path,
+        pending.path(),
+        &target,
+        bitrate,
+        strip_metadata,
+    );
 
     crate::converter::video::run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None).with_context(
         || {
@@ -269,7 +335,12 @@ pub fn strip_audio_metadata_with_policy(
     pending.commit_with_policy(policy)
 }
 
-fn build_normalize_audio_command(input_path: &Path, output_path: &Path, ext: &str) -> Command {
+fn build_normalize_audio_command(
+    input_path: &Path,
+    output_path: &Path,
+    ext: &str,
+    strip_metadata: bool,
+) -> Command {
     let mut cmd = crate::converter::ffmpeg_cmd(input_path);
     cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
@@ -308,6 +379,10 @@ fn build_normalize_audio_command(input_path: &Path, output_path: &Path, ext: &st
         _ => {}
     }
 
+    if strip_metadata {
+        apply_strip_audio_metadata_args(&mut cmd);
+    }
+
     cmd.arg(output_path);
     cmd
 }
@@ -322,6 +397,15 @@ pub fn normalize_audio_with_policy(
     input_path: &Path,
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
+) -> Result<PathBuf> {
+    normalize_audio_with_policy_and_strip(input_path, custom_output_dir, policy, false)
+}
+
+pub fn normalize_audio_with_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
 ) -> Result<PathBuf> {
     let ext = input_path
         .extension()
@@ -340,7 +424,7 @@ pub fn normalize_audio_with_policy(
     crate::converter::ensure_parent_dir(&output_path)?;
     let pending = crate::converter::PendingOutput::new(&output_path);
 
-    let cmd = build_normalize_audio_command(input_path, pending.path(), &ext);
+    let cmd = build_normalize_audio_command(input_path, pending.path(), &ext, strip_metadata);
 
     crate::converter::video::run_ffmpeg_command::<fn(i32, &str)>(cmd, None, None).with_context(
         || {
@@ -452,10 +536,10 @@ mod tests {
         ] {
             let expected = format!("./{}", raw);
             let cmds = [
-                build_audio_to_video_command(Path::new(raw), Path::new("out.mp4")),
+                build_audio_to_video_command(Path::new(raw), Path::new("out.mp4"), false),
                 build_convert_audio_command(Path::new(raw), Path::new("out.mp3"), "mp3", None),
                 build_strip_audio_metadata_command(Path::new(raw), Path::new("clean.mp3"), "mp3"),
-                build_normalize_audio_command(Path::new(raw), Path::new("norm.wav"), "wav"),
+                build_normalize_audio_command(Path::new(raw), Path::new("norm.wav"), "wav", false),
             ];
             for cmd in cmds {
                 let args: Vec<String> = cmd

@@ -192,6 +192,15 @@ pub fn image_to_pdf_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    image_to_pdf_with_policy_and_strip(input_path, custom_output_dir, policy, false)
+}
+
+pub fn image_to_pdf_with_policy_and_strip(
+    input_path: &Path,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
     let output_path = claim_output_path_with_policy(
         determine_output_path_with_policy(input_path, "pdf", custom_output_dir, policy),
         policy,
@@ -200,11 +209,14 @@ pub fn image_to_pdf_with_policy(
 
     let pending = crate::converter::PendingOutput::new(&output_path);
     let im_input = crate::converter::im_input_arg(input_path);
-    let args = [
+    let mut args = vec![
         im_input,
         std::ffi::OsStr::new("-auto-orient").to_os_string(),
-        pending.path().as_os_str().to_os_string(),
     ];
+    if strip_metadata {
+        args.push(std::ffi::OsStr::new("-strip").to_os_string());
+    }
+    args.push(pending.path().as_os_str().to_os_string());
 
     crate::converter::run_imagemagick(&args).map_err(|e| {
         if crate::process::is_cancelled_error(&e) {

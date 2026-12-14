@@ -9,7 +9,7 @@ use crate::process::remove_pid_lock;
 
 use super::{
     calculate_savings_pct, calculate_savings_str, format_action_headline, format_eta,
-    notify_batch_outcome, print_skipped_items,
+    notify_batch_outcome, print_skipped_items, resolve_larger_candidates,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -240,6 +240,7 @@ pub fn run_mixed_or_filtered_conversion(
     enum MixedItem {
         Succeeded(PathBuf, u64),
         Skipped(PathBuf, converter::SkipReason),
+        NeedsLargerDecision(converter::LargerConvertCandidate, u64),
         Failed(PathBuf, String),
         Cancelled,
     }
@@ -262,7 +263,7 @@ pub fn run_mixed_or_filtered_conversion(
                         return MixedItem::Cancelled;
                     }
                     let res =
-                        converter::convert_single_outcome_with_progress(file, per_opts, |_, _| {});
+                        converter::convert_single_for_dispatch(file, per_opts, true, |_, _| {});
                     if matches!(&res, Err(e) if crate::process::is_cancelled_error(e)) {
                         return MixedItem::Cancelled;
                     }
@@ -296,11 +297,14 @@ pub fn run_mixed_or_filtered_conversion(
                     }
 
                     match res {
-                        Ok(converter::ConvertOutcome::Converted(out)) => {
+                        Ok(converter::DispatchConvertOutcome::Converted(out)) => {
                             MixedItem::Succeeded(out, *orig_bytes)
                         }
-                        Ok(converter::ConvertOutcome::Skipped(_, reason)) => {
+                        Ok(converter::DispatchConvertOutcome::Skipped(_, reason)) => {
                             MixedItem::Skipped(file.clone(), reason)
+                        }
+                        Ok(converter::DispatchConvertOutcome::NeedsLargerDecision(cand)) => {
+                            MixedItem::NeedsLargerDecision(cand, *orig_bytes)
                         }
                         Err(e) if crate::process::is_cancelled_error(&e) => MixedItem::Cancelled,
                         Err(e) => MixedItem::Failed(file.clone(), format!("{:#}", e)),
@@ -320,6 +324,7 @@ pub fn run_mixed_or_filtered_conversion(
     let mut succeeded_out = Vec::new();
     let mut converted_orig_bytes = 0u64;
     let mut skipped_items: Vec<(PathBuf, converter::SkipReason)> = pre_skipped;
+    let mut larger_items: Vec<(converter::LargerConvertCandidate, u64)> = Vec::new();
     let mut failed_items = unsupported_errors;
     let mut any_cancelled = crate::process::is_job_cancelled();
 
@@ -330,9 +335,28 @@ pub fn run_mixed_or_filtered_conversion(
                 succeeded_out.push(out);
             }
             MixedItem::Skipped(inp, reason) => skipped_items.push((inp, reason)),
+            MixedItem::NeedsLargerDecision(cand, orig_bytes) => {
+                larger_items.push((cand, orig_bytes));
+            }
             MixedItem::Failed(inp, err) => failed_items.push((inp, err)),
             MixedItem::Cancelled => any_cancelled = true,
         }
+    }
+
+    if !larger_items.is_empty() {
+        let mut orig_by_input: std::collections::HashMap<PathBuf, u64> =
+            std::collections::HashMap::new();
+        let mut cands = Vec::with_capacity(larger_items.len());
+        for (cand, ob) in larger_items {
+            orig_by_input.insert(cand.input_path.clone(), ob);
+            cands.push(cand);
+        }
+        let resolved = resolve_larger_candidates(cands, base_opts.no_notify);
+        for (inp, out) in resolved.kept {
+            converted_orig_bytes += orig_by_input.get(&inp).copied().unwrap_or(0);
+            succeeded_out.push(out);
+        }
+        skipped_items.extend(resolved.skipped);
     }
 
     let out_total_bytes: u64 = succeeded_out

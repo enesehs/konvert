@@ -254,6 +254,26 @@ pub fn convert_image_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    convert_image_with_policy_and_strip(
+        input_path,
+        target_ext,
+        quality,
+        lossless,
+        custom_output_dir,
+        policy,
+        false,
+    )
+}
+
+pub fn convert_image_with_policy_and_strip(
+    input_path: &Path,
+    target_ext: &str,
+    quality: Option<u8>,
+    lossless: bool,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
     let target_lower = target_ext.to_lowercase();
 
     // JPEG XL (.jxl): use the standard output naming policy (collisions still get _2, _3...).
@@ -261,7 +281,14 @@ pub fn convert_image_with_policy(
         let candidate =
             determine_output_path_with_policy(input_path, &target_lower, custom_output_dir, policy);
         let output_path = claim_output_path_with_policy(candidate, policy)?;
-        return convert_to_jxl(input_path, &output_path, quality, lossless, policy);
+        return convert_to_jxl(
+            input_path,
+            &output_path,
+            quality,
+            lossless,
+            policy,
+            strip_metadata,
+        );
     }
 
     let output_path = claim_output_path_with_policy(
@@ -354,11 +381,13 @@ pub fn convert_image_with_policy(
 
         if !vectorized {
             let im_input = crate::converter::im_input_arg(input_path);
-            let im_res = crate::converter::run_imagemagick(&[
-                im_input.as_os_str(),
-                std::ffi::OsStr::new("-auto-orient"),
-                pending.path().as_os_str(),
-            ]);
+            let mut im_args: Vec<&std::ffi::OsStr> =
+                vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
+            if strip_metadata {
+                im_args.push(std::ffi::OsStr::new("-strip"));
+            }
+            im_args.push(pending.path().as_os_str());
+            let im_res = crate::converter::run_imagemagick(&im_args);
 
             if let Err(ref err) = im_res
                 && crate::process::is_cancelled_error(err)
@@ -394,13 +423,17 @@ pub fn convert_image_with_policy(
         let pending = crate::converter::PendingOutput::new(&output_path);
         let q_str = quality.unwrap_or(85).to_string();
         let im_input = crate::converter::im_input_arg(input_path);
-        let res = crate::converter::run_imagemagick(&[
-            im_input.as_os_str(),
-            std::ffi::OsStr::new("-auto-orient"),
+        let mut im_args: Vec<&std::ffi::OsStr> =
+            vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
+        if strip_metadata {
+            im_args.push(std::ffi::OsStr::new("-strip"));
+        }
+        im_args.extend([
             std::ffi::OsStr::new("-quality"),
             std::ffi::OsStr::new(&q_str),
             pending.path().as_os_str(),
         ]);
+        let res = crate::converter::run_imagemagick(&im_args);
         match res {
             Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
@@ -422,13 +455,17 @@ pub fn convert_image_with_policy(
                 let pending = crate::converter::PendingOutput::new(&output_path);
                 let q_str = quality.unwrap_or(82).to_string();
                 let im_input = crate::converter::im_input_arg(input_path);
-                let res = crate::converter::run_imagemagick(&[
-                    im_input.as_os_str(),
-                    std::ffi::OsStr::new("-auto-orient"),
+                let mut im_args: Vec<&std::ffi::OsStr> =
+                    vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
+                if strip_metadata {
+                    im_args.push(std::ffi::OsStr::new("-strip"));
+                }
+                im_args.extend([
                     std::ffi::OsStr::new("-quality"),
                     std::ffi::OsStr::new(&q_str),
                     pending.path().as_os_str(),
                 ]);
+                let res = crate::converter::run_imagemagick(&im_args);
                 match res {
                     Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
                     Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
@@ -463,13 +500,17 @@ pub fn convert_image_with_policy(
         ImageFormat::Ico => {
             let pending = crate::converter::PendingOutput::new(&output_path);
             let im_input = imagemagick_first_frame_arg(input_path);
-            let res = crate::converter::run_imagemagick(&[
-                im_input.as_os_str(),
-                std::ffi::OsStr::new("-auto-orient"),
+            let mut im_args: Vec<&std::ffi::OsStr> =
+                vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
+            if strip_metadata {
+                im_args.push(std::ffi::OsStr::new("-strip"));
+            }
+            im_args.extend([
                 std::ffi::OsStr::new("-resize"),
                 std::ffi::OsStr::new("256x256>"),
                 pending.path().as_os_str(),
             ]);
+            let res = crate::converter::run_imagemagick(&im_args);
             match res {
                 Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
                 Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
@@ -493,11 +534,13 @@ pub fn convert_image_with_policy(
         ImageFormat::Bmp => {
             let pending = crate::converter::PendingOutput::new(&output_path);
             let im_input = imagemagick_first_frame_arg(input_path);
-            let res = crate::converter::run_imagemagick(&[
-                im_input.as_os_str(),
-                std::ffi::OsStr::new("-auto-orient"),
-                pending.path().as_os_str(),
-            ]);
+            let mut im_args: Vec<&std::ffi::OsStr> =
+                vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
+            if strip_metadata {
+                im_args.push(std::ffi::OsStr::new("-strip"));
+            }
+            im_args.push(pending.path().as_os_str());
+            let res = crate::converter::run_imagemagick(&im_args);
             match res {
                 Ok(()) if pending.path().exists() => return pending.commit_with_policy(policy),
                 Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
@@ -560,6 +603,7 @@ pub(super) fn convert_to_jxl(
     quality: Option<u8>,
     lossless: bool,
     policy: OutputPolicy,
+    strip_metadata: bool,
 ) -> Result<PathBuf> {
     ensure_parent_dir(output_path)?;
     let ext = input_path
@@ -567,10 +611,11 @@ pub(super) fn convert_to_jxl(
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    let is_native_cjxl = matches!(
-        ext.as_str(),
-        "png" | "apng" | "gif" | "jpg" | "jpeg" | "ppm" | "pgm" | "pbm" | "pnm" | "pfm" | "pam"
-    );
+    let is_native_cjxl = !strip_metadata
+        && matches!(
+            ext.as_str(),
+            "png" | "apng" | "gif" | "jpg" | "jpeg" | "ppm" | "pgm" | "pbm" | "pnm" | "pfm" | "pam"
+        );
 
     let (_guard, cjxl_input): (Option<TempFileGuard>, PathBuf) = if is_native_cjxl {
         (None, crate::converter::sanitize_cli_path(input_path))

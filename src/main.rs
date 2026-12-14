@@ -236,10 +236,8 @@ fn main() -> Result<()> {
 
     let target_display = if target == "compress" {
         t("action_compress").to_string()
-    } else if target == "discord_20mb" {
-        "Discord (20 MB)".to_string()
-    } else if target == "discord_8mb" {
-        "Discord (8 MB)".to_string()
+    } else if matches!(target.as_str(), "discord" | "discord_20mb" | "discord_8mb") {
+        format!("Discord ({})", config.general.discord_target_size)
     } else if target == "email_25mb" {
         t("action_email_25mb").to_string()
     } else if target == "web_opt" {
@@ -768,6 +766,14 @@ fn build_convert_options(
         } else {
             cli.skip_if_larger || config.general.skip_if_larger
         },
+        discord_target_size: config.general.discord_target_size.clone(),
+        auto_strip_metadata: if cli.no_auto_strip_metadata {
+            false
+        } else {
+            cli.auto_strip_metadata || config.general.auto_strip_metadata
+        },
+        larger_convert_policy: config.general.larger_convert_policy.clone(),
+        no_notify: cli.no_notify,
     };
 
     if let Some(profile_name) = cli.profile.as_deref() {
@@ -1046,5 +1052,62 @@ mod tests {
         assert!(listing.contains("lossless: false"));
         assert!(listing.contains("my_arch"));
         assert!(listing.contains("lossless: Some(true)"));
+    }
+
+    #[test]
+    fn test_build_convert_options_v070_fields() {
+        let mut cfg = Config::default();
+        cfg.general.discord_target_size = "50MB".to_string();
+        cfg.general.auto_strip_metadata = true;
+        cfg.general.larger_convert_policy = "skip".to_string();
+
+        let cli_default = Cli::try_parse_from(["konvert", "-t", "webp", "a.png"]).unwrap();
+        let opts1 = build_convert_options(
+            &cli_default,
+            &cfg,
+            "webp".to_string(),
+            converter::NamingMode::Replace,
+            None,
+            1,
+            false,
+        );
+        assert_eq!(opts1.discord_target_size, "50MB");
+        assert!(opts1.auto_strip_metadata);
+        assert_eq!(opts1.larger_convert_policy, "skip");
+
+        let cli_no_strip = Cli::try_parse_from([
+            "konvert",
+            "-t",
+            "webp",
+            "--no-auto-strip-metadata",
+            "--no-notify",
+            "a.png",
+        ])
+        .unwrap();
+        let opts2 = build_convert_options(
+            &cli_no_strip,
+            &cfg,
+            "webp".to_string(),
+            converter::NamingMode::Replace,
+            None,
+            1,
+            false,
+        );
+        assert!(!opts2.auto_strip_metadata);
+        assert!(opts2.no_notify);
+
+        let cli_force_strip =
+            Cli::try_parse_from(["konvert", "-t", "webp", "--auto-strip-metadata", "a.png"])
+                .unwrap();
+        let opts3 = build_convert_options(
+            &cli_force_strip,
+            &Config::default(),
+            "webp".to_string(),
+            converter::NamingMode::Replace,
+            None,
+            1,
+            false,
+        );
+        assert!(opts3.auto_strip_metadata);
     }
 }

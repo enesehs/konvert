@@ -9,6 +9,7 @@ use crate::process::remove_pid_lock;
 use super::{
     calculate_savings_pct, calculate_savings_str, compute_converted_orig_bytes,
     format_action_headline, format_eta, notify_batch_outcome, print_skipped_items,
+    resolve_larger_candidates,
 };
 
 /// Toplu dosya dönüştürme akışını Rayon iş parçacığı havuzuyla yürütür, anlık ilerleme çubuğu ve ETA yayınlar.
@@ -40,8 +41,8 @@ pub fn run_batch_conversion(
     let mut last_notify_emit = std::time::Instant::now()
         .checked_sub(std::time::Duration::from_secs(1))
         .unwrap_or_else(std::time::Instant::now);
-    let batch_result =
-        converter::convert_batch_with_progress(files, opts, |curr, total, file, percent| {
+    let mut batch_result =
+        converter::convert_batch_for_dispatch(files, opts, true, |curr, total, file, percent| {
             let file_name = file.file_name().and_then(|s| s.to_str()).unwrap_or("file");
             let eta_str = format_eta(batch_start, curr, total);
             if curr == 1 || curr == total || last_notify_emit.elapsed().as_millis() >= 150 {
@@ -67,6 +68,19 @@ pub fn run_batch_conversion(
         });
 
     remove_pid_lock();
+
+    if !batch_result.larger_candidates.is_empty() {
+        let candidates = std::mem::take(&mut batch_result.larger_candidates);
+        let resolved = resolve_larger_candidates(candidates, opts.no_notify);
+        for (inp, out) in resolved.kept {
+            batch_result.succeeded_inputs.push(inp);
+            batch_result.succeeded.push(out);
+        }
+        for (inp, reason) in resolved.skipped {
+            batch_result.skipped.push(inp.clone());
+            batch_result.skipped_details.push((inp, reason));
+        }
+    }
 
     let success_count = batch_result.succeeded.len();
     let skipped_count = batch_result.skipped.len();

@@ -161,7 +161,7 @@ where
                 (None, crate::converter::sanitize_cli_path(input_path))
             };
         let mut cmd = Command::new("cwebp");
-        cmd.args(["-q", &q_str, "-mt"])
+        cmd.args(["-q", &q_str, "-metadata", "none", "-mt"])
             .arg(&cwebp_input)
             .arg("-o")
             .arg(pending.path())
@@ -261,7 +261,7 @@ pub fn strip_metadata_with_policy(
         if !status.success() || !temp_png.exists() {
             bail!("{}", crate::i18n::t("err_jxl_decode"));
         }
-        return convert_to_jxl(&temp_png, &output_path, None, true, policy);
+        return convert_to_jxl(&temp_png, &output_path, None, true, policy, true);
     }
 
     // ImageMagick ile -auto-orient uygulayarak EXIF yönünü piksele göm, ardından tüm etiketleri temizle!
@@ -328,6 +328,16 @@ pub fn resize_image_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    resize_image_with_policy_and_strip(input_path, spec, custom_output_dir, policy, false)
+}
+
+pub fn resize_image_with_policy_and_strip(
+    input_path: &Path,
+    spec: &crate::converter::ResizeSpec,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
     let ext = input_path
         .extension()
         .and_then(|e| e.to_str())
@@ -353,6 +363,9 @@ pub fn resize_image_with_policy(
             im_input,
             std::ffi::OsStr::new("-auto-orient").to_os_string(),
         ];
+        if strip_metadata {
+            im_args.push(std::ffi::OsStr::new("-strip").to_os_string());
+        }
         if out_ext == "gif" {
             im_args.push(std::ffi::OsStr::new("-coalesce").to_os_string());
         }
@@ -392,7 +405,7 @@ pub fn resize_image_with_policy(
         ));
         let _guard = TempFileGuard::new(temp_png.clone());
         resized.save_with_format(&temp_png, ImageFormat::Png)?;
-        return convert_to_jxl(&temp_png, &output_path, None, false, policy);
+        return convert_to_jxl(&temp_png, &output_path, None, false, policy, strip_metadata);
     }
 
     let Some(fmt) = parse_image_format(out_ext) else {
@@ -439,7 +452,7 @@ fn write_dynamic_image_to_path(
         ));
         let _guard = TempFileGuard::new(temp_png.clone());
         img.save_with_format(&temp_png, ImageFormat::Png)?;
-        convert_to_jxl(&temp_png, output_path, None, false, policy)?;
+        convert_to_jxl(&temp_png, output_path, None, false, policy, true)?;
         return Ok(());
     }
 
@@ -475,17 +488,19 @@ fn transform_image_with_im_fallback<F>(
     custom_output_dir: Option<&Path>,
     im_op_args: &[&str],
     policy: OutputPolicy,
+    strip_metadata: bool,
     in_memory_op: F,
 ) -> Result<PathBuf>
 where
     F: FnOnce(DynamicImage) -> DynamicImage,
 {
-    transform_image_with_im_runner_and_policy(
+    transform_image_with_im_runner_and_policy_and_strip(
         input_path,
         suffix,
         custom_output_dir,
         im_op_args,
         policy,
+        strip_metadata,
         |args| crate::converter::run_imagemagick(args),
         in_memory_op,
     )
@@ -504,23 +519,26 @@ where
     F: FnOnce(DynamicImage) -> DynamicImage,
     R: FnOnce(&[std::ffi::OsString]) -> Result<()>,
 {
-    transform_image_with_im_runner_and_policy(
+    transform_image_with_im_runner_and_policy_and_strip(
         input_path,
         suffix,
         custom_output_dir,
         im_op_args,
         OutputPolicy::default(),
+        false,
         run_im,
         in_memory_op,
     )
 }
 
-pub(super) fn transform_image_with_im_runner_and_policy<F, R>(
+#[allow(clippy::too_many_arguments)]
+pub(super) fn transform_image_with_im_runner_and_policy_and_strip<F, R>(
     input_path: &Path,
     suffix: &str,
     custom_output_dir: Option<&Path>,
     im_op_args: &[&str],
     policy: OutputPolicy,
+    strip_metadata: bool,
     run_im: R,
     in_memory_op: F,
 ) -> Result<PathBuf>
@@ -556,6 +574,9 @@ where
         }
         args.push(safe_input);
         args.push(std::ffi::OsStr::new("-auto-orient").to_os_string());
+        if strip_metadata {
+            args.push(std::ffi::OsStr::new("-strip").to_os_string());
+        }
         if ext == "gif" {
             args.push(std::ffi::OsStr::new("-coalesce").to_os_string());
         }
@@ -621,6 +642,16 @@ pub fn rotate_image_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    rotate_image_with_policy_and_strip(input_path, angle, custom_output_dir, policy, false)
+}
+
+pub fn rotate_image_with_policy_and_strip(
+    input_path: &Path,
+    angle: crate::converter::RotateAngle,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
     let suffix = format!("rotated_{}", angle.degrees());
     let deg_str = angle.degrees().to_string();
     transform_image_with_im_fallback(
@@ -629,6 +660,7 @@ pub fn rotate_image_with_policy(
         custom_output_dir,
         &["-rotate", &deg_str],
         policy,
+        strip_metadata,
         |img| match angle {
             crate::converter::RotateAngle::Deg90 => img.rotate90(),
             crate::converter::RotateAngle::Deg180 => img.rotate180(),
@@ -652,6 +684,16 @@ pub fn flip_image_with_policy(
     custom_output_dir: Option<&Path>,
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
+    flip_image_with_policy_and_strip(input_path, axis, custom_output_dir, policy, false)
+}
+
+pub fn flip_image_with_policy_and_strip(
+    input_path: &Path,
+    axis: crate::converter::FlipAxis,
+    custom_output_dir: Option<&Path>,
+    policy: OutputPolicy,
+    strip_metadata: bool,
+) -> Result<PathBuf> {
     let im_flag = match axis {
         crate::converter::FlipAxis::Horizontal => "-flop",
         crate::converter::FlipAxis::Vertical => "-flip",
@@ -662,6 +704,7 @@ pub fn flip_image_with_policy(
         custom_output_dir,
         &[im_flag],
         policy,
+        strip_metadata,
         |img| match axis {
             crate::converter::FlipAxis::Horizontal => img.fliph(),
             crate::converter::FlipAxis::Vertical => img.flipv(),

@@ -9,7 +9,7 @@ use crate::process::{PidLockGuard, remove_pid_lock};
 
 use super::{
     WorkerProgressMsg, calculate_savings_pct, calculate_savings_str, format_action_headline,
-    wait_for_worker_with_progress,
+    resolve_larger_candidates, wait_for_worker_with_progress,
 };
 
 /// Çoklu görsel veya PDF dosyalarını tek bir PDF belgesinde birleştirir.
@@ -312,9 +312,10 @@ pub fn run_single_conversion(
     let convert_opts = opts.clone();
     let progress_tx = tx.clone();
     std::thread::spawn(move || {
-        let res = converter::convert_single_outcome_with_progress(
+        let res = converter::convert_single_for_dispatch(
             &target_file,
             &convert_opts,
+            true,
             move |pct, text| {
                 let _ = progress_tx.send(WorkerProgressMsg::Progress(pct, text.to_string()));
             },
@@ -332,7 +333,27 @@ pub fn run_single_conversion(
         None,
     );
 
-    match convert_res {
+    let resolved_res = match convert_res {
+        Ok(converter::DispatchConvertOutcome::Converted(output)) => {
+            Ok(converter::ConvertOutcome::Converted(output))
+        }
+        Ok(converter::DispatchConvertOutcome::Skipped(p, r)) => {
+            Ok(converter::ConvertOutcome::Skipped(p, r))
+        }
+        Ok(converter::DispatchConvertOutcome::NeedsLargerDecision(candidate)) => {
+            let resolved = resolve_larger_candidates(vec![candidate], opts.no_notify);
+            if let Some((_, output)) = resolved.kept.into_iter().next() {
+                Ok(converter::ConvertOutcome::Converted(output))
+            } else if let Some((p, r)) = resolved.skipped.into_iter().next() {
+                Ok(converter::ConvertOutcome::Skipped(p, r))
+            } else {
+                unreachable!()
+            }
+        }
+        Err(e) => Err(e),
+    };
+
+    match resolved_res {
         Ok(converter::ConvertOutcome::Converted(output)) => {
             remove_pid_lock();
             if matches!(

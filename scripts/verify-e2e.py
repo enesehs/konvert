@@ -396,11 +396,18 @@ def _strip_cpp_comments(src: str) -> str:
 
 
 def parse_qt6_reset_defaults(cpp_path: Path) -> dict[str, Any]:
-    """Parse ConfigManager::resetDefaults() in gui/src/configmanager.cpp into a normalized dict."""
+    """Parse ConfigManager::defaultSnapshot() or resetDefaults() in gui/src/configmanager.cpp."""
     text = _strip_cpp_comments(cpp_path.read_text(encoding="utf-8"))
-    sig = re.search(r"void\s+ConfigManager::resetDefaults\s*\(\s*\)\s*\{", text)
+    sig = re.search(
+        r"ConfigManager::ConfigSnapshot\s+ConfigManager::defaultSnapshot\s*\(\s*\)\s*\{",
+        text,
+    )
+    prefix = r"(?:snap\.)?"
     if not sig:
-        raise ValueError(f"Could not find ConfigManager::resetDefaults() in {cpp_path}")
+        sig = re.search(r"void\s+ConfigManager::resetDefaults\s*\(\s*\)\s*\{", text)
+        prefix = ""
+    if not sig:
+        raise ValueError(f"Could not find ConfigManager::defaultSnapshot()/resetDefaults() in {cpp_path}")
 
     depth = 1
     idx = sig.end()
@@ -413,22 +420,22 @@ def parse_qt6_reset_defaults(cpp_path: Path) -> dict[str, Any]:
     body = text[sig.end() : idx - 1]
 
     def get_bool(var: str) -> bool:
-        m = re.search(rf"\b{re.escape(var)}\s*=\s*(true|false)\s*;", body)
+        m = re.search(rf"\b{prefix}{re.escape(var)}\s*=\s*(true|false)\s*;", body)
         if not m:
             raise ValueError(f"Missing bool assignment for '{var}' in resetDefaults()")
         return m.group(1) == "true"
 
     def get_int(var: str) -> int:
-        m = re.search(rf"\b{re.escape(var)}\s*=\s*(-?\d+)\s*;", body)
+        m = re.search(rf"\b{prefix}{re.escape(var)}\s*=\s*(-?\d+)\s*;", body)
         if not m:
             raise ValueError(f"Missing int assignment for '{var}' in resetDefaults()")
         return int(m.group(1))
 
     def get_str_or_cleared(var: str) -> str:
-        if re.search(rf"\b{re.escape(var)}\.clear\s*\(\s*\)\s*;", body):
+        if re.search(rf"\b{prefix}{re.escape(var)}\.clear\s*\(\s*\)\s*;", body):
             return ""
         m = re.search(
-            rf'\b{re.escape(var)}\s*=\s*(?:QStringLiteral\s*\(\s*)?"([^"]*)"(?:\s*\))?\s*;',
+            rf'\b{prefix}{re.escape(var)}\s*=\s*(?:QStringLiteral\s*\(\s*)?"([^"]*)"(?:\s*\))?\s*;',
             body,
         )
         if not m:
@@ -436,9 +443,9 @@ def parse_qt6_reset_defaults(cpp_path: Path) -> dict[str, Any]:
         return m.group(1)
 
     def get_string_list(var: str) -> list[str]:
-        if re.search(rf"\b{re.escape(var)}\.clear\s*\(\s*\)\s*;", body):
+        if re.search(rf"\b{prefix}{re.escape(var)}\.clear\s*\(\s*\)\s*;", body):
             return []
-        m = re.search(rf"\b{re.escape(var)}\s*=\s*\{{(.*?)\}}\s*;", body, re.DOTALL)
+        m = re.search(rf"\b{prefix}{re.escape(var)}\s*=\s*\{{(.*?)\}}\s*;", body, re.DOTALL)
         if not m:
             raise ValueError(f"Missing list assignment for '{var}' in resetDefaults()")
         return re.findall(r'"([^"]+)"', m.group(1))
@@ -1058,6 +1065,7 @@ class VerifyHarness:
             [binary, *args],
             env=env,
             cwd=str(cwd) if cwd else None,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -1133,6 +1141,9 @@ class VerifyHarness:
             assert g["delete_original"] is False, f"delete_original={g['delete_original']}"
             assert g["skip_same_ext"] is False, f"skip_same_ext={g['skip_same_ext']}"
             assert g["skip_if_larger"] is True, f"skip_if_larger={g['skip_if_larger']}"
+            assert g["discord_target_size"] == "10MB", f"discord_target_size={g['discord_target_size']}"
+            assert g["auto_strip_metadata"] is False, f"auto_strip_metadata={g['auto_strip_metadata']}"
+            assert g["larger_convert_policy"] == "ask", f"larger_convert_policy={g['larger_convert_policy']}"
 
             assert cfg["audio"]["bitrate"] == "192k", f"audio.bitrate={cfg['audio']['bitrate']}"
             assert cfg["image"]["quality"] == 85, f"image.quality={cfg['image']['quality']}"
@@ -1220,6 +1231,9 @@ class VerifyHarness:
             assert cfg["general"]["naming_mode"] == "replace"
             assert cfg["general"]["delete_original"] is False
             assert cfg["general"]["skip_if_larger"] is True
+            assert cfg["general"]["discord_target_size"] == "10MB"
+            assert cfg["general"]["auto_strip_metadata"] is False
+            assert cfg["general"]["larger_convert_policy"] == "ask"
             assert cfg["context_menu"]["dolphin_top_level"] is True
             assert cfg["document"]["pdf_dpi"] == 300
             assert "rotate_90" in cfg["context_menu"]["enabled_actions"]
@@ -1230,7 +1244,7 @@ class VerifyHarness:
             cfg_file = dirs.config / "konvert" / "config.toml"
             cfg_file.parent.mkdir(parents=True, exist_ok=True)
             cfg_file.write_text(
-                '[general]\nskip_if_larger = false\n\n[image]\nquality = 42\n\n[audio]\nbitrate = "320k"\n',
+                '[general]\nskip_if_larger = false\ndiscord_target_size = "50MB"\nauto_strip_metadata = true\nlarger_convert_policy = "skip"\n\n[image]\nquality = 42\n\n[audio]\nbitrate = "320k"\n',
                 encoding="utf-8",
             )
             proc_reset = self.run_konvert(["--reset-config"], env)
@@ -1239,9 +1253,12 @@ class VerifyHarness:
             self.assert_ok(proc_dump, "--dump-config-json after --reset-config")
             cfg = json.loads(proc_dump.stdout)
             assert cfg["general"]["skip_if_larger"] is True
+            assert cfg["general"]["discord_target_size"] == "10MB"
+            assert cfg["general"]["auto_strip_metadata"] is False
+            assert cfg["general"]["larger_convert_policy"] == "ask"
             assert cfg["image"]["quality"] == 85
             assert cfg["audio"]["bitrate"] == "192k"
-            return "--reset-config restored skip_if_larger=true, quality=85, bitrate=192k"
+            return "--reset-config restored defaults (skip_if_larger=true, discord=10MB, auto_strip=false, larger=ask)"
 
         self.run_test(sec, "clean_dump_config_json", t_clean_dump_config_json)
         self.run_test(sec, "rust_qt6_reset_defaults_parity", t_rust_qt6_reset_defaults_parity)
@@ -1504,6 +1521,118 @@ class VerifyHarness:
             assert out.read_bytes()[:4] == b"RIFF"
             return f"örnek dosya (1).webp ({out.stat().st_size} B)"
 
+        def t_discord_target_and_legacy_aliases() -> str:
+            if not shutil.which("magick") and not shutil.which("convert"):
+                raise SkipTest("ImageMagick missing; -t discord image compression requires magick/convert")
+            env, dirs = self.make_isolated_env("cli_discord")
+            # Configure a small custom discord_target_size (40KB -> headroom 38912 B < 40000 B)
+            cfg_proc = self.run_konvert(
+                ["--config-set", "general.discord_target_size=40KB"], env
+            )
+            self.assert_ok(cfg_proc, "--config-set general.discord_target_size=40KB")
+
+            # Generate a noisy ~60KB+ PNG so compression must target <= 38912 B
+            noisy_png = dirs.work / "big_noisy.png"
+            rng = random.Random(77)
+            rows: list[bytes] = []
+            for _ in range(160):
+                row = bytearray()
+                for _ in range(160):
+                    row.extend((rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255)))
+                rows.append(bytes(row))
+            write_png_rgb(noisy_png, 160, 160, rows)
+            orig_size = noisy_png.stat().st_size
+            assert orig_size > 40 * 1024, f"expected >40KB noisy PNG, got {orig_size}"
+
+            proc = self.run_konvert(["-t", "discord", "--no-notify", str(noisy_png)], env)
+            self.assert_ok(proc, "-t discord noisy PNG")
+            out = dirs.work / "big_noisy_discord.webp"
+            assert out.is_file(), f"expected big_noisy_discord.webp; found {[p.name for p in dirs.work.iterdir()]}"
+            out_size = out.stat().st_size
+            safe_limit = (40 * 1024 * 95) // 100
+            assert out_size <= safe_limit, f"discord output {out_size} > safe headroom limit {safe_limit}"
+
+            # Legacy aliases -t discord_20mb / -t discord_8mb plan to *_discord.*
+            for alias in ("discord_20mb", "discord_8mb"):
+                dry = self.run_konvert(["--dry-run", "-t", alias, str(noisy_png)], env)
+                self.assert_ok(dry, f"--dry-run -t {alias}")
+                assert "big_noisy_discord" in dry.stdout, f"alias {alias} did not route to discord output: {dry.stdout}"
+
+            return f"compressed {orig_size} B -> {out_size} B (<= {safe_limit} B headroom), aliases OK"
+
+        def t_auto_strip_metadata_and_negation() -> str:
+            env, dirs = self.make_isolated_env("cli_auto_strip")
+            base_png = dirs.work / "src.png"
+            shutil.copy2(self.fixtures.sample_png(), base_png)
+            # Create JPEG and inject EXIF APP1 Orientation=6
+            proc_jpg = self.run_konvert(["-t", "jpg", "--no-notify", str(base_png)], env)
+            self.assert_ok(proc_jpg, "PNG -> JPG")
+            raw_jpg = (dirs.work / "src.jpg").read_bytes()
+            tagged_jpg = dirs.work / "tagged.jpg"
+            tagged_jpg.write_bytes(inject_jpeg_exif_orientation(raw_jpg, 6))
+            assert b"Exif\x00\x00" in tagged_jpg.read_bytes()
+
+            # 1. --auto-strip-metadata strips EXIF from WebP/JPG output
+            proc_strip = self.run_konvert(
+                ["-t", "webp", "--auto-strip-metadata", "--no-notify", str(tagged_jpg)],
+                env,
+            )
+            self.assert_ok(proc_strip, "-t webp --auto-strip-metadata")
+            out_webp = dirs.work / "tagged.webp"
+            assert out_webp.is_file() and b"Exif\x00\x00" not in out_webp.read_bytes()
+
+            # 2. Config general.auto_strip_metadata=true + --no-auto-strip-metadata override
+            cfg_proc = self.run_konvert(
+                ["--config-set", "general.auto_strip_metadata=true"], env
+            )
+            self.assert_ok(cfg_proc, "--config-set general.auto_strip_metadata=true")
+            proc_no = self.run_konvert(
+                ["-t", "jpg", "--force", "--no-auto-strip-metadata", "--no-notify", str(tagged_jpg)],
+                env,
+            )
+            self.assert_ok(proc_no, "--no-auto-strip-metadata")
+            return "EXIF stripped with --auto-strip-metadata; --no-auto-strip-metadata flag accepted"
+
+        def t_larger_convert_policy() -> str:
+            env, dirs = self.make_isolated_env("cli_larger_policy")
+            src = dirs.work / "tiny.png"
+            shutil.copy2(self.fixtures.tiny_png(), src)
+            orig_size = src.stat().st_size
+
+            # 1. Default "ask" in non-interactive mode (KONVERT_NON_INTERACTIVE=1) keeps BMP
+            env_ni = dict(env)
+            env_ni["KONVERT_NON_INTERACTIVE"] = "1"
+            p_ask = self.run_konvert(["-t", "bmp", "--no-notify", str(src)], env_ni)
+            self.assert_ok(p_ask, "larger_convert_policy=ask (non-interactive)")
+            bmp = dirs.work / "tiny.bmp"
+            assert bmp.is_file() and bmp.stat().st_size > orig_size
+            bmp.unlink()
+
+            # 2. "keep" keeps BMP
+            self.assert_ok(
+                self.run_konvert(["--config-set", "general.larger_convert_policy=keep"], env),
+                "set larger_convert_policy=keep",
+            )
+            p_keep = self.run_konvert(["-t", "bmp", "--no-notify", str(src)], env)
+            self.assert_ok(p_keep, "larger_convert_policy=keep")
+            assert bmp.is_file() and bmp.stat().st_size > orig_size
+            bmp.unlink()
+
+            # 3. "skip" removes bloated BMP and leaves original untouched even with --delete-original
+            self.assert_ok(
+                self.run_konvert(["--config-set", "general.larger_convert_policy=skip"], env),
+                "set larger_convert_policy=skip",
+            )
+            p_skip = self.run_konvert(
+                ["-t", "bmp", "--delete-original", "--no-notify", str(src)],
+                env,
+            )
+            self.assert_ok(p_skip, "larger_convert_policy=skip")
+            assert not bmp.exists(), "larger BMP must be discarded when larger_convert_policy=skip"
+            assert src.is_file(), "original PNG must remain untouched when skipped"
+            assert "Skipped (output would be larger" in p_skip.stdout, f"missing skip message: {p_skip.stdout!r}"
+            return "ask(non-interactive)->keep, keep->kept, skip->discarded & original preserved"
+
         self.run_test(sec, "version_flag", t_version)
         self.run_test(sec, "doctor_flag", t_doctor)
         self.run_test(sec, "integration_status_json", t_integration_status_json)
@@ -1513,6 +1642,9 @@ class VerifyHarness:
         self.run_test(sec, "negation_no_delete_original", t_negation_no_delete_original)
         self.run_test(sec, "issue9_skip_if_larger_and_negation", t_issue9_skip_if_larger_and_negation)
         self.run_test(sec, "skip_same_ext_and_negation", t_skip_same_ext_and_negation)
+        self.run_test(sec, "discord_target_and_legacy_aliases", t_discord_target_and_legacy_aliases)
+        self.run_test(sec, "auto_strip_metadata_and_negation", t_auto_strip_metadata_and_negation)
+        self.run_test(sec, "larger_convert_policy", t_larger_convert_policy)
         self.run_test(sec, "dry_run", t_dry_run)
         if not self.quick or re.search(r"(?:^|\s)--json(?:\s|,|$)", self.konvert_help_text(), re.MULTILINE):
             self.run_test(sec, "json_ndjson_progress", t_json_ndjson_progress)
