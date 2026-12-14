@@ -97,11 +97,11 @@ pub fn init(language_code: Option<&str>) {
     Language::init(language_code);
 }
 
-pub fn t(key: &str) -> &'static str {
+pub fn t(key: &str) -> &str {
     t_lang(key, Language::current())
 }
 
-pub fn t_lang(key: &str, lang: Language) -> &'static str {
+pub fn t_lang(key: &str, lang: Language) -> &str {
     crate::i18n_generated::lookup(key, lang)
 }
 
@@ -170,5 +170,14 @@ mod tests {
             t_lang("doctor_purpose_curl", Language::En),
             "Online GitHub release update checks (--check-update)"
         );
+    }
+
+    #[test]
+    fn test_unknown_key_returns_key() {
+        let key = "nonexistent_i18n_key_xyz";
+        assert_eq!(t_lang(key, Language::En), key);
+        assert_eq!(t_lang(key, Language::Tr), key);
+        assert_eq!(t_lang(key, Language::Ja), key);
+        assert_eq!(t(key), key);
     }
 }

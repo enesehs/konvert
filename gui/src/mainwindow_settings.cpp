@@ -222,10 +222,10 @@ QWidget* MainWindow::createSettingsTab() {
     m_langCombo->addItem("Deutsch", "de");
     m_langCombo->addItem("Français", "fr");
     m_langCombo->addItem("Español", "es");
-    m_langCombo->addItem("Italiano (CLI only)", "it");
+    m_langCombo->addItem("Italiano", "it");
     m_langCombo->addItem("Русский", "ru");
-    m_langCombo->addItem("中文 (CLI only)", "zh");
-    m_langCombo->addItem("日本語 (CLI only)", "ja");
+    m_langCombo->addItem("中文", "zh");
+    m_langCombo->addItem("日本語", "ja");
 
     selectComboLanguage(m_langCombo, m_config.language);
     connect(m_langCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &MainWindow::onLanguageChanged);

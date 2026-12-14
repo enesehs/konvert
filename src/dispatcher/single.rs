@@ -12,7 +12,7 @@ use super::{
     resolve_larger_candidates, wait_for_worker_with_progress,
 };
 
-/// Çoklu görsel veya PDF dosyalarını tek bir PDF belgesinde birleştirir.
+/// Merges multiple image or PDF files into a single PDF document.
 pub fn run_merge_pdf(
     files: &[PathBuf],
     custom_output_dir: Option<&Path>,
@@ -167,12 +167,12 @@ pub fn run_merge_pdf(
                 status: "Failed".into(),
                 output_path: None,
             });
-            bail!("PDF merge failed");
+            bail!("{}", t("err_pdf_merge_failed"));
         }
     }
 }
 
-/// Simülasyon (dry-run) kipinde dönüştürme planını ve çakışma durumunu yazdırır.
+/// Prints the conversion plan and collision status in dry-run mode.
 pub fn run_dry_run(files: &[PathBuf], opts: &ConvertOptions, force: bool) -> Result<()> {
     println!("[Dry Run] Planning conversion for {} file(s):", files.len());
     println!("  Target Action : {}", opts.target);
@@ -266,12 +266,12 @@ pub fn run_dry_run(files: &[PathBuf], opts: &ConvertOptions, force: bool) -> Res
         collisions
     );
     if errors > 0 {
-        bail!("Dry run failed with {} error(s).", errors);
+        bail!("{} ({})", t("err_dry_run_failed"), errors);
     }
     Ok(())
 }
 
-/// Tek dosya dönüştürme akışını yürütür, anlık D-Bus ilerleme çubuğu yayınlar ve geçmiş kaydını yazar.
+/// Executes the single-file conversion flow, emits live D-Bus progress, and records history.
 pub fn run_single_conversion(
     file: &Path,
     opts: &ConvertOptions,
@@ -362,8 +362,8 @@ pub fn run_single_conversion(
             ) {
                 notifier.finish_progress(
                     &mut progress_handle,
-                    "QR Code Decoded",
-                    &format!("{}\nPayload printed & copied to clipboard", file_name),
+                    t("msg_qr_decoded_title"),
+                    &format!("{}\n{}", file_name, t("msg_qr_decoded_body")),
                 );
                 let _ = add_history_entry(HistoryEntry {
                     timestamp: history::current_timestamp(),
@@ -385,7 +385,12 @@ pub fn run_single_conversion(
                 .and_then(|s| s.to_str())
                 .unwrap_or("output");
 
-            let msg = format!("Converted:\n{}\n{}", output.display(), savings_str);
+            let msg = format!(
+                "{}:\n{}\n{}",
+                t("msg_converted_heading"),
+                output.display(),
+                savings_str
+            );
             println!("{}", msg);
             notifier.finish_progress(
                 &mut progress_handle,
@@ -421,7 +426,7 @@ pub fn run_single_conversion(
                     );
                     notifier.finish_progress(
                         &mut progress_handle,
-                        "Skipped (Larger Output)",
+                        t("notify_skipped_larger"),
                         &format!(
                             "{}\n{} -> {}",
                             file_name,
@@ -439,10 +444,14 @@ pub fn run_single_conversion(
                     );
                 }
                 converter::SkipReason::UnsupportedInMixedBatch => {
-                    println!("Skipped (unsupported format): {}", skipped_path.display());
+                    println!(
+                        "{}: {}",
+                        t("msg_skipped_unsupported"),
+                        skipped_path.display()
+                    );
                     notifier.finish_progress(
                         &mut progress_handle,
-                        "Skipped (Unsupported)",
+                        t("notify_skipped_unsupported"),
                         file_name,
                     );
                 }
@@ -493,7 +502,7 @@ pub fn run_single_conversion(
                 status: "Failed".into(),
                 output_path: None,
             });
-            bail!("Conversion failed: {:#}", err);
+            bail!("{}: {:#}", t("err_conversion_failed"), err);
         }
     }
 }

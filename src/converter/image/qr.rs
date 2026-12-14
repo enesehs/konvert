@@ -64,7 +64,11 @@ pub fn decode_qr_image(input_path: &Path) -> Result<String> {
     }
 
     if payloads.is_empty() {
-        bail!("No QR code found in {}", input_path.display());
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_no_qr_found"),
+            input_path.display()
+        );
     }
 
     let combined = payloads.join("\n");

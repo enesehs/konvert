@@ -180,7 +180,7 @@ fn test_target_action_parse() {
 
 #[test]
 fn test_target_size_is_not_substring_matched() {
-    // Regresyon: "18mb" eskiden içinde "8" geçtiği için 8 MB'a düşüyordu.
+    // Regression: "18mb" previously matched "8" as a substring and resolved to 8 MB.
     assert_eq!(
         TargetAction::parse("target_18mb").unwrap(),
         TargetAction::TargetSize(18 * 1024 * 1024)
@@ -240,7 +240,7 @@ fn test_next_free_path() {
         PathBuf::from("/tmp/photo_3.webp")
     );
 
-    // Uzantısız (dizin) çıktılar
+    // Extensionless (directory) outputs
     let dir = Path::new("/tmp/photo_frames");
     taken.clear();
     taken.insert(dir.to_path_buf());

@@ -34,7 +34,8 @@ RUST_LANGS = [
     ("ja", "Language::Ja"),
 ]
 
-GUI_LANGS = ["en", "tr", "de", "fr", "es", "ru"]
+GUI_LANGS = ["en", "tr", "de", "fr", "es", "it", "ru", "zh", "ja"]
+ALL_LANGS = ["en", "tr", "de", "fr", "es", "it", "ru", "zh", "ja"]
 
 
 def rust_escape(s: str) -> str:
@@ -59,7 +60,7 @@ def render_rust(data: dict) -> str:
         "use crate::i18n::Language;",
         "",
         "#[rustfmt::skip]",
-        "pub fn lookup(key: &str, lang: Language) -> &'static str {",
+        "pub fn lookup(key: &str, lang: Language) -> &str {",
         "    match (key, lang) {",
     ]
     cli = data.get("cli", {})
@@ -72,7 +73,7 @@ def render_rust(data: dict) -> str:
                     f'        ("{rust_escape(key)}", {variant}) => "{rust_escape(val)}",'
                 )
         lines.append(f'        ("{rust_escape(key)}", _) => "{rust_escape(default_val)}",')
-    lines.append('        _ => "",')
+    lines.append("        _ => key,")
     lines.append("    }")
     lines.append("}")
     lines.append("")
@@ -95,16 +96,30 @@ def render_gui(data: dict) -> str:
         "",
         "class AppTranslator {",
         "public:",
-        "    static QString getActiveLanguage(const QString &configured) {",
-        '        if (configured.isEmpty() || configured == "auto") {',
-        "            QString sys = QLocale::system().name().left(2).toLower();",
-        '            if (sys == "tr" || sys == "de" || sys == "fr" || sys == "es" ||',
-        '                sys == "it" || sys == "ru" || sys == "zh" || sys == "ja") {',
-        "                return sys;",
+        "    static QString normalizeLanguageCode(const QString &raw) {",
+        "        QString code = raw.trimmed().toLower();",
+        "        for (const char sep : {'@', '.', '_', '-'}) {",
+        "            const qsizetype idx = code.indexOf(QLatin1Char(sep));",
+        "            if (idx >= 0) {",
+        "                code = code.left(idx);",
         "            }",
-        '            return "en";',
         "        }",
-        "        return configured.toLower();",
+        '        if (code == QLatin1String("en") || code == QLatin1String("tr") ||',
+        '            code == QLatin1String("de") || code == QLatin1String("fr") ||',
+        '            code == QLatin1String("es") || code == QLatin1String("it") ||',
+        '            code == QLatin1String("ru") || code == QLatin1String("zh") ||',
+        '            code == QLatin1String("ja")) {',
+        "            return code;",
+        "        }",
+        '        return QStringLiteral("en");',
+        "    }",
+        "",
+        "    static QString getActiveLanguage(const QString &configured) {",
+        "        const QString trimmed = configured.trimmed();",
+        '        if (trimmed.isEmpty() || trimmed.compare(QLatin1String("auto"), Qt::CaseInsensitive) == 0) {',
+        "            return normalizeLanguageCode(QLocale::system().name());",
+        "        }",
+        "        return normalizeLanguageCode(trimmed);",
         "    }",
         "",
         "    static QString tr(const QString &key, const QString &langCode) {",
@@ -116,7 +131,10 @@ def render_gui(data: dict) -> str:
         "            const char *de;",
         "            const char *fr;",
         "            const char *es;",
+        "            const char *it;",
         "            const char *ru;",
+        "            const char *zh;",
+        "            const char *ja;",
         "        };",
         "        static const Entry entries[] = {",
     ]
@@ -124,20 +142,21 @@ def render_gui(data: dict) -> str:
         en = langs["en"]
         vals = [cpp_escape(langs.get(c, en)) for c in GUI_LANGS]
         lines.append(
-            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}"}},'
+            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}", "{vals[6]}", "{vals[7]}", "{vals[8]}"}},'
         )
     lines.extend(
         [
             "        };",
             "        for (const auto &entry : entries) {",
             "            if (key == entry.key) {",
-            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.ru);",
+            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.it, entry.ru, entry.zh, entry.ja);",
             "            }",
             "        }",
             "        return key;",
             "    }",
             "",
-            "    static QString trActionLabel(const QString &id, const QString &lang) {",
+            "    static QString trActionLabel(const QString &id, const QString &langCode) {",
+            "        QString lang = getActiveLanguage(langCode);",
             "        struct Entry {",
             "            const char *id;",
             "            const char *en;",
@@ -145,7 +164,10 @@ def render_gui(data: dict) -> str:
             "            const char *de;",
             "            const char *fr;",
             "            const char *es;",
+            "            const char *it;",
             "            const char *ru;",
+            "            const char *zh;",
+            "            const char *ja;",
             "        };",
             "        static const Entry entries[] = {",
         ]
@@ -154,20 +176,21 @@ def render_gui(data: dict) -> str:
         en = langs["en"]
         vals = [cpp_escape(langs.get(c, en)) for c in GUI_LANGS]
         lines.append(
-            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}"}},'
+            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}", "{vals[6]}", "{vals[7]}", "{vals[8]}"}},'
         )
     lines.extend(
         [
             "        };",
             "        for (const auto &entry : entries) {",
             "            if (id == entry.id) {",
-            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.ru);",
+            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.it, entry.ru, entry.zh, entry.ja);",
             "            }",
             "        }",
             "        return id;",
             "    }",
             "",
-            "    static QString trActionDesc(const QString &id, const QString &lang) {",
+            "    static QString trActionDesc(const QString &id, const QString &langCode) {",
+            "        QString lang = getActiveLanguage(langCode);",
             "        struct Entry {",
             "            const char *id;",
             "            const char *en;",
@@ -175,7 +198,10 @@ def render_gui(data: dict) -> str:
             "            const char *de;",
             "            const char *fr;",
             "            const char *es;",
+            "            const char *it;",
             "            const char *ru;",
+            "            const char *zh;",
+            "            const char *ja;",
             "        };",
             "        static const Entry entries[] = {",
         ]
@@ -184,14 +210,14 @@ def render_gui(data: dict) -> str:
         en = langs["en"]
         vals = [cpp_escape(langs.get(c, en)) for c in GUI_LANGS]
         lines.append(
-            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}"}},'
+            f'            {{"{cpp_escape(key)}", "{vals[0]}", "{vals[1]}", "{vals[2]}", "{vals[3]}", "{vals[4]}", "{vals[5]}", "{vals[6]}", "{vals[7]}", "{vals[8]}"}},'
         )
     lines.extend(
         [
             "        };",
             "        for (const auto &entry : entries) {",
             "            if (id == entry.id) {",
-            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.ru);",
+            "                return pickLang(lang, entry.en, entry.tr, entry.de, entry.fr, entry.es, entry.it, entry.ru, entry.zh, entry.ja);",
             "            }",
             "        }",
             '        return "";',
@@ -205,13 +231,19 @@ def render_gui(data: dict) -> str:
             "        const char *de,",
             "        const char *fr,",
             "        const char *es,",
-            "        const char *ru",
+            "        const char *it,",
+            "        const char *ru,",
+            "        const char *zh,",
+            "        const char *ja",
             "    ) {",
             '        if (lang == "tr") return QString::fromUtf8(tr);',
             '        if (lang == "de") return QString::fromUtf8(de);',
             '        if (lang == "fr") return QString::fromUtf8(fr);',
             '        if (lang == "es") return QString::fromUtf8(es);',
+            '        if (lang == "it") return QString::fromUtf8(it);',
             '        if (lang == "ru") return QString::fromUtf8(ru);',
+            '        if (lang == "zh") return QString::fromUtf8(zh);',
+            '        if (lang == "ja") return QString::fromUtf8(ja);',
             "        return QString::fromUtf8(en);",
             "    }",
             "};",
@@ -262,6 +294,29 @@ def find_missing_referenced_keys(data: dict) -> list[str]:
     return sorted(set(missing))
 
 
+def find_incomplete_translations(data: dict) -> list[str]:
+    incomplete: list[str] = []
+    sections = [
+        ("cli", data.get("cli", {})),
+        ("gui.tr", data.get("gui", {}).get("tr", {})),
+        ("gui.action_labels", data.get("gui", {}).get("action_labels", {})),
+        ("gui.action_descs", data.get("gui", {}).get("action_descs", {})),
+    ]
+    for sname, sec in sections:
+        for key, langs in sec.items():
+            if not isinstance(langs, dict):
+                incomplete.append(f"{sname}.{key}: not a dict")
+                continue
+            missing = [
+                code
+                for code in ALL_LANGS
+                if not isinstance(langs.get(code), str) or not langs[code].strip()
+            ]
+            if missing:
+                incomplete.append(f"{sname}.{key}: missing {', '.join(missing)}")
+    return incomplete
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Verify generated files are up to date")
@@ -272,6 +327,16 @@ def main() -> int:
     gui_src = render_gui(data)
 
     if args.check:
+        incomplete = find_incomplete_translations(data)
+        if incomplete:
+            print(
+                "ERROR: Incomplete translations in i18n/translations.json (all 9 languages required):",
+                file=sys.stderr,
+            )
+            for item in incomplete:
+                print(f"  - {item}", file=sys.stderr)
+            return 1
+
         stale = []
         if not RUST_OUT.exists() or RUST_OUT.read_text(encoding="utf-8") != rust_src:
             stale.append(str(RUST_OUT.relative_to(ROOT)))

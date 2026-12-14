@@ -200,21 +200,21 @@ pub fn detect_hardware_acceleration() -> HwAccel {
     })
 }
 
-/// Kanonik 0-51 (x264) CRF ölçeğini 0-63 (libvpx-vp9 / libsvtav1) ölçeğine dönüştürür.
+/// Maps canonical 0-51 (x264) CRF scale to 0-63 (libvpx-vp9 / libsvtav1) scale.
 pub(super) fn map_crf_to_63(crf: u8) -> u8 {
     ((crf.min(51) as f32 * 63.0) / 51.0)
         .round()
         .clamp(0.0, 63.0) as u8
 }
 
-/// Kanonik 0-51 (x264) CRF ölçeğini VA-API VP9/AV1 için 1-255 global_quality ölçeğine dönüştürür.
+/// Maps canonical 0-51 (x264) CRF scale to VA-API VP9/AV1 1-255 global_quality scale.
 pub(super) fn map_crf_to_vaapi_255(crf: u8) -> u8 {
     ((crf.min(51) as f32 / 51.0) * 255.0)
         .round()
         .clamp(1.0, 255.0) as u8
 }
 
-/// x264 önayar adlarını veya sayısal 0-13 değerlerini libsvtav1 tam sayı önayarına çevirir.
+/// Translates x264 preset names or numeric 0-13 values into libsvtav1 integer presets.
 pub(super) fn map_svtav1_preset(preset: Option<&str>) -> String {
     let Some(raw) = preset.map(str::trim).filter(|s| !s.is_empty()) else {
         return "6".to_string();

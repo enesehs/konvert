@@ -84,7 +84,7 @@ impl Drop for FileLock {
     }
 }
 
-/// Kullanıcı iptali nedeniyle dönüşümün erken sonlandırıldığını belirten özel hata türü.
+/// Custom error type indicating early termination due to user cancellation.
 #[derive(Debug, Clone, Copy)]
 pub struct JobCancelledError;
 
@@ -159,7 +159,7 @@ impl Drop for TrackedChildGuard<'_> {
 }
 
 impl JobControl {
-    /// Birim testleri için yan etkisiz (disk işaretçisiz) yalıtılmış iş denetleyici oluşturur.
+    /// Creates an isolated job control instance without disk marker side effects for unit tests.
     pub fn new() -> Self {
         Self::with_marker(false)
     }
@@ -340,7 +340,7 @@ impl JobControl {
         }
 
         for &pid in &children {
-            // SIGSTOP altındaki alt süreç SIGTERM'i hemen işleyemez; önce uyandır.
+            // A child stopped with SIGSTOP cannot handle SIGTERM immediately; wake it first.
             signal_child_group(pid, libc::SIGCONT);
             signal_child_group(pid, libc::SIGTERM);
         }
@@ -420,7 +420,7 @@ pub fn set_ui_pause_callback(cb: Option<PauseUiCallback>) {
     global_job_control().set_ui_pause_callback(cb);
 }
 
-/// Alt süreci kendi süreç grubuna ayırır ve ana süreç çökerse sonlanmasını güvenceye alır.
+/// Detaches the child into its own process group and ensures termination if the parent crashes.
 #[cfg(unix)]
 pub fn configure_tracked_command(cmd: &mut Command) {
     use std::os::unix::process::CommandExt;
@@ -454,9 +454,13 @@ pub fn configure_tracked_command(_cmd: &mut Command) {}
 pub fn run_tracked_status_with(ctrl: &JobControl, cmd: &mut Command) -> anyhow::Result<ExitStatus> {
     ctrl.wait_if_paused_or_cancelled()?;
     configure_tracked_command(cmd);
-    let mut child = cmd.spawn().with_context(|| "alt işlem başlatılamadı")?;
+    let mut child = cmd
+        .spawn()
+        .with_context(|| crate::i18n::t("err_spawn_child"))?;
     let guard = ctrl.register_child(child.id());
-    let status = child.wait().with_context(|| "alt işlem beklenemedi")?;
+    let status = child
+        .wait()
+        .with_context(|| crate::i18n::t("err_wait_child"))?;
     drop(guard);
     if ctrl.is_cancelled() {
         return Err(cancelled_error());
@@ -472,11 +476,13 @@ pub fn run_tracked_output_with(ctrl: &JobControl, cmd: &mut Command) -> anyhow::
     ctrl.wait_if_paused_or_cancelled()?;
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     configure_tracked_command(cmd);
-    let child = cmd.spawn().with_context(|| "alt işlem başlatılamadı")?;
+    let child = cmd
+        .spawn()
+        .with_context(|| crate::i18n::t("err_spawn_child"))?;
     let guard = ctrl.register_child(child.id());
     let output = child
         .wait_with_output()
-        .with_context(|| "alt işlem çıktısı okunamadı")?;
+        .with_context(|| crate::i18n::t("err_read_child_output"))?;
     drop(guard);
     if ctrl.is_cancelled() {
         return Err(cancelled_error());
@@ -507,22 +513,22 @@ fn signal_child_group(pid: u32, sig: libc::c_int) {
 #[cfg(not(unix))]
 fn signal_child_group(_pid: u32, _sig: i32) {}
 
-/// Eski tekil PID kilit dosyası konumu (~/.cache/konvert/running.pid).
+/// Legacy single-process PID lock file path (~/.cache/konvert/running.pid).
 pub fn legacy_pid_file_path() -> Option<PathBuf> {
     directories::ProjectDirs::from("", "", "konvert").map(|p| p.cache_dir().join("running.pid"))
 }
 
-/// Aktif işlem bazlı PID kilit dosyalarının klasörü (~/.cache/konvert/pids).
+/// Directory containing per-process PID lock files (~/.cache/konvert/pids).
 pub fn pids_dir_path() -> Option<PathBuf> {
     directories::ProjectDirs::from("", "", "konvert").map(|p| p.cache_dir().join("pids"))
 }
 
-/// Bu sürecin PID kilit dosyasının konumunu döndürür (~/.cache/konvert/pids/<pid>.pid).
+/// Returns the PID lock file path for this process (~/.cache/konvert/pids/<pid>.pid).
 pub fn pid_file_path() -> Option<PathBuf> {
     pids_dir_path().map(|dir| dir.join(format!("{}.pid", std::process::id())))
 }
 
-/// Belirtilen PID için duraklatma işaretçi dosyasının konumunu döndürür (~/.cache/konvert/pids/<pid>.paused).
+/// Returns the pause marker file path for the given PID (~/.cache/konvert/pids/<pid>.paused).
 pub fn pause_file_path_for(pid: i32) -> Option<PathBuf> {
     if pid <= 0 {
         return None;
@@ -530,7 +536,7 @@ pub fn pause_file_path_for(pid: i32) -> Option<PathBuf> {
     pids_dir_path().map(|dir| dir.join(format!("{}.paused", pid)))
 }
 
-/// Hedef PID şu anda duraklatılmış durumda mı?
+/// Returns whether the target PID is currently paused.
 pub fn is_pid_paused(pid: i32) -> bool {
     pause_file_path_for(pid).is_some_and(|p| p.exists())
 }
@@ -822,9 +828,9 @@ fn install_signal_handlers(pid_path: &Path) {
 #[cfg(not(unix))]
 fn install_signal_handlers(_pid_path: &Path) {}
 
-/// İşlem bir terminale bağlı değilse (sağ tık menüsü, .desktop, arka plan servisi)
-/// kendi süreç grubunun lideri olur. Böylece `--cancel` çağrıldığında ffmpeg,
-/// gs veya magick gibi alt süreçler de tek bir sinyalle temiz bir şekilde sonlandırılabilir.
+/// Becomes its own process group leader when not attached to a terminal (context menu,
+/// `.desktop`, background service) so `--cancel` can cleanly terminate spawned child tools
+/// such as `ffmpeg`, `gs`, or `magick` with a single signal.
 #[cfg(unix)]
 pub fn detach_process_group() {
     // SAFETY: libc::isatty checks whether standard descriptors are attached to a terminal.
@@ -842,7 +848,7 @@ pub fn detach_process_group() {
 #[cfg(not(unix))]
 pub fn detach_process_group() {}
 
-/// Aktif işlem için PID başına kilit dosyasını yazar, sinyal işleyiciyi kurar ve süreç grubunu ayrıştırır.
+/// Writes the per-process PID lock file, installs signal handlers, and detaches the process group.
 pub fn write_pid_lock() {
     global_job_control().reset();
     #[cfg(unix)]
@@ -882,7 +888,7 @@ impl Drop for PidLockGuard {
     }
 }
 
-/// İşlem başarıyla bittiğinde veya iptal edildiğinde geçerli sürecin PID kilit dosyasını temizler.
+/// Cleans up the current process's PID lock file when work completes or is cancelled.
 pub fn remove_pid_lock() {
     let paused_children: Vec<u32> = {
         let state = global_job_control().lock_state();
@@ -908,7 +914,7 @@ pub fn remove_pid_lock() {
     }
 }
 
-/// Çalışmakta olan tüm Konvert arka plan süreçlerini tarar ve bayat kilit dosyalarını temizler.
+/// Scans all active Konvert background processes and removes stale lock files.
 pub fn list_active_konvert_pids() -> Vec<(i32, PathBuf)> {
     let self_pid = std::process::id() as i32;
     let mut active = Vec::new();
@@ -957,7 +963,7 @@ pub fn list_active_konvert_pids() -> Vec<(i32, PathBuf)> {
     active
 }
 
-/// Çalışmakta olan bir Konvert sürecini duraklatmak için SIGUSR1 gönderir (yalnızca ana sürece).
+/// Sends SIGUSR1 to pause a running Konvert process (main process only).
 pub fn pause_process(pid: i32) -> bool {
     if pid <= 0 || !process_alive(pid) || !process_is_konvert(pid) {
         return false;
@@ -974,7 +980,7 @@ pub fn pause_process(pid: i32) -> bool {
     }
 }
 
-/// Duraklatılmış bir Konvert sürecini devam ettirmek için SIGUSR2 gönderir.
+/// Sends SIGUSR2 to resume a paused Konvert process.
 pub fn resume_process(pid: i32) -> bool {
     if pid <= 0 || !process_alive(pid) || !process_is_konvert(pid) {
         return false;
@@ -1005,8 +1011,8 @@ fn process_is_zombie_or_dead(pid: i32) -> bool {
     matches!(parse_proc_stat_state(&stat), Some('Z' | 'X' | 'x'))
 }
 
-/// PID dosyasındaki sürecin gerçekten Konvert olup olmadığını doğrular.
-/// Bayat kayıt (PID yeniden kullanımı) durumunda ilgisiz sistem süreçlerinin öldürülmesini önler.
+/// Verifies that the process in a PID file is actually Konvert to avoid killing unrelated
+/// system processes in case of stale entries (PID reuse).
 pub fn process_is_konvert(pid: i32) -> bool {
     if pid <= 0 || process_is_zombie_or_dead(pid) {
         return false;
@@ -1037,7 +1043,7 @@ pub fn process_is_konvert(pid: i32) -> bool {
     }
 }
 
-/// Sürecin hayatta olup olmadığını kontrol eder (kill(pid, 0)).
+/// Checks whether a process is alive via `kill(pid, 0)`.
 pub fn process_alive(pid: i32) -> bool {
     if pid <= 0 {
         return false;
@@ -1055,8 +1061,8 @@ pub fn process_alive(pid: i32) -> bool {
     }
 }
 
-/// Önce SIGCONT + SIGTERM (varsa tüm süreç grubuna), ardından 2 saniye içinde yanıt gelmezse SIGKILL gönderir.
-/// Süreç gerçekten sonlandırıldıysa `true` döner.
+/// Sends SIGCONT + SIGTERM (to the process group if applicable), followed by SIGKILL if still
+/// alive after 2 seconds. Returns `true` if the process was terminated.
 pub fn terminate_process(pid: i32) -> bool {
     if pid <= 0 {
         return false;
@@ -1074,11 +1080,11 @@ pub fn terminate_process(pid: i32) -> bool {
             let _ = fs::remove_file(pause_path);
         }
 
-        // Süreç kendi grubunun lideriyse grubu, değilse sadece kendisini hedefle.
+        // Target the process group if it is its own group leader; otherwise only the process itself.
         let is_group_leader = libc::getpgid(pid) == pid;
         let target = if is_group_leader { -pid } else { pid };
 
-        // Duraklatılmış alt süreçler SIGCONT olmadan SIGTERM'i işleyemez.
+        // Paused child processes cannot handle SIGTERM without SIGCONT.
         let _ = libc::kill(target, libc::SIGCONT);
         let mut sent = libc::kill(target, libc::SIGTERM);
         if sent != 0 && is_group_leader {
@@ -1190,7 +1196,7 @@ mod tests {
             let _ = done_tx.send(res);
         });
 
-        // Alt süreç kaydolana kadar kısa süre bekle.
+        // Wait briefly for the child process to register.
         let mut child_pid = None;
         for _ in 0..40 {
             if let Some(&pid) = ctrl.lock_state().children.iter().next() {

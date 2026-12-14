@@ -12,7 +12,7 @@ fn read_stdin_prefix(reader: &mut impl std::io::Read, max_bytes: usize) -> Resul
         let to_read = (max_bytes - buf.len()).min(chunk.len());
         let n = reader
             .read(&mut chunk[..to_read])
-            .context("Failed to read from stdin")?;
+            .context(crate::i18n::t("err_stdin_read"))?;
         if n == 0 {
             break;
         }
@@ -46,7 +46,7 @@ fn create_private_stdin_temp(ext: &str) -> Result<(PathBuf, std::fs::File)> {
             Err(e) => return Err(e.into()),
         }
     }
-    bail!("Failed to create secure temporary file for stdin conversion")
+    bail!("{}", crate::i18n::t("err_stdin_temp"))
 }
 
 fn target_produces_dir(action: &converter::TargetAction, detected: &str) -> bool {
@@ -70,29 +70,22 @@ fn copy_stdin_with_limit(
 
     let prefix_len = prefix.len() as u64;
     if prefix_len > max_bytes {
-        bail!(
-            "Stdin input exceeds maximum allowed size of {} bytes",
-            max_bytes
-        );
+        bail!("{}: {}", crate::i18n::t("err_stdin_limit"), max_bytes);
     }
 
     writer.write_all(prefix)?;
     let remaining = max_bytes - prefix_len;
     let mut limited = reader.take(remaining);
-    let copied =
-        std::io::copy(&mut limited, writer).context("Failed to stream stdin to temporary file")?;
+    let copied = std::io::copy(&mut limited, writer).context(crate::i18n::t("err_stdin_stream"))?;
 
     if copied == remaining {
         let mut extra = [0u8; 1];
         loop {
             match reader.read(&mut extra) {
                 Ok(0) => break,
-                Ok(_) => bail!(
-                    "Stdin input exceeds maximum allowed size of {} bytes",
-                    max_bytes
-                ),
+                Ok(_) => bail!("{}: {}", crate::i18n::t("err_stdin_limit"), max_bytes),
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(e).context("Failed to stream stdin to temporary file"),
+                Err(e) => return Err(e).context(crate::i18n::t("err_stdin_stream")),
             }
         }
     }
@@ -114,20 +107,24 @@ fn handle_stdin_output(
     if piped_stdout {
         if output_path.is_dir() {
             let _ = std::fs::remove_dir_all(output_path);
-            bail!("Target produced a directory which cannot be streamed to stdout");
+            bail!("{}", crate::i18n::t("err_stdin_dir_stdout"));
         }
         let _out_guard = TempFileGuard::new(output_path);
         let mut out_file = std::fs::File::open(output_path)?;
         std::io::copy(&mut out_file, out)?;
         out.flush()?;
     } else {
-        println!("Converted stdin -> {}", output_path.display());
+        println!(
+            "{} -> {}",
+            crate::i18n::t("msg_stdin_converted"),
+            output_path.display()
+        );
     }
 
     Ok(())
 }
 
-/// Stdin üzerinden gelen baytları hedef formata dönüştürür.
+/// Converts incoming bytes from stdin to the target format.
 pub fn run_stdin_conversion(
     opts: &ConvertOptions,
     dry_run: bool,
@@ -138,7 +135,7 @@ pub fn run_stdin_conversion(
     let mut stdin_lock = std::io::stdin().lock();
     let prefix = read_stdin_prefix(&mut stdin_lock, 4096)?;
     if prefix.is_empty() {
-        bail!("Error: stdin was empty.");
+        bail!("{}", crate::i18n::t("err_stdin_empty"));
     }
 
     let detected = converter::detect_extension_from_bytes(&prefix);
@@ -147,7 +144,8 @@ pub fn run_stdin_conversion(
 
     if piped_stdout && target_produces_dir(&action, detected) {
         bail!(
-            "Target '{}' produces a folder and cannot be streamed to stdout; pass -o <dir> instead",
+            "{} ('{}')",
+            crate::i18n::t("err_stdin_dir_stdout"),
             opts.target
         );
     }
@@ -180,7 +178,7 @@ pub fn run_stdin_conversion(
     };
 
     let output_path = converter::convert_single(&temp_file, &effective_opts)
-        .map_err(|e| anyhow::anyhow!("Stdin conversion failed: {:#}", e))?;
+        .map_err(|e| anyhow::anyhow!("{}: {:#}", crate::i18n::t("err_stdin_failed"), e))?;
 
     let mut out = std::io::stdout().lock();
     handle_stdin_output(&action, &output_path, piped_stdout, &mut out)
@@ -223,7 +221,7 @@ mod tests {
         let mut reader_over = std::io::Cursor::new(b"56789".to_vec());
         let mut writer_over = Vec::new();
         let err = copy_stdin_with_limit(prefix, &mut reader_over, &mut writer_over, 8).unwrap_err();
-        assert!(err.to_string().contains("maximum allowed size"));
+        assert!(err.to_string().contains(crate::i18n::t("err_stdin_limit")));
     }
 
     #[test]

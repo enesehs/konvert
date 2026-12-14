@@ -54,7 +54,10 @@ enum class Lang : std::uint8_t {
     De,
     Fr,
     Es,
+    It,
     Ru,
+    Zh,
+    Ja,
 };
 
 struct LocalizedStrings {
@@ -63,7 +66,10 @@ struct LocalizedStrings {
     const char *de;
     const char *fr;
     const char *es;
+    const char *it;
     const char *ru;
+    const char *zh;
+    const char *ja;
 };
 
 constexpr LocalizedStrings kQuickConvertLabel = {
@@ -72,7 +78,10 @@ constexpr LocalizedStrings kQuickConvertLabel = {
     "Mit Optionen konvertieren...",
     "Convertir avec options...",
     "Convertir con opciones...",
+    "Converti con opzioni...",
     "Конвертировать с параметрами...",
+    "使用选项转换...",
+    "オプションを指定して変換...",
 };
 
 constexpr LocalizedStrings kBatchAddLabel = {
@@ -81,7 +90,10 @@ constexpr LocalizedStrings kBatchAddLabel = {
     "Zur Stapelwarteschlange hinzufügen",
     "Ajouter à la file de traitement",
     "Añadir a la cola por lotes",
+    "Aggiungi alla coda batch",
     "Добавить в очередь пакетов",
+    "添加到批处理队列",
+    "バッチキューに追加",
 };
 
 constexpr LocalizedStrings kSettingsLabel = {
@@ -90,7 +102,10 @@ constexpr LocalizedStrings kSettingsLabel = {
     "Konvert-Einstellungen",
     "Paramètres Konvert",
     "Ajustes de Konvert",
+    "Impostazioni Konvert",
     "Настройки Konvert",
+    "Konvert 设置",
+    "Konvert 設定",
 };
 
 constexpr LocalizedStrings kActionsSubmenuLabel = {
@@ -99,7 +114,10 @@ constexpr LocalizedStrings kActionsSubmenuLabel = {
     "Aktionen",
     "Actions",
     "Acciones",
+    "Azioni",
     "Действия",
+    "操作",
+    "アクション",
 };
 
 constexpr LocalizedStrings kLaunchErrorLabel = {
@@ -108,7 +126,10 @@ constexpr LocalizedStrings kLaunchErrorLabel = {
     "Konvert konnte nicht gestartet werden (%1).",
     "Impossible de lancer Konvert (%1).",
     "No se pudo iniciar Konvert (%1).",
+    "Impossibile avviare Konvert (%1).",
     "Не удалось запустить Konvert (%1).",
+    "无法启动 Konvert (%1)。",
+    "Konvert を起動できませんでした (%1)。",
 };
 
 constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
@@ -119,7 +140,10 @@ constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
         "Konvertieren",
         "Convertir",
         "Convertir",
+        "Converti",
         "Конвертировать",
+        "转换",
+        "変換",
     },
     // Compress
     {
@@ -128,7 +152,10 @@ constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
         "Komprimieren",
         "Compresser",
         "Comprimir",
+        "Comprimi",
         "Сжать",
+        "压缩",
+        "圧縮",
     },
     // RotateFlip
     {
@@ -137,7 +164,10 @@ constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
         "Drehen & Spiegeln",
         "Pivoter & Retourner",
         "Rotar y voltear",
+        "Ruota e capovolgi",
         "Поворот и отражение",
+        "旋转与翻转",
+        "回転・反転",
     },
     // Transform
     {
@@ -146,7 +176,10 @@ constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
         "Transformieren",
         "Transformer",
         "Transformar",
+        "Trasforma",
         "Преобразовать",
+        "变换",
+        "変形",
     },
     // Extract
     {
@@ -155,7 +188,10 @@ constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
         "Extrahieren",
         "Extraire",
         "Extraer",
+        "Estrai",
         "Извлечь",
+        "提取",
+        "抽出",
     },
     // Tools
     {
@@ -164,7 +200,10 @@ constexpr std::array<LocalizedStrings, kMenuGroupCount> kGroupLabels = {{
         "Werkzeuge",
         "Outils",
         "Herramientas",
+        "Strumenti",
         "Инструменты",
+        "工具",
+        "ツール",
     },
 }};
 
@@ -187,8 +226,17 @@ QString pickLocalized(const LocalizedStrings &strings, Lang lang)
     case Lang::Es:
         raw = strings.es;
         break;
+    case Lang::It:
+        raw = strings.it;
+        break;
     case Lang::Ru:
         raw = strings.ru;
+        break;
+    case Lang::Zh:
+        raw = strings.zh;
+        break;
+    case Lang::Ja:
+        raw = strings.ja;
         break;
     }
     return QString::fromUtf8((raw != nullptr && raw[0] != '\0') ? raw : strings.en);
@@ -213,8 +261,17 @@ QString pickActionLabel(const ActionDef &action, Lang lang)
     case Lang::Es:
         raw = action.name_es;
         break;
+    case Lang::It:
+        raw = action.name_it;
+        break;
     case Lang::Ru:
         raw = action.name_ru;
+        break;
+    case Lang::Zh:
+        raw = action.name_zh;
+        break;
+    case Lang::Ja:
+        raw = action.name_ja;
         break;
     }
     return QString::fromUtf8((raw != nullptr && raw[0] != '\0') ? raw : action.name_en);
@@ -232,13 +289,11 @@ Lang resolveLanguage(const QString &configured)
     if (code.isEmpty() || code == QLatin1String("auto")) {
         code = QLocale::system().name().toLower();
     }
-    const qsizetype sepIdx = code.indexOf(QLatin1Char('_'));
-    if (sepIdx > 0) {
-        code = code.left(sepIdx);
-    }
-    const qsizetype dashIdx = code.indexOf(QLatin1Char('-'));
-    if (dashIdx > 0) {
-        code = code.left(dashIdx);
+    for (const char sep : {'@', '.', '_', '-'}) {
+        const qsizetype sepIdx = code.indexOf(QLatin1Char(sep));
+        if (sepIdx >= 0) {
+            code = code.left(sepIdx);
+        }
     }
 
     if (code == QLatin1String("tr")) {
@@ -253,8 +308,17 @@ Lang resolveLanguage(const QString &configured)
     if (code == QLatin1String("es")) {
         return Lang::Es;
     }
+    if (code == QLatin1String("it")) {
+        return Lang::It;
+    }
     if (code == QLatin1String("ru")) {
         return Lang::Ru;
+    }
+    if (code == QLatin1String("zh")) {
+        return Lang::Zh;
+    }
+    if (code == QLatin1String("ja")) {
+        return Lang::Ja;
     }
     return Lang::En;
 }

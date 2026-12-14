@@ -177,7 +177,7 @@ where
         }
     }
 
-    bail!("Kayıplı WebP sıkıştırma için ImageMagick (magick/convert) veya cwebp kurulu olmalıdır")
+    bail!("{}", crate::i18n::t("err_webp_lossy_missing_tools"))
 }
 
 pub fn compress_image(
@@ -255,7 +255,7 @@ pub fn strip_metadata_with_policy(
             if crate::process::is_cancelled_error(&e) {
                 e
             } else {
-                e.context("djxl komutu çalıştırılamadı (JXL metadata temizleme)")
+                e.context(crate::i18n::t("err_djxl_spawn"))
             }
         })?;
         if !status.success() || !temp_png.exists() {
@@ -264,7 +264,7 @@ pub fn strip_metadata_with_policy(
         return convert_to_jxl(&temp_png, &output_path, None, true, policy, true);
     }
 
-    // ImageMagick ile -auto-orient uygulayarak EXIF yönünü piksele göm, ardından tüm etiketleri temizle!
+    // Apply -auto-orient via ImageMagick to bake EXIF orientation into pixels, then strip all metadata tags!
     let pending = crate::converter::PendingOutput::new(&output_path);
     let im_input = crate::converter::im_input_arg(input_path);
     let im_res = crate::converter::run_imagemagick(&[
@@ -285,9 +285,13 @@ pub fn strip_metadata_with_policy(
         return pending.commit_with_policy(policy);
     }
 
-    // Yedek: Yerel bellek içi kodlama
+    // Fallback: built-in in-memory encoding
     let Some(fmt) = parse_image_format(&ext) else {
-        bail!("Desteklenmeyen hedef formatı: .{}", ext);
+        bail!(
+            "{}: .{}",
+            crate::i18n::t("err_unsupported_target_format"),
+            ext
+        );
     };
     let img = open_dynamic_image(input_path)?;
     write_atomic_with_post_with_policy(
@@ -393,8 +397,8 @@ pub fn resize_image_with_policy_and_strip(
     let resized = img.resize(new_w, new_h, imageops::FilterType::Lanczos3);
 
     if out_ext == "jxl" {
-        // Resized görseli geçici PNG yapıp cjxl ile dönüştür.
-        // Sayaç, paralel batch'te aynı PID'nin dosyayı ezmesini engeller.
+        // Save the resized image to a temporary PNG and convert via cjxl.
+        // The atomic counter prevents concurrent batch jobs with the same PID from clobbering.
         static RESIZE_TEMP_COUNTER: std::sync::atomic::AtomicUsize =
             std::sync::atomic::AtomicUsize::new(0);
         let counter = RESIZE_TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -409,7 +413,11 @@ pub fn resize_image_with_policy_and_strip(
     }
 
     let Some(fmt) = parse_image_format(out_ext) else {
-        bail!("Desteklenmeyen hedef formatı: .{}", out_ext);
+        bail!(
+            "{}: .{}",
+            crate::i18n::t("err_unsupported_target_format"),
+            out_ext
+        );
     };
     write_atomic_with_post_with_policy(
         &output_path,
@@ -457,7 +465,11 @@ fn write_dynamic_image_to_path(
     }
 
     let Some(fmt) = parse_image_format(out_ext) else {
-        bail!("Desteklenmeyen hedef formatı: .{}", out_ext);
+        bail!(
+            "{}: .{}",
+            crate::i18n::t("err_unsupported_target_format"),
+            out_ext
+        );
     };
     write_atomic_with_post_with_policy(
         output_path,
@@ -600,7 +612,8 @@ where
             Ok(()) => {
                 if matches!(ext.as_str(), "svg" | "heic" | "heif") {
                     bail!(
-                        "ImageMagick çıktı dosyasını oluşturamadı: {}",
+                        "{}: {}",
+                        crate::i18n::t("err_magick_no_output"),
                         output_path.display()
                     );
                 }

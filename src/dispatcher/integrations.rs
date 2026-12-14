@@ -24,9 +24,9 @@ pub fn handle_desktop_integrations(
             cli.menu_dir.clone(),
             &dolphin_opts,
         )
-        .map_err(|e| anyhow::anyhow!("Failed to sync context menu: {:#}", e))?;
+        .map_err(|e| anyhow::anyhow!("{}: {:#}", t("err_menu_sync_failed"), e))?;
         for path in &synced {
-            println!("Context menu synchronized with config: {}", path.display());
+            println!("{}: {}", t("msg_menu_synced"), path.display());
         }
         return Ok(true);
     }
@@ -42,15 +42,15 @@ pub fn handle_desktop_integrations(
             &dolphin_opts,
         );
         for item in &report.affected {
-            println!("Installed: {}", item);
+            println!("{}: {}", t("msg_installed_item"), item);
         }
         for (name, err) in &report.failed {
-            eprintln!("Installation failed ({}): {}", name, err);
+            eprintln!("{} ({}): {}", t("err_install_failed"), name, err);
         }
         if report.affected.is_empty() {
             notifier.error(t("notify_failed"), t("err_no_integrations_installed"));
             bail!(
-                "{} ({} errors)",
+                "{} ({})",
                 t("err_no_integrations_installed"),
                 report.failed.len()
             );
@@ -58,17 +58,16 @@ pub fn handle_desktop_integrations(
         if report.failed.is_empty() {
             notifier.success(
                 t("notify_integ_title"),
-                &format!(
-                    "Integrations installed for {} desktop managers.",
-                    report.affected.len()
-                ),
+                &format!("{}: {}", t("msg_installed_item"), report.affected.len()),
             );
         } else {
             notifier.error(
                 t("notify_failed"),
                 &format!(
-                    "{} integration(s) installed, {} failed.",
+                    "{}: {}, {}: {}",
+                    t("msg_installed_item"),
                     report.affected.len(),
+                    t("label_failed"),
                     report.failed.len()
                 ),
             );
@@ -88,20 +87,20 @@ pub fn handle_desktop_integrations(
             cli.menu_exec.as_deref(),
             cli.menu_dir.clone(),
         )
-        .map_err(|e| anyhow::anyhow!("Dolphin installation error: {:#}", e))?;
-        println!("Dolphin service menu installed: {}", path.display());
-        notifier.success(t("notify_integ_title"), "Dolphin context menu installed.");
+        .map_err(|e| anyhow::anyhow!("{}: {:#}", t("err_install_failed"), e))?;
+        println!("{}: {}", t("msg_dolphin_installed"), path.display());
+        notifier.success(t("notify_integ_title"), t("msg_dolphin_installed"));
         return Ok(true);
     }
 
     if cli.uninstall_dolphin {
         let ok = desktop::dolphin::uninstall_dolphin_service()
-            .map_err(|e| anyhow::anyhow!("Dolphin uninstall error: {:#}", e))?;
+            .map_err(|e| anyhow::anyhow!("{}: {:#}", t("err_remove_failed"), e))?;
         if ok {
-            println!("Dolphin service menu removed.");
-            notifier.success(t("notify_integ_title"), "Dolphin context menu removed.");
+            println!("{}", t("msg_dolphin_removed"));
+            notifier.success(t("notify_integ_title"), t("msg_dolphin_removed"));
         } else {
-            println!("Dolphin service menu was not found.");
+            println!("{}", t("msg_dolphin_not_found"));
         }
         return Ok(true);
     }
@@ -111,20 +110,20 @@ pub fn handle_desktop_integrations(
             cli.menu_exec.as_deref(),
             cli.menu_dir.clone(),
         )
-        .map_err(|e| anyhow::anyhow!("Nemo installation error: {:#}", e))?;
-        println!("Nemo actions installed: {}", path.display());
-        notifier.success(t("notify_integ_title"), "Nemo context menu installed.");
+        .map_err(|e| anyhow::anyhow!("{}: {:#}", t("err_install_failed"), e))?;
+        println!("{}: {}", t("msg_nemo_installed"), path.display());
+        notifier.success(t("notify_integ_title"), t("msg_nemo_installed"));
         return Ok(true);
     }
 
     if cli.uninstall_nemo {
         let ok = desktop::nemo::uninstall_nemo_actions_with_options(cli.menu_dir.clone())
-            .map_err(|e| anyhow::anyhow!("Nemo uninstall error: {:#}", e))?;
+            .map_err(|e| anyhow::anyhow!("{}: {:#}", t("err_remove_failed"), e))?;
         if ok {
-            println!("Nemo actions removed.");
-            notifier.success(t("notify_integ_title"), "Nemo context menu removed.");
+            println!("{}", t("msg_nemo_removed"));
+            notifier.success(t("notify_integ_title"), t("msg_nemo_removed"));
         } else {
-            println!("Nemo actions were not found.");
+            println!("{}", t("msg_nemo_not_found"));
         }
         return Ok(true);
     }
@@ -132,10 +131,10 @@ pub fn handle_desktop_integrations(
     if cli.uninstall_all {
         let report = desktop::detector::uninstall_all();
         for item in &report.affected {
-            println!("Removed: {}", item);
+            println!("{}: {}", t("msg_removed_item"), item);
         }
         for (name, err) in &report.failed {
-            eprintln!("Removal failed ({}): {}", name, err);
+            eprintln!("{} ({}): {}", t("err_remove_failed"), name, err);
         }
         if report.affected.is_empty() && !report.failed.is_empty() {
             notifier.error(t("notify_failed"), t("err_no_integrations_removed"));
@@ -147,14 +146,11 @@ pub fn handle_desktop_integrations(
             );
         }
         if report.affected.is_empty() {
-            println!("No integrations were installed.");
+            println!("{}", t("msg_none_installed"));
         } else {
             notifier.success(
                 t("notify_integ_title"),
-                &format!(
-                    "Integrations removed for {} desktop managers.",
-                    report.affected.len()
-                ),
+                &format!("{}: {}", t("msg_removed_item"), report.affected.len()),
             );
         }
         return Ok(true);

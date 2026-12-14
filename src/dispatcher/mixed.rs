@@ -174,10 +174,7 @@ pub fn run_mixed_or_filtered_conversion(
             println!("  [Error] {}: {}", file.display(), err);
         }
         if !unsupported_errors.is_empty() {
-            bail!(
-                "Dry run failed with {} unsupported file(s).",
-                unsupported_errors.len()
-            );
+            bail!("{} ({})", t("err_dry_run_failed"), unsupported_errors.len());
         }
         return Ok(());
     }
@@ -372,8 +369,15 @@ pub fn run_mixed_or_filtered_conversion(
     print_skipped_items(&skipped_items);
 
     println!(
-        "Batch conversion finished: {} succeeded, {} skipped, {} failed. {}",
-        success_count, skipped_count, fail_count, savings_str
+        "{}: {} {}, {} {}, {} {}. {}",
+        t("msg_batch_finished"),
+        success_count,
+        t("label_succeeded"),
+        skipped_count,
+        t("label_skipped"),
+        fail_count,
+        t("label_failed"),
+        savings_str
     );
     for (file, err) in &failed_items {
         eprintln!("Error ({}): {}", file.display(), err);

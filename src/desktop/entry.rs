@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 pub fn get_desktop_entry_path() -> Result<PathBuf> {
-    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    let base_dirs = BaseDirs::new().context(crate::i18n::t("err_home_dir_not_found"))?;
     let path = base_dirs
         .data_local_dir()
         .join("applications")

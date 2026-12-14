@@ -176,11 +176,20 @@ pub fn convert_subtitle_with_policy(
         );
     }
 
-    let raw = fs::read_to_string(input_path)
-        .with_context(|| format!("Altyazı dosyası okunamadı: {}", input_path.display()))?;
+    let raw = fs::read_to_string(input_path).with_context(|| {
+        format!(
+            "{}: {}",
+            crate::i18n::t("err_subtitle_read"),
+            input_path.display()
+        )
+    })?;
     let cues = parse_subtitle_cues(&raw);
     if cues.is_empty() {
-        bail!("No valid subtitle cues found in {}", input_path.display());
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_subtitle_no_cues"),
+            input_path.display()
+        );
     }
 
     let output_path = crate::converter::claim_output_path_with_policy(

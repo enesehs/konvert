@@ -77,8 +77,13 @@ pub(super) fn commit_staged_dir(
     policy: OutputPolicy,
 ) -> Result<PathBuf> {
     if fs::symlink_metadata(target_dir).is_err() {
-        fs::rename(staging_dir, target_dir)
-            .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()))?;
+        fs::rename(staging_dir, target_dir).with_context(|| {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_move_pages_dir"),
+                target_dir.display()
+            )
+        })?;
         staging_guard.disarm();
         return Ok(target_dir.to_path_buf());
     }
@@ -93,8 +98,13 @@ pub(super) fn commit_staged_dir(
         let backup_dir = PathBuf::from(format!("{}.bak", target_dir.to_string_lossy()));
         let displaced_bak = if fs::symlink_metadata(&backup_dir).is_ok() {
             let tmp = parent.join(format!(".konvert_oldbak_{}_{}", std::process::id(), cnt));
-            fs::rename(&backup_dir, &tmp)
-                .with_context(|| format!("Yedek klasör taşınamadı: {}", backup_dir.display()))?;
+            fs::rename(&backup_dir, &tmp).with_context(|| {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_move_backup_dir"),
+                    backup_dir.display()
+                )
+            })?;
             Some(tmp)
         } else {
             None
@@ -104,8 +114,13 @@ pub(super) fn commit_staged_dir(
             if let Some(ref db) = displaced_bak {
                 let _ = fs::rename(db, &backup_dir);
             }
-            return Err(err)
-                .with_context(|| format!("Yedek oluşturulamadı: {}", backup_dir.display()));
+            return Err(err).with_context(|| {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_create_backup"),
+                    backup_dir.display()
+                )
+            });
         }
 
         if let Err(err) = fs::rename(staging_dir, target_dir) {
@@ -113,8 +128,13 @@ pub(super) fn commit_staged_dir(
             if let Some(ref db) = displaced_bak {
                 let _ = fs::rename(db, &backup_dir);
             }
-            return Err(err)
-                .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()));
+            return Err(err).with_context(|| {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_move_pages_dir"),
+                    target_dir.display()
+                )
+            });
         }
 
         staging_guard.disarm();
@@ -123,13 +143,23 @@ pub(super) fn commit_staged_dir(
         }
     } else {
         let displaced = parent.join(format!(".konvert_old_{}_{}", std::process::id(), cnt));
-        fs::rename(target_dir, &displaced)
-            .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()))?;
+        fs::rename(target_dir, &displaced).with_context(|| {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_move_pages_dir"),
+                target_dir.display()
+            )
+        })?;
 
         if let Err(err) = fs::rename(staging_dir, target_dir) {
             let _ = fs::rename(&displaced, target_dir);
-            return Err(err)
-                .with_context(|| format!("Sayfa klasörü taşınamadı: {}", target_dir.display()));
+            return Err(err).with_context(|| {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_move_pages_dir"),
+                    target_dir.display()
+                )
+            });
         }
 
         staging_guard.disarm();
@@ -154,7 +184,7 @@ pub(super) fn build_pdftoppm_command(
     }
     cmd.arg("-r").arg(dpi.to_string());
 
-    // Sayfa sayısı sınırsız büyümesin: 0 = sınırsız, aksi halde ilk N sayfa.
+    // Cap page count if requested: 0 = unlimited, otherwise first N pages.
     if max_pages > 0 {
         cmd.arg("-l").arg(max_pages.to_string());
     }
@@ -218,7 +248,7 @@ pub fn convert_pdf_to_images_with_policy(
         if crate::process::is_cancelled_error(&e) {
             e
         } else {
-            e.context("pdftoppm bulunamadı")
+            e.context(crate::i18n::t("err_pdftoppm_not_found"))
         }
     })?;
     if !status.success() || !dir_has_files(&tool_dir) {
@@ -293,9 +323,7 @@ fn run_ghostscript_pdf(
             if crate::process::is_cancelled_error(&err) {
                 return Err(err);
             }
-            return Err(
-                err.context("ghostscript (gs) çalıştırılamadı; PDF sıkıştırma için kurulu olmalı")
-            );
+            return Err(err.context(crate::i18n::t("err_gs_spawn")));
         }
     };
     if !status.success() {
@@ -394,8 +422,8 @@ where
     )?;
     crate::converter::ensure_parent_dir(&output_path)?;
 
-    // Yüksek kaliteden (/ebook) başla, sığmazsa daha agresif (/screen) adımlara in.
-    // Sonuç her adımda ölçülür; yalnızca <= hedef boyut sağlanınca onaylanır.
+    // Start at higher quality (/ebook) and step down to (/screen) if needed.
+    // Result is measured at each step and accepted only when <= target_bytes.
     let ladder: [(&str, Option<u32>); 5] = [
         ("-dPDFSETTINGS=/ebook", None),
         ("-dPDFSETTINGS=/ebook", Some(96)),
@@ -413,7 +441,12 @@ where
             if crate::process::is_cancelled_error(&err) {
                 return Err(err);
             }
-            eprintln!("PDF sıkıştırma adımı başarısız ({}): {:#}", setting, err);
+            eprintln!(
+                "{} ({}): {:#}",
+                crate::i18n::t("warn_pdf_compress_step"),
+                setting,
+                err
+            );
             continue;
         }
 
@@ -430,7 +463,7 @@ where
             return pending.commit_with_policy(policy);
         }
 
-        // Hedefe ulaşmasa da en küçük boyutu hatırla; mevcut hedef dosyaya dokunma.
+        // Remember smallest achieved size even if target wasn't reached; leave target file untouched.
         if best_size.is_none_or(|best| size < best) {
             best_size = Some(size);
         }
@@ -535,8 +568,8 @@ where
     }
 
     if orig_bytes > 0 && out_bytes >= orig_bytes {
-        // /ebook PDF'i büyüttüyse /screen profilini ayrı geçici dosyada dene;
-        // hata/iptal durumunda yarıda kalan çıktıyı asla commit etme.
+        // If /ebook inflated the PDF, try /screen in a separate temp file;
+        // never commit partial output on error or cancellation.
         let retry_cnt = TEMP_DOC_COUNTER.fetch_add(1, Ordering::Relaxed);
         let retry_parent = pending
             .path()
@@ -568,8 +601,13 @@ where
                 out_bytes: retry_bytes,
             }));
         } else {
-            fs::copy(input_path, pending.path())
-                .with_context(|| format!("PDF kopyalanamadı: {}", pending.path().display()))?;
+            fs::copy(input_path, pending.path()).with_context(|| {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_pdf_copy"),
+                    pending.path().display()
+                )
+            })?;
         }
     }
 
@@ -707,7 +745,8 @@ pub(super) fn split_pdf_pages_with_tools(
 
     if !succeeded {
         bail!(
-            "Failed to split PDF '{}': install qpdf, poppler (pdfseparate), or ghostscript",
+            "{}: {}",
+            crate::i18n::t("err_pdf_split_failed"),
             input_path.display()
         );
     }
@@ -739,33 +778,45 @@ fn is_valid_page_endpoint(token: &str) -> bool {
 pub fn validate_pdf_page_spec(spec: &str) -> Result<String> {
     let trimmed = spec.trim();
     if trimmed.is_empty() {
-        bail!("PDF page specification cannot be empty");
+        bail!("{}", crate::i18n::t("err_pdf_pages_empty"));
     }
     if trimmed.starts_with('-') {
-        bail!("Invalid PDF page specification (cannot start with '-')");
+        bail!("{}", crate::i18n::t("err_pdf_pages_leading_dash"));
     }
     if !trimmed
         .chars()
         .all(|c| c.is_ascii_digit() || matches!(c, ',' | '-' | 'r' | 'z'))
     {
         bail!(
-            "Invalid PDF page specification '{}': only digits, ',', '-', 'r', and 'z' are allowed",
+            "{}: '{}'",
+            crate::i18n::t("err_pdf_pages_invalid_chars"),
             trimmed
         );
     }
     for seg in trimmed.split(',') {
         if seg.is_empty() {
             bail!(
-                "Invalid PDF page specification '{}': empty segment",
+                "{}: '{}'",
+                crate::i18n::t("err_pdf_pages_empty_segment"),
                 trimmed
             );
         }
         if let Some((start, end)) = seg.split_once('-') {
             if end.contains('-') || !is_valid_page_endpoint(start) || !is_valid_page_endpoint(end) {
-                bail!("Invalid PDF page range '{}' in '{}'", seg, trimmed);
+                bail!(
+                    "{}: '{}' ('{}')",
+                    crate::i18n::t("err_pdf_pages_invalid_range"),
+                    seg,
+                    trimmed
+                );
             }
         } else if !is_valid_page_endpoint(seg) {
-            bail!("Invalid PDF page token '{}' in '{}'", seg, trimmed);
+            bail!(
+                "{}: '{}' ('{}')",
+                crate::i18n::t("err_pdf_pages_invalid_token"),
+                seg,
+                trimmed
+            );
         }
     }
     Ok(trimmed.to_string())

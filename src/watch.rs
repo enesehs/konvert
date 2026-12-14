@@ -182,7 +182,11 @@ pub fn run_watch_loop(
     notifier: &Notifier,
 ) -> Result<()> {
     if !dir.exists() || !dir.is_dir() {
-        bail!("Watch directory does not exist: {}", dir.display());
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_watch_dir_missing"),
+            dir.display()
+        );
     }
 
     crate::process::write_pid_lock();
@@ -191,11 +195,11 @@ pub fn run_watch_loop(
     let poll_interval = Duration::from_millis(interval_ms.max(100));
     let mut tracker = WatchTracker::new();
 
-    // Seed existing files? Or wait: let's watch newly added/existing files?
-    // Wait: in watch-folder mode, files dropped into `dir` after start (or already present)
-    // stabilize over 2 polls and convert once (never re-triggering on output).
+    // Wait for newly added/existing files to stabilize over 2 polls and convert once
+    // (never re-triggering on output).
     println!(
-        "Watching '{}' every {} ms (target: {}). Press Ctrl+C to stop.",
+        "{} ({} | {} ms | target: {})",
+        crate::i18n::t("msg_watch_started"),
         dir.display(),
         poll_interval.as_millis(),
         opts.target
@@ -242,7 +246,7 @@ pub fn run_watch_loop(
         }
     }
 
-    println!("Watch mode stopped cleanly.");
+    println!("{}", crate::i18n::t("msg_watch_stopped"));
     Ok(())
 }
 

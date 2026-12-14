@@ -70,7 +70,7 @@ fn test_read_limited_xml_exceeding_guard() {
     assert!(res.is_err());
     let err_str = res.unwrap_err().to_string();
     assert!(
-        err_str.contains("güvenlik sınırını aşıyor")
+        err_str.contains(crate::i18n::t("err_doc_size_limit"))
             || err_str.contains("security limit")
             || err_str.contains("limit")
     );
@@ -87,13 +87,16 @@ fn test_compress_pdf_to_size_size_guards() {
     let test_file = temp_dir.join("small.pdf");
     std::fs::write(&test_file, b"fake pdf bytes").unwrap();
 
-    // 8MB hedef boyutu, dosya çok küçük -> hata vermeli
+    // 8MB target size, file too small -> should return an error
     let res = compress_pdf_to_size(&test_file, 8 * 1024 * 1024, None);
     assert!(res.is_err());
     let err_msg = res.unwrap_err().to_string();
-    assert!(err_msg.contains("zaten hedef boyuttan") || err_msg.contains("already smaller"));
+    assert!(
+        err_msg.contains(crate::i18n::t("err_file_already_smaller"))
+            || err_msg.contains("already smaller")
+    );
 
-    // 0 hedef boyutu -> hata vermeli
+    // 0 target size -> should return an error
     assert!(compress_pdf_to_size(&test_file, 0, None).is_err());
 
     let _ = std::fs::remove_dir_all(&temp_dir);
@@ -511,7 +514,7 @@ fn test_read_limited_xml_multibyte_utf8_at_boundary_returns_size_limit_error() {
     assert!(res.is_err());
     let err_str = res.unwrap_err().to_string();
     assert!(
-        err_str.contains("güvenlik sınırını aşıyor")
+        err_str.contains(crate::i18n::t("err_doc_size_limit"))
             || err_str.contains("security limit")
             || err_str.contains("limit"),
         "unexpected error instead of size-limit error: {}",

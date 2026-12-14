@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 use super::dolphin::DolphinMenuOptions;
 
-/// Masaüstü entegrasyon kurulum/kaldırma sonucu.
+/// Result of installing or uninstalling desktop integrations.
 ///
-/// Tek tek başarısızlıklar yutulmaz; komut satırından çıkış koduna ve
-/// kullanıcıya görünen rapora yansır.
+/// Individual failures are not swallowed; they are reflected in the CLI exit code
+/// and the user-visible report.
 pub struct IntegrationReport {
     pub affected: Vec<String>,
     pub failed: Vec<(String, String)>,
@@ -391,10 +391,10 @@ pub fn install_all_with_dolphin_opts(
     match super::entry::install_desktop_entry(None) {
         Ok(p) => report
             .affected
-            .push(format!("Masaüstü kısayolu ({})", p.display())),
+            .push(format!("Desktop shortcut ({})", p.display())),
         Err(e) => report
             .failed
-            .push(("Masaüstü kısayolu".to_string(), format!("{:#}", e))),
+            .push(("Desktop shortcut".to_string(), format!("{:#}", e))),
     }
 
     report
@@ -439,11 +439,11 @@ pub fn uninstall_all() -> IntegrationReport {
     }
 
     match super::entry::uninstall_desktop_entry() {
-        Ok(true) => report.affected.push("Masaüstü kısayolu".to_string()),
+        Ok(true) => report.affected.push("Desktop shortcut".to_string()),
         Ok(false) => {}
         Err(e) => report
             .failed
-            .push(("Masaüstü kısayolu".to_string(), format!("{:#}", e))),
+            .push(("Desktop shortcut".to_string(), format!("{:#}", e))),
     }
 
     report

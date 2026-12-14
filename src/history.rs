@@ -44,10 +44,11 @@ fn load_history_unlocked(path: &Path) -> Vec<HistoryEntry> {
     match serde_json::from_str::<Vec<HistoryEntry>>(&content) {
         Ok(entries) => entries,
         Err(err) => {
-            // Bozuk geçmişi sessizce silmek yerine yedekle; yeni kayıtlar temiz başlasın.
+            // Back up corrupt history instead of silently discarding it so new entries start clean.
             let backup = path.with_extension("json.corrupt");
             eprintln!(
-                "Uyarı: geçmiş dosyası okunamadı ({}); yedekleniyor: {}",
+                "{}: ({}) -> {}",
+                crate::i18n::t("warn_history_corrupt"),
                 err,
                 backup.display()
             );
@@ -57,8 +58,8 @@ fn load_history_unlocked(path: &Path) -> Vec<HistoryEntry> {
     }
 }
 
-/// Geçmiş dosyası için süreçler arası yazma kilidi (FileLock).
-/// Kilit, döndürülen `FileLock` drop edilince serbest kalır.
+/// Inter-process write lock (`FileLock`) for the history file.
+/// The lock is released when the returned `FileLock` is dropped.
 fn lock_history(path: &Path) -> Result<crate::process::FileLock> {
     let lock_path = path.with_extension("lock");
     crate::process::FileLock::lock_exclusive(&lock_path)
@@ -76,13 +77,13 @@ fn add_history_entry_at(path: &Path, entry: HistoryEntry) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
 
-    // Oku-değiştir-yaz yarışını önlemek için süreçler arası kilit.
+    // Inter-process lock to prevent read-modify-write races.
     let _lock = lock_history(path)?;
 
     let mut history: VecDeque<HistoryEntry> = load_history_unlocked(path).into();
     history.push_front(entry); // O(1) front insertion
 
-    // En fazla son 100 işlemi sakla
+    // Keep at most the latest 100 entries.
     if history.len() > 100 {
         history.truncate(100);
     }
@@ -114,10 +115,10 @@ pub fn current_timestamp() -> String {
 
 const MAX_PATH_SIZE_DEPTH: usize = 64;
 
-/// Bir dosyanın veya dizinin toplam boyutu (dizinlerde alt dosyalar toplanır; symlink döngüleri atlanır).
+/// Total size of a file or directory (sums nested files in directories; skips symlink cycles).
 ///
-/// Dizin çıktılarında (kare çıkarma, PDF→PNG) `metadata().len()` anlamsız
-/// (4-64 KB) değer döndürdüğü için geçmiş/istatistiklerde bu fonksiyon kullanılır.
+/// Used in history/statistics because `metadata().len()` on directory outputs (frame extraction,
+/// PDF->PNG) returns an uninformative directory entry size (4-64 KB).
 pub fn path_size_bytes(path: &std::path::Path) -> u64 {
     path_size_bytes_bounded(path, 0)
 }

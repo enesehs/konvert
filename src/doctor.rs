@@ -471,8 +471,16 @@ pub fn print_doctor_report(report: &DoctorReport) {
     println!("{} {}", t("doctor_os"), report.os);
     println!("{} {}", t("doctor_desktop"), report.desktop);
     println!("{} {}", t("doctor_hwaccel"), report.hwaccel);
-    println!("Dolphin Menu:        {}", report.dolphin_integration);
-    println!("ImageMagick HEIC/AVIF: {}", report.imagemagick_heif_summary);
+    println!(
+        "{} {}",
+        t("doctor_dolphin_menu"),
+        report.dolphin_integration
+    );
+    println!(
+        "{} {}",
+        t("doctor_im_heif"),
+        report.imagemagick_heif_summary
+    );
     if let Some(cfg) = &report.config_path {
         println!("{} {}", t("doctor_config"), cfg);
     }
@@ -551,10 +559,7 @@ pub fn print_doctor_report(report: &DoctorReport) {
         && should_warn_kio_629(&kf_ver, report.dolphin_native_plugin_active)
     {
         println!();
-        println!(
-            "[WARNING] KDE Frameworks {} detected (KIO 6.29.* may be affected by KDE Bug 524239 affecting .desktop ServiceMenu submenus; upgrade to KF >= 6.30 or use the native KF6 Dolphin plugin).",
-            kf_ver
-        );
+        println!("{} ({})", t("doctor_kio_629_warn"), kf_ver);
     }
 }
 

@@ -32,7 +32,7 @@ fn test_default_actions_exist_in_registry() {
     for id in &cfg.context_menu.enabled_actions {
         assert!(
             crate::desktop::dolphin::find_action(id).is_some(),
-            "kayıtta olmayan varsayılan action: {id}"
+            "unregistered default action: {id}"
         );
     }
     assert!(

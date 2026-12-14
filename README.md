@@ -126,7 +126,7 @@ Built for Linux users who want one consistent right-click and CLI workflow inste
 | <img src="assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Pipeline (`-`)** | Stdin/stdout pipeline support with automatic magic-byte format identification (buffered up to 512 MiB in private `0600` temporary files for shell pipelines). |
 | <img src="assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Cross-Directory Queue & Watch Mode** | Persistent `flock`-safe batch queue (`--batch-add`, `--batch-remove`, `--batch-open`) and opt-in foreground `--watch <DIR>` folder automation. |
 | <img src="assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Native UDF (UYAP) & Document Tools** | Native Linux support for Turkish UYAP `.udf` and `.docx` files: pure-Rust text/table/HTML extraction, LibreOffice `.pdf` export, Ghostscript compression, and PDF merge, split, and reorder (`--merge-pdf`, `--split-pdf`, `--pdf-pages`). |
-| <img src="assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, and core engine errors localized in 9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Settings GUI localized in **6 languages (EN, TR, DE, FR, ES, RU)** with a 9-language selector. |
+| <img src="assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, core engine errors, Qt6 Settings GUI, and desktop context menus localized in **9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA)**. |
 
 ---
 

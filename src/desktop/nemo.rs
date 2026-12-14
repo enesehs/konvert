@@ -35,12 +35,12 @@ fn join_nemo_exec(parts: &[String]) -> String {
 }
 
 pub fn get_nemo_actions_dir() -> Result<PathBuf> {
-    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    let base_dirs = BaseDirs::new().context(crate::i18n::t("err_home_dir_not_found"))?;
     Ok(base_dirs.data_local_dir().join("nemo").join("actions"))
 }
 
 pub fn get_nemo_actions_tree_path() -> Result<PathBuf> {
-    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    let base_dirs = BaseDirs::new().context(crate::i18n::t("err_home_dir_not_found"))?;
     Ok(base_dirs
         .config_dir()
         .join("nemo")
@@ -73,14 +73,19 @@ fn write_nemo_action_file(path: &Path, content: &str) -> Result<()> {
         .and_then(|n| n.to_str())
         .unwrap_or("konvert_action");
     let tmp = path.with_file_name(format!(".{}.{}.{}.tmp", file_name, std::process::id(), seq));
-    fs::write(&tmp, content)
-        .with_context(|| format!("Geçici nemo action dosyası yazılamadı: {}", tmp.display()))?;
+    fs::write(&tmp, content).with_context(|| {
+        format!(
+            "{}: {}",
+            crate::i18n::t("err_write_temp_file"),
+            tmp.display()
+        )
+    })?;
     if let Ok(mut perms) = fs::metadata(&tmp).map(|m| m.permissions()) {
         perms.set_mode(0o644);
         let _ = fs::set_permissions(&tmp, perms);
     }
     fs::rename(&tmp, path)
-        .with_context(|| format!("Nemo action dosyası güncellenemedi: {}", path.display()))?;
+        .with_context(|| format!("{}: {}", crate::i18n::t("err_update_file"), path.display()))?;
     Ok(())
 }
 
@@ -88,16 +93,23 @@ fn atomic_write_json(path: &Path, value: &Value) -> Result<()> {
     if path.exists() {
         let bak = path.with_extension("json.bak");
         if !bak.exists() {
-            fs::copy(path, &bak)
-                .with_context(|| format!("Yedek dosyası oluşturulamadı: {}", bak.display()))?;
+            fs::copy(path, &bak).with_context(|| {
+                format!("{}: {}", crate::i18n::t("err_create_backup"), bak.display())
+            })?;
         }
     }
     let seq = NEMO_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_extension(format!("json.{}.{}.tmp", std::process::id(), seq));
     let formatted = serde_json::to_string_pretty(value)?;
-    fs::write(&tmp, format!("{formatted}\n"))
-        .with_context(|| format!("Geçici dosya yazılamadı: {}", tmp.display()))?;
-    fs::rename(&tmp, path).with_context(|| format!("Dosya güncellenemedi: {}", path.display()))?;
+    fs::write(&tmp, format!("{formatted}\n")).with_context(|| {
+        format!(
+            "{}: {}",
+            crate::i18n::t("err_write_temp_file"),
+            tmp.display()
+        )
+    })?;
+    fs::rename(&tmp, path)
+        .with_context(|| format!("{}: {}", crate::i18n::t("err_update_file"), path.display()))?;
     Ok(())
 }
 
@@ -133,8 +145,13 @@ fn load_or_init_tree(path: &Path) -> Result<Value> {
     if path.exists() {
         let raw = fs::read_to_string(path)?;
         if !raw.trim().is_empty() {
-            let mut val: Value = serde_json::from_str(&raw)
-                .with_context(|| format!("Geçersiz actions-tree.json: {}", path.display()))?;
+            let mut val: Value = serde_json::from_str(&raw).with_context(|| {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_invalid_actions_tree"),
+                    path.display()
+                )
+            })?;
             if let Some(obj) = val.as_object_mut() {
                 if !obj.contains_key("toplevel") {
                     obj.insert(
@@ -189,7 +206,7 @@ pub fn sync_nemo_actions_tree(
     let toplevel = root
         .get_mut("toplevel")
         .and_then(|v| v.as_object_mut())
-        .context("actions-tree.json içinde toplevel nesnesi bulunamadı")?;
+        .context(crate::i18n::t("err_actions_tree_no_toplevel"))?;
 
     if !toplevel.get("children").is_some_and(|v| v.is_array()) {
         toplevel.insert("children".to_string(), json!([]));
@@ -198,7 +215,7 @@ pub fn sync_nemo_actions_tree(
     let children = toplevel
         .get_mut("children")
         .and_then(|v| v.as_array_mut())
-        .context("actions-tree.json toplevel.children dizi değil")?;
+        .context(crate::i18n::t("err_actions_tree_bad_children"))?;
 
     strip_konvert_tree_nodes(children);
 
@@ -308,7 +325,10 @@ pub fn install_nemo_actions_with_actions(
          Name[de]=Mit Optionen konvertieren...\n\
          Name[fr]=Convertir avec options...\n\
          Name[es]=Convertir con opciones...\n\
+         Name[it]=Converti con opzioni...\n\
          Name[ru]=Конвертировать с параметрами...\n\
+         Name[zh]=使用选项转换...\n\
+         Name[ja]=オプションを指定して変換...\n\
          Comment=Konvert: Convert with Options\n\
          Exec={quoted_exec} --quick-convert %F\n\
          Icon-Name=konvert-symbolic\n\
@@ -327,7 +347,10 @@ pub fn install_nemo_actions_with_actions(
          Name[de]=Zur Stapelwarteschlange hinzufügen\n\
          Name[fr]=Ajouter à la file de traitement\n\
          Name[es]=Añadir a la cola por lotes\n\
+         Name[it]=Aggiungi alla coda batch\n\
          Name[ru]=Добавить в очередь пакетов\n\
+         Name[zh]=添加到批处理队列\n\
+         Name[ja]=バッチキューに追加\n\
          Comment=Konvert: Add to Batch Queue\n\
          Exec={quoted_exec} --batch-add %F\n\
          Icon-Name=konvert-layers\n\
@@ -355,7 +378,10 @@ pub fn install_nemo_actions_with_actions(
              Name[de]={name_de}\n\
              Name[fr]={name_fr}\n\
              Name[es]={name_es}\n\
+             Name[it]={name_it}\n\
              Name[ru]={name_ru}\n\
+             Name[zh]={name_zh}\n\
+             Name[ja]={name_ja}\n\
              Comment=Konvert: {name_en}\n\
              Exec={exec} {args}\n\
              Icon-Name={icon}\n\
@@ -367,7 +393,10 @@ pub fn install_nemo_actions_with_actions(
             name_de = action.name_de,
             name_fr = action.name_fr,
             name_es = action.name_es,
+            name_it = action.name_it,
             name_ru = action.name_ru,
+            name_zh = action.name_zh,
+            name_ja = action.name_ja,
             exec = quoted_exec,
             args = action.cmd_args,
             icon = action.icon,
@@ -383,7 +412,7 @@ pub fn install_nemo_actions_with_actions(
 
     sync_nemo_actions_tree(enabled_action_ids, custom_tree)?;
 
-    // Yeni dosyalar yazıldıktan sonra artık kullanılmayan eski konvert_*.nemo_action dosyalarını kaldır.
+    // Remove obsolete konvert_*.nemo_action files after writing the new set.
     for entry in fs::read_dir(&dir)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -438,8 +467,11 @@ mod tests {
     fn test_nemo_extensions_are_terminated() {
         for category in ["photos", "videos", "music", "documents", "subtitles"] {
             let exts = nemo_extensions(category);
-            assert!(exts.ends_with(';'), "{category} listesi ; ile bitmeli");
-            assert!(!exts.contains(' '), "{category} listesi boşluk içermemeli");
+            assert!(exts.ends_with(';'), "{category} list must end with ';'");
+            assert!(
+                !exts.contains(' '),
+                "{category} list must not contain spaces"
+            );
         }
         assert!(nemo_extensions("videos").contains("3gp;3g2;"));
         assert_eq!(nemo_extensions("subtitles"), "srt;vtt;");
@@ -482,7 +514,10 @@ mod tests {
         assert!(content.contains("Icon-Name=konvert-image"));
         assert!(content.contains("Exec=\"/opt/my apps/konvert\" -t webp %F"));
         assert!(content.contains("Name[tr]="));
+        assert!(content.contains("Name[it]="));
         assert!(content.contains("Name[ru]="));
+        assert!(content.contains("Name[zh]="));
+        assert!(content.contains("Name[ja]="));
 
         let quick_file = temp_dir.join("konvert_quick_convert.nemo_action");
         let quick_content = fs::read_to_string(&quick_file).unwrap();

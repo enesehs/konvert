@@ -76,7 +76,7 @@ pub fn merge_images_to_pdf_with_policy(
 
     let pending = crate::converter::PendingOutput::new(&output_path);
 
-    // Girdilerin tamamı PDF ise ImageMagick yerine doğrudan Ghostscript kullan (policy.xml engeline takılmaz).
+    // If all inputs are PDFs, use Ghostscript directly instead of ImageMagick (avoids policy.xml restrictions).
     let all_pdf = safe_images.iter().all(|f| {
         f.extension()
             .and_then(|e| e.to_str())
@@ -90,7 +90,7 @@ pub fn merge_images_to_pdf_with_policy(
             if crate::process::is_cancelled_error(&e) {
                 e
             } else {
-                e.context("Ghostscript (gs) çalıştırılamadı")
+                e.context(crate::i18n::t("err_gs_run"))
             }
         })?;
         if !status.success() {
@@ -99,11 +99,12 @@ pub fn merge_images_to_pdf_with_policy(
         return pending.commit_with_policy(policy);
     }
 
-    // Yüzlerce dosya varsa ARG_MAX ve ImageMagick bellek sınırını aşmamak için 50'şerli parçalar halinde birleştir.
+    // For large batches (>50 files), merge in chunks of 50 to avoid exceeding ARG_MAX and ImageMagick memory limits.
     if safe_images.len() > 50 {
         eprintln!(
-            "Konvert: {} dosya tespit edildi; bellek ve argüman sınırını korumak için 50'şerli parçalar halinde birleştiriliyor...",
-            safe_images.len()
+            "Konvert ({}): {}",
+            safe_images.len(),
+            crate::i18n::t("msg_merge_chunking")
         );
         static CHUNK_DIR_COUNTER: std::sync::atomic::AtomicUsize =
             std::sync::atomic::AtomicUsize::new(0);
@@ -113,7 +114,8 @@ pub fn merge_images_to_pdf_with_policy(
             std::process::id(),
             chunk_id
         ));
-        std::fs::create_dir_all(&temp_path).context("Geçici klasör oluşturulamadı")?;
+        std::fs::create_dir_all(&temp_path)
+            .with_context(|| crate::i18n::t("err_temp_dir_create"))?;
         let _guard = TempDirGuard::new(temp_path.clone());
 
         let mut chunk_pdfs = Vec::new();
@@ -130,7 +132,11 @@ pub fn merge_images_to_pdf_with_policy(
                 if crate::process::is_cancelled_error(&e) {
                     e
                 } else {
-                    e.context(format!("{}. parça PDF'e dönüştürülemedi", i + 1))
+                    e.context(format!(
+                        "{} (#{})",
+                        crate::i18n::t("err_merge_part_pdf"),
+                        i + 1
+                    ))
                 }
             })?;
             chunk_pdfs.push(chunk_pdf);
@@ -142,7 +148,7 @@ pub fn merge_images_to_pdf_with_policy(
                 if crate::process::is_cancelled_error(&e) {
                     e
                 } else {
-                    e.context("Ghostscript çalıştırılamadı")
+                    e.context(crate::i18n::t("err_gs_run"))
                 }
             })?;
             if !status.success() {
@@ -158,7 +164,7 @@ pub fn merge_images_to_pdf_with_policy(
                 if crate::process::is_cancelled_error(&e) {
                     e
                 } else {
-                    e.context("Parça PDF'leri birleştirilemedi")
+                    e.context(crate::i18n::t("err_gs_merge_parts"))
                 }
             })?;
         }
@@ -176,7 +182,7 @@ pub fn merge_images_to_pdf_with_policy(
         if crate::process::is_cancelled_error(&e) {
             e
         } else {
-            e.context("Görseller PDF olarak birleştirilemedi")
+            e.context(crate::i18n::t("err_gs_merge_pdf"))
         }
     })?;
 
@@ -222,7 +228,7 @@ pub fn image_to_pdf_with_policy_and_strip(
         if crate::process::is_cancelled_error(&e) {
             e
         } else {
-            e.context("Görsel PDF'e dönüştürülemedi")
+            e.context(crate::i18n::t("err_gs_merge_pdf"))
         }
     })?;
 

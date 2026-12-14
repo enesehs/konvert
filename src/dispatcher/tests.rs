@@ -96,7 +96,7 @@ fn test_batch_notification_message_reports_skip_larger() {
         },
     )];
     let (title_all, body_all) = build_batch_notification_message(0, &skipped, 0, "0 B -> 0 B");
-    assert_eq!(title_all, "Skipped (Larger Output)");
+    assert_eq!(title_all, crate::i18n::t("notify_skipped_larger"));
     assert!(body_all.contains("tiny.jpg"));
 
     let (_title_mixed, body_mixed) =

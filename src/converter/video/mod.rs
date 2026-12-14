@@ -112,7 +112,9 @@ where
         cmd.stderr(Stdio::piped());
         crate::process::configure_tracked_command(&mut cmd);
 
-        let mut child = cmd.spawn().with_context(|| "ffmpeg çalıştırılamadı")?;
+        let mut child = cmd
+            .spawn()
+            .with_context(|| crate::i18n::t("err_ffmpeg_spawn"))?;
         let child_guard = crate::process::register_running_child(child.id());
         let stderr_handle = child.stderr.take().map(spawn_stderr_collector);
 
@@ -160,7 +162,9 @@ where
             }
         }
 
-        let status = child.wait().with_context(|| "ffmpeg işlemi beklenemedi")?;
+        let status = child
+            .wait()
+            .with_context(|| crate::i18n::t("err_ffmpeg_wait"))?;
         drop(child_guard);
         let stderr_tail = stderr_handle
             .and_then(|h| h.join().ok())
@@ -181,10 +185,14 @@ where
         cmd.stderr(Stdio::piped());
         crate::process::configure_tracked_command(&mut cmd);
 
-        let mut child = cmd.spawn().with_context(|| "ffmpeg çalıştırılamadı")?;
+        let mut child = cmd
+            .spawn()
+            .with_context(|| crate::i18n::t("err_ffmpeg_spawn"))?;
         let child_guard = crate::process::register_running_child(child.id());
         let stderr_handle = child.stderr.take().map(spawn_stderr_collector);
-        let status = child.wait().with_context(|| "ffmpeg işlemi beklenemedi")?;
+        let status = child
+            .wait()
+            .with_context(|| crate::i18n::t("err_ffmpeg_wait"))?;
         drop(child_guard);
         let stderr_tail = stderr_handle
             .and_then(|h| h.join().ok())
@@ -745,7 +753,7 @@ fn build_gif_command(
     strip_metadata: bool,
 ) -> Command {
     let mut cmd = if duration_secs > 0.0 {
-        // `--gif-duration 0` verilirse video tamamı dönüştürülür.
+        // If `--gif-duration 0` is given, convert the entire video.
         let dur_str = duration_secs.to_string();
         crate::converter::ffmpeg_cmd_with_pre_args(
             input_path,
@@ -835,7 +843,8 @@ pub fn convert_to_gif_with_progress_policy_and_strip(
 
     if duration_secs > 0.0 {
         eprintln!(
-            "Not: GIF ilk {:.0} saniye ile sınırlandı (tamamı için: --gif-duration 0).",
+            "{} ({:.0}s)",
+            crate::i18n::t("warn_gif_duration_limit"),
             duration_secs
         );
     }
@@ -917,7 +926,11 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path, policy: OutputPolicy
             }
             Err(e) => {
                 return Err(e).with_context(|| {
-                    format!("Kare klasörü hazırlanamadı: {}", frames_dir.display())
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_frames_dir_prepare"),
+                        frames_dir.display()
+                    )
                 });
             }
         }
@@ -932,7 +945,11 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path, policy: OutputPolicy
                 let tmp =
                     dest_parent.join(format!(".konvert_old_bak_{}_{}", std::process::id(), cnt));
                 fs::rename(&backup_dir, &tmp).with_context(|| {
-                    format!("Eski yedek klasör taşınamadı: {}", backup_dir.display())
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_move_backup_dir"),
+                        backup_dir.display()
+                    )
                 })?;
                 Some(tmp)
             } else {
@@ -943,8 +960,13 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path, policy: OutputPolicy
                 if let Some(ref tmp) = old_backup {
                     let _ = fs::rename(tmp, &backup_dir);
                 }
-                return Err(e)
-                    .with_context(|| format!("Yedek oluşturulamadı: {}", backup_dir.display()));
+                return Err(e).with_context(|| {
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_create_backup"),
+                        backup_dir.display()
+                    )
+                });
             }
 
             if let Err(e) = fs::rename(&commit_src, frames_dir) {
@@ -952,8 +974,13 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path, policy: OutputPolicy
                 if let Some(ref tmp) = old_backup {
                     let _ = fs::rename(tmp, &backup_dir);
                 }
-                return Err(e)
-                    .with_context(|| format!("Kare klasörü taşınamadı: {}", frames_dir.display()));
+                return Err(e).with_context(|| {
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_frames_dir_move"),
+                        frames_dir.display()
+                    )
+                });
             }
 
             if let Some(tmp) = old_backup {
@@ -966,18 +993,32 @@ fn commit_frames_dir(staging_dir: &Path, frames_dir: &Path, policy: OutputPolicy
                 cnt
             ));
             fs::rename(frames_dir, &old_dir).with_context(|| {
-                format!("Mevcut kare klasörü taşınamadı: {}", frames_dir.display())
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_frames_dir_move"),
+                    frames_dir.display()
+                )
             })?;
             if let Err(e) = fs::rename(&commit_src, frames_dir) {
                 let _ = fs::rename(&old_dir, frames_dir);
-                return Err(e)
-                    .with_context(|| format!("Kare klasörü taşınamadı: {}", frames_dir.display()));
+                return Err(e).with_context(|| {
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_frames_dir_move"),
+                        frames_dir.display()
+                    )
+                });
             }
             let _ = fs::remove_dir_all(old_dir);
         }
     } else {
-        fs::rename(&commit_src, frames_dir)
-            .with_context(|| format!("Kare klasörü taşınamadı: {}", frames_dir.display()))?;
+        fs::rename(&commit_src, frames_dir).with_context(|| {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_frames_dir_move"),
+                frames_dir.display()
+            )
+        })?;
     }
 
     Ok(())
@@ -1305,7 +1346,7 @@ pub fn strip_video_metadata_with_policy(
 
     let mut cmd = build_strip_metadata_command(input_path, pending.path(), &ext);
     let output = crate::process::run_tracked_output(&mut cmd)
-        .with_context(|| "ffmpeg çalıştırılamadı (video metadata temizleme)")?;
+        .with_context(|| crate::i18n::t("err_ffmpeg_strip_meta_spawn"))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -1485,7 +1526,7 @@ mod tests {
         assert!(calculate_video_bitrates(8 * 1024 * 1024, -10.0).is_err());
         assert!(calculate_video_bitrates(8 * 1024 * 1024, f64::NAN).is_err());
         assert!(calculate_video_bitrates(8 * 1024 * 1024, f64::INFINITY).is_err());
-        // Çok uzun video, çok küçük hedef -> imkansız bitrate hatası
+        // Very long video, tiny target -> impossible bitrate error
         assert!(calculate_video_bitrates(1024 * 1024, 3600.0).is_err());
     }
 
@@ -1516,13 +1557,16 @@ mod tests {
         let test_file = temp_dir.join("small.mp4");
         std::fs::write(&test_file, b"fake video bytes").unwrap();
 
-        // 8MB hedef boyutu, dosya çok küçük -> hata vermeli
+        // 8MB target size, file too small -> should return an error
         let res = compress_video_to_size(&test_file, 8 * 1024 * 1024, None);
         assert!(res.is_err());
         let err_msg = res.unwrap_err().to_string();
-        assert!(err_msg.contains("zaten hedef boyuttan") || err_msg.contains("already smaller"));
+        assert!(
+            err_msg.contains(crate::i18n::t("err_file_already_smaller"))
+                || err_msg.contains("already smaller")
+        );
 
-        // 0 hedef boyutu -> hata vermeli
+        // 0 target size -> should return an error
         assert!(compress_video_to_size(&test_file, 0, None).is_err());
 
         let _ = std::fs::remove_dir_all(&temp_dir);
