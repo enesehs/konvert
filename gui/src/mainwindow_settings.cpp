@@ -41,7 +41,7 @@
 #include <limits>
 
 #ifndef KONVERT_APP_VERSION
-#define KONVERT_APP_VERSION "v0.6.0"
+#define KONVERT_APP_VERSION "v0.6.1"
 #endif
 
 #include "mainwindow_helpers.h"

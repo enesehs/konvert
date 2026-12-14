@@ -5,6 +5,24 @@ All notable changes to **Konvert** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-14
+
+### Added
+- **Configurable Discord Target Profile:** Replaced fixed `discord_20mb` with configurable `discord` (`general.discord_target_size`, default `"10MB"`, safe upload headroom) while keeping `discord_20mb_*` and `discord_8mb_*` backwards-compatible aliases and migrations.
+- **Automatic Metadata Stripping (`--auto-strip-metadata` / `general.auto_strip_metadata`):** Optional toggle across CLI, `config.toml`, Qt6 Settings, and Quick Convert to strip EXIF, GPS, and container metadata during image, video, and audio conversions.
+- **Interactive Larger-Output Policy (`general.larger_convert_policy`):** Automatic skipping remains active for compression targets, while format conversions exceeding input size follow `"ask"` (TTY prompt or `konvert-settings --prompt-larger-output` Breeze dialog with *"Remember my choice"*), `"keep"`, or `"skip"` (defaulting safely to keep in non-interactive runs).
+- **9-Language Localization Across All Surfaces:** Completed all 9 languages (`en`, `tr`, `de`, `fr`, `es`, `it`, `ru`, `zh`, `ja`) across CLI, Qt6 Settings GUI, Dolphin KF6 plugin, Nautilus, Nemo, and Thunar, with regional locale normalization (`AppTranslator::getActiveLanguage`) and key fallback.
+- **Unified Format Schema & `--doctor` `libheif` Check:** Single-source `schema/formats.json` (`scripts/gen-formats.py`) driving Rust, Qt6, Dolphin KF6, and Nautilus extension/MIME tables, plus `libheif` HEIC/AVIF codec diagnostics in `konvert --doctor` and `--batch-remove` CLI support.
+- **Website & Architecture Docs:** Added `/roadmap` page and *What's New* section on `enesehs.dev/konvert`, updated `docs/adr/0001-config-toml-ssot.md`, and refreshed architecture diagrams in `README.md` / `readme/README_tr.md`.
+
+### Changed
+- **Modular Rust Architecture & Central Plumbing:** Split monolithic Rust modules (`converter/{image,document,mod}`, `desktop/dolphin`, `dispatcher`, `config`) into focused submodules, removed `CURRENT_OUTPUT_POLICY` `thread_local!` in favor of explicit `OutputPolicy`, unified `FileLock` (`EINTR`-safe `flock`), `PidLockGuard`, `TempFileGuard`, and centralized `ffmpeg_cmd` / `ffprobe_cmd` / `gs_cmd` builders.
+- **Qt6 GUI & DE-Independent UX:** Added debounced `QFileSystemWatcher` + async `ConfigManager::loadAsync` / `saveAsync` queue, D-Bus `org.freedesktop.FileManager1.ShowItems` (replacing hardcoded `dolphin --select`), `QLockFile` stale lock recovery, and non-blocking `QuickConvertDialog` queue actions.
+
+### Fixed
+- **Security & Path/Protocol Sanitization:** Added `sanitize_cli_path`, `-protocol_whitelist file,pipe` on FFmpeg/ffprobe inputs (blocking `#EXTM3U` SSRF), `im_input_arg` escaping (`[...]`, `*`, `?`, `-`, `:`), `%`-free staging for Ghostscript/`pdfseparate`/`image2`, RFC 3986 `file://` URI encoding for LibreOffice, and `--` delimiters across Nautilus scripts and Trash helpers.
+- **Data Integrity, Signals & Desktop Integrators:** Fixed `compress_pdf_with_options` 2nd Ghostscript pass error/0-byte commit guard, `rotate_image`/`flip_image` panic and `.gif`/lossy `.webp` handling, `oxipng` pre-commit execution, `paths_refer_to_same_target` (`..` + `(dev, ino)`), symlink Trash `.trashinfo`/`EXDEV`, `--watch` `SIGINT` cancellation, D-Bus `KdeJobView` 300ms timeout cleanup, Dolphin KF6 `mostLocalUrl()`/`dolphin_top_level`/cache fixes, Thunar/Nemo/Nautilus integrator bugs, and hardened packaging/install scripts.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added

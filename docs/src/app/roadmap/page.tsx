@@ -7,7 +7,7 @@ import { MobileCta } from "@/components/site/mobile-cta";
 export const metadata: Metadata = {
   title: "Roadmap — Konvert",
   description:
-    "Explore Konvert's shipped v0.6.0 features, v0.6.1 security & reliability hardening, and v0.7.0 planned milestones.",
+    "Explore Konvert's shipped v0.6.1 release, security & reliability hardening, and v0.7.0 planned milestones.",
 };
 
 export default function RoadmapPage() {

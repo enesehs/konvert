@@ -14,7 +14,7 @@ trap 'rm -rf "${ISOLATED_CFG_DIR}" "${BUILD_DIR}" "${TEMP_AR}"' EXIT
 if [ -f "${ROOT_DIR}/VERSION" ]; then
     VERSION="$(tr -d 'v' < "${ROOT_DIR}/VERSION" | tr -d ' \n\r')"
 else
-    VERSION="0.6.0"
+    VERSION="0.6.1"
 fi
 PKG_NAME="konvert"
 ARCH="${DEB_ARCH:-$(dpkg --print-architecture 2>/dev/null || echo amd64)}"

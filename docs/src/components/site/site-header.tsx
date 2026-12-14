@@ -73,7 +73,7 @@ function ThemeToggle() {
 }
 
 function useKonvertVersion() {
-  const [version, setVersion] = React.useState("v0.6.0");
+  const [version, setVersion] = React.useState("v0.6.1");
 
   React.useEffect(() => {
     let active = true;

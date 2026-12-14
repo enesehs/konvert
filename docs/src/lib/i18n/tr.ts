@@ -20,7 +20,7 @@ export const tr: Translations = {
     ],
     roadmapTitle: "Yol Haritası — Konvert",
     roadmapDescription:
-      "Konvert'in v0.6.0 ile yayınlanan özelliklerini, v0.6.1 güvenlik ve kararlılık sertleştirmesini ve v0.7.0 hedeflerini inceleyin.",
+      "Konvert'in v0.6.1 sürümünü, güvenlik ve kararlılık sertleştirmesini ve v0.7.0 hedeflerini inceleyin.",
   },
   nav: {
     why: "Neden Konvert",
@@ -219,7 +219,7 @@ export const tr: Translations = {
         desc: "Görsel ve videoda kayıpsız kodlama (CRF 0, 320k ses) ile piksel ve ses detayını sıfır kayıpla korur.",
       },
     ],
-    capabilitiesTitle: "v0.6.0 Masaüstü ve CLI İş Akışları",
+    capabilitiesTitle: "v0.6.1 Masaüstü ve CLI İş Akışları",
     capabilitiesTag: "DAHİLİ ARAÇLAR · EK DAEMON YOK",
     capabilities: [
       {
@@ -305,7 +305,7 @@ export const tr: Translations = {
     title: "Gerçek masaüstü toplu iş akışları için tasarlandı.",
     subtitle:
       "v0.6.0 yerel KDE Plasma 6 menüleri, dizinler arası kuyruk, 3GP, altyazılar, QR çözme ve PDF sayfa araçlarını getiriyor; v0.6.1 ise güvenlik ve kararlılığı sertleştiriyor.",
-    shippedBadge: "v0.6.0 · YAYINLANDI",
+    shippedBadge: "v0.6.1 · YAYINLANDI",
     hardeningBadge: "v0.6.1 · SERTLEŞTİRME",
     shippedTitle: "Masaüstü İş Akışları ve Format Genişlemesi",
     shippedSubtitle: "AUR (konvert-bin), .deb, .rpm ve SHA-256 doğrulamalı betikle hemen kullanılabilir.",

@@ -18,7 +18,7 @@
       <li>Dolphin Context Menu Integration: Convert photos, videos, audio, and documents directly from the right-click menu without opening heavy applications.</li>
       <li>Privacy-first and 100% Offline: Zero telemetry and zero cloud dependencies; all files are converted locally using native system resources.</li>
       <li>Multi-threaded Performance: Powered by Rust and Rayon to batch-process hundreds of files in parallel.</li>
-      <li>Smart Target Sizing: Automatically optimize videos and images for Discord (20 MB limit), email attachments (25 MB limit), and the web.</li>
+      <li>Smart Target Sizing: Automatically optimize videos and images for Discord (configurable target, 10 MB default), email attachments (25 MB limit), and the web.</li>
       <li>Media and Document Support: Convert between WebP, PNG, JPEG, AVIF, JXL, MP4, WebM, MKV, GIF, MP3, WAV, UDF, and PDF.</li>
       <li>Conversion History and Savings: Track space savings, view preview thumbnails, and quickly open files in Dolphin.</li>
     </ul>
@@ -65,6 +65,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.6.1" date="2026-12-14">
+      <description>
+        <p>Hardening and quality-of-life release 0.6.1 adding FFmpeg/ImageMagick/LibreOffice/Nautilus path and protocol sanitization, atomic 2nd-pass Ghostscript and symlink/Trash data-integrity fixes, unified FileLock and signal/watch lifecycle hardening, configurable Discord target sizing, automatic metadata stripping (--auto-strip-metadata), interactive larger-output policy prompts, full 9-language localization across CLI, Qt6 GUI, Dolphin KF6 plugin, and all file managers, DE-independent FileManager1 D-Bus navigation, and unified format schema codegen.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-10">
       <description>
         <p>Feature release 0.6.0 adding hierarchical context menus across all four desktop file managers (Dolphin TopLevel placement with pinned root actions and KIO 6.29 flat-menu option, GNOME Files nautilus-python cascading menus with hierarchical script fallback, Nemo actions-tree.json, and Thunar nested submenus), a one-shot Convert with Options dialog (--quick-convert) and cross-directory Batch Queue (--batch-add/--batch-open), mixed multi-media batch routing (--target-image/video/audio/doc/subtitle), 3GP video and SRT/VTT subtitle support, image rotation/flipping, PDF split/reorder, offline QR code decoding, EBU R128 audio normalization, lossless video muting, --skip-if-larger output guard, Trash-safe filename restoration, optional foreground --watch mode, first-launch missing integration detection, and full Russian Qt6 Settings GUI localization.</p>

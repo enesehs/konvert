@@ -20,7 +20,7 @@ export const en: Translations = {
     ],
     roadmapTitle: "Roadmap — Konvert",
     roadmapDescription:
-      "Explore Konvert's shipped v0.6.0 features, v0.6.1 security & reliability hardening, and v0.7.0 planned milestones.",
+      "Explore Konvert's shipped v0.6.1 release, security & reliability hardening, and v0.7.0 planned milestones.",
   },
   nav: {
     why: "Why Konvert",
@@ -219,7 +219,7 @@ export const en: Translations = {
         desc: "Forces lossless image and CRF 0 video encoding with 320k audio for mathematically faithful masters.",
       },
     ],
-    capabilitiesTitle: "v0.6.0 Desktop & CLI Workflows",
+    capabilitiesTitle: "v0.6.1 Desktop & CLI Workflows",
     capabilitiesTag: "BUILTIN TOOLS · NO EXTRA DAEMON",
     capabilities: [
       {
@@ -305,7 +305,7 @@ export const en: Translations = {
     title: "Built for real desktop batch workflows.",
     subtitle:
       "v0.6.0 brings native KDE Plasma 6 menus, cross-directory batching, 3GP, subtitles, QR decoding, and PDF page tools—while v0.6.1 hardens security and edge cases.",
-    shippedBadge: "v0.6.0 · SHIPPED",
+    shippedBadge: "v0.6.1 · SHIPPED",
     hardeningBadge: "v0.6.1 · HARDENING",
     shippedTitle: "Desktop Workflows & Format Expansion",
     shippedSubtitle: "Available today via AUR (konvert-bin), .deb, .rpm, and checksummed install script.",

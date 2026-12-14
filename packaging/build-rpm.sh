@@ -11,7 +11,7 @@ trap 'rm -rf "${ISOLATED_CFG_DIR}" "${RPM_TOPDIR}"' EXIT
 if [ -f "${ROOT_DIR}/VERSION" ]; then
     VERSION="$(tr -d 'v' < "${ROOT_DIR}/VERSION" | tr -d ' \n\r')"
 else
-    VERSION="0.6.0"
+    VERSION="0.6.1"
 fi
 PKG_NAME="konvert"
 RPM_ARCH="${RPM_ARCH:-$(uname -m)}"

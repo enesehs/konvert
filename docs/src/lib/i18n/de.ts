@@ -20,7 +20,7 @@ export const de: Translations = {
     ],
     roadmapTitle: "Roadmap — Konvert",
     roadmapDescription:
-      "Entdecken Sie die veröffentlichten v0.6.0-Funktionen, die v0.6.1-Sicherheitshärtung und die geplanten v0.7.0-Meilensteine von Konvert.",
+      "Entdecken Sie Konverts veröffentlichtes v0.6.1-Release, die Sicherheits- & Stabilitätshärtung und die geplanten v0.7.0-Meilensteine.",
   },
   nav: {
     why: "Warum Konvert",
@@ -219,7 +219,7 @@ export const de: Translations = {
         desc: "Erzwingt verlustfreie Bild- und CRF-0-Videokodierung mit 320k Audio für mathematisch exakte Master.",
       },
     ],
-    capabilitiesTitle: "v0.6.0 Desktop- & CLI-Workflows",
+    capabilitiesTitle: "v0.6.1 Desktop- & CLI-Workflows",
     capabilitiesTag: "INTEGRIERTE WERKZEUGE · KEIN DAEMON",
     capabilities: [
       {
@@ -305,7 +305,7 @@ export const de: Translations = {
     title: "Entwickelt für echte Desktop-Stapelverarbeitung.",
     subtitle:
       "v0.6.0 bringt native KDE-Plasma-6-Menüs, ordnerübergreifende Warteschlangen, 3GP, Untertitel, QR-Dekodierung und PDF-Werkzeuge—während v0.6.1 Sicherheit und Stabilität härtet.",
-    shippedBadge: "v0.6.0 · VERÖFFENTLICHT",
+    shippedBadge: "v0.6.1 · VERÖFFENTLICHT",
     hardeningBadge: "v0.6.1 · HÄRTUNG",
     shippedTitle: "Desktop-Workflows & Formaterweiterung",
     shippedSubtitle: "Sofort verfügbar über AUR (konvert-bin), .deb, .rpm und SHA-256-geprüftes Skript.",

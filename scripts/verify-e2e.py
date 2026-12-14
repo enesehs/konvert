@@ -1227,7 +1227,7 @@ class VerifyHarness:
             assert "my_custom" in cfg["profiles"], f"custom profile lost: {cfg['profiles']}"
             assert cfg["profiles"]["my_custom"]["quality"] == 68
             assert cfg["profiles"]["my_custom"]["bitrate"] == "256k"
-            # Missing fields must populate cleanly from v0.6.0 defaults
+            # Missing fields must populate cleanly from v0.6.1 defaults
             assert cfg["audio"]["bitrate"] == "192k"
             assert cfg["video"]["crf"] == 23
             assert cfg["video"]["preset"] == "medium"
@@ -2789,7 +2789,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     mode_group.add_argument(
         "--full",
         action="store_true",
-        help="Run exhaustive v0.6.0 verification matrix (default).",
+        help="Run exhaustive v0.6.1 verification matrix (default).",
     )
     parser.add_argument(
         "--section",
