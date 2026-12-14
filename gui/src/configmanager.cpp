@@ -126,13 +126,24 @@ static QString escapeTomlString(const QString &val) {
 
 static QString migrateActionId(const QString &item) {
     const QString trimmed = item.trimmed();
-    if (trimmed == QLatin1String("discord_8mb_video")) {
-        return QStringLiteral("discord_20mb_video");
+    if (trimmed == QLatin1String("discord_8mb_video") || trimmed == QLatin1String("discord_20mb_video")) {
+        return QStringLiteral("discord_video");
     }
-    if (trimmed == QLatin1String("discord_8mb_photo")) {
-        return QStringLiteral("discord_20mb_photo");
+    if (trimmed == QLatin1String("discord_8mb_photo") || trimmed == QLatin1String("discord_20mb_photo")) {
+        return QStringLiteral("discord_photo");
     }
     return trimmed;
+}
+
+static QString normalizeLargerConvertPolicy(const QString &raw) {
+    const QString trimmed = raw.trimmed().toLower();
+    if (trimmed == QLatin1String("keep")) {
+        return QStringLiteral("keep");
+    }
+    if (trimmed == QLatin1String("skip")) {
+        return QStringLiteral("skip");
+    }
+    return QStringLiteral("ask");
 }
 
 static int findUnquotedChar(const QString &text, QChar target, int from = 0) {
@@ -171,7 +182,7 @@ static void parseTomlArrayItems(const QString &fragment, QStringList &target, bo
         if (migrateAction) {
             cleaned = migrateActionId(cleaned);
         }
-        if (!cleaned.isEmpty()) {
+        if (!cleaned.isEmpty() && !target.contains(cleaned)) {
             target.append(cleaned);
         }
     };
@@ -255,7 +266,10 @@ static bool isKnownConfigKey(const QString &section, const QString &key) {
             || key == QLatin1String("naming_mode")
             || key == QLatin1String("delete_original")
             || key == QLatin1String("skip_same_ext")
-            || key == QLatin1String("skip_if_larger");
+            || key == QLatin1String("skip_if_larger")
+            || key == QLatin1String("discord_target_size")
+            || key == QLatin1String("auto_strip_metadata")
+            || key == QLatin1String("larger_convert_policy");
     }
     if (section == QLatin1String("context_menu")) {
         return key == QLatin1String("dolphin_top_level")
@@ -299,6 +313,9 @@ struct ConfigManager::ConfigSnapshot {
     bool deleteOriginal = false;
     bool skipSameExt = false;
     bool skipIfLarger = true;
+    QString discordTargetSize = QStringLiteral("10MB");
+    bool autoStripMetadata = false;
+    QString largerConvertPolicy = QStringLiteral("ask");
     QStringList enabledActions;
     bool dolphinTopLevel = true;
     bool dolphinFlatMenu = false;
@@ -391,6 +408,9 @@ ConfigManager::ConfigSnapshot ConfigManager::defaultSnapshot() {
     snap.deleteOriginal = false;
     snap.skipSameExt = false;
     snap.skipIfLarger = true;
+    snap.discordTargetSize = QStringLiteral("10MB");
+    snap.autoStripMetadata = false;
+    snap.largerConvertPolicy = QStringLiteral("ask");
     snap.enabledActions = {
         "compress_photo", "web_opt", "strip_metadata", "resize_1080p", "merge_to_pdf",
         "to_webp", "to_jpg", "to_png", "to_jxl",
@@ -424,6 +444,9 @@ void ConfigManager::applySnapshot(const ConfigSnapshot &snap) {
     deleteOriginal = snap.deleteOriginal;
     skipSameExt = snap.skipSameExt;
     skipIfLarger = snap.skipIfLarger;
+    discordTargetSize = snap.discordTargetSize;
+    autoStripMetadata = snap.autoStripMetadata;
+    largerConvertPolicy = snap.largerConvertPolicy;
     enabledActions = snap.enabledActions;
     dolphinTopLevel = snap.dolphinTopLevel;
     dolphinFlatMenu = snap.dolphinFlatMenu;
@@ -503,6 +526,21 @@ bool ConfigManager::applyJsonBytesToSnapshot(const QByteArray &jsonBytes, Config
         if (g.contains("skip_if_larger")) {
             snap.skipIfLarger = g.value("skip_if_larger").toBool(snap.skipIfLarger);
         }
+        if (g.contains("discord_target_size")) {
+            const QJsonValue dsVal = g.value("discord_target_size");
+            const QString parsedDs = (dsVal.isNull() || dsVal.isUndefined()) ? QString() : dsVal.toString().trimmed();
+            if (!parsedDs.isEmpty()) {
+                snap.discordTargetSize = parsedDs;
+            }
+        }
+        if (g.contains("auto_strip_metadata")) {
+            snap.autoStripMetadata = g.value("auto_strip_metadata").toBool(snap.autoStripMetadata);
+        }
+        if (g.contains("larger_convert_policy")) {
+            const QJsonValue lcpVal = g.value("larger_convert_policy");
+            const QString parsedLcp = (lcpVal.isNull() || lcpVal.isUndefined()) ? QString() : lcpVal.toString();
+            snap.largerConvertPolicy = normalizeLargerConvertPolicy(parsedLcp);
+        }
     }
 
     if (root.contains("context_menu") && root.value("context_menu").isObject()) {
@@ -511,7 +549,7 @@ bool ConfigManager::applyJsonBytesToSnapshot(const QByteArray &jsonBytes, Config
             QStringList list;
             for (const QJsonValue &v : ctx.value("enabled_actions").toArray()) {
                 const QString item = migrateActionId(v.toString());
-                if (!item.isEmpty()) {
+                if (!item.isEmpty() && !list.contains(item)) {
                     list.append(item);
                 }
             }
@@ -527,7 +565,7 @@ bool ConfigManager::applyJsonBytesToSnapshot(const QByteArray &jsonBytes, Config
             QStringList list;
             for (const QJsonValue &v : ctx.value("pinned_actions").toArray()) {
                 const QString item = migrateActionId(v.toString());
-                if (!item.isEmpty()) {
+                if (!item.isEmpty() && !list.contains(item)) {
                     list.append(item);
                 }
             }
@@ -684,6 +722,15 @@ bool ConfigManager::loadFallbackToSnapshot(const QString &path, ConfigSnapshot &
                 snap.skipSameExt = (val == "true");
             } else if (key == "skip_if_larger") {
                 snap.skipIfLarger = (val == "true");
+            } else if (key == "discord_target_size") {
+                const QString parsed = unquoteTomlString(val).trimmed();
+                if (!parsed.isEmpty()) {
+                    snap.discordTargetSize = parsed;
+                }
+            } else if (key == "auto_strip_metadata") {
+                snap.autoStripMetadata = (val == "true");
+            } else if (key == "larger_convert_policy") {
+                snap.largerConvertPolicy = normalizeLargerConvertPolicy(unquoteTomlString(val));
             }
         } else if (currentSection == "image") {
             if (key == "quality") {
@@ -890,6 +937,9 @@ ConfigManager::ConfigSnapshot ConfigManager::captureSnapshot() const {
     snap.deleteOriginal = deleteOriginal;
     snap.skipSameExt = skipSameExt;
     snap.skipIfLarger = skipIfLarger;
+    snap.discordTargetSize = discordTargetSize;
+    snap.autoStripMetadata = autoStripMetadata;
+    snap.largerConvertPolicy = largerConvertPolicy;
     snap.enabledActions = enabledActions;
     snap.dolphinTopLevel = dolphinTopLevel;
     snap.dolphinFlatMenu = dolphinFlatMenu;
@@ -924,13 +974,19 @@ QByteArray ConfigManager::buildConfigJsonFromSnapshot(const ConfigSnapshot &snap
     general["delete_original"] = snap.deleteOriginal;
     general["skip_same_ext"] = snap.skipSameExt;
     general["skip_if_larger"] = snap.skipIfLarger;
+    const QString ds = snap.discordTargetSize.trimmed();
+    general["discord_target_size"] = ds.isEmpty() ? QStringLiteral("10MB") : ds;
+    general["auto_strip_metadata"] = snap.autoStripMetadata;
+    general["larger_convert_policy"] = normalizeLargerConvertPolicy(snap.largerConvertPolicy);
     root["general"] = general;
 
     QJsonObject contextMenu;
     QJsonArray actions;
+    QStringList seenActions;
     for (const QString &action : snap.enabledActions) {
         const QString migrated = migrateActionId(action);
-        if (!migrated.isEmpty()) {
+        if (!migrated.isEmpty() && !seenActions.contains(migrated)) {
+            seenActions.append(migrated);
             actions.append(migrated);
         }
     }
@@ -938,9 +994,11 @@ QByteArray ConfigManager::buildConfigJsonFromSnapshot(const ConfigSnapshot &snap
     contextMenu["dolphin_top_level"] = snap.dolphinTopLevel;
     contextMenu["dolphin_flat_menu"] = snap.dolphinFlatMenu;
     QJsonArray pinned;
+    QStringList seenPinned;
     for (const QString &action : snap.pinnedActions) {
         const QString migrated = migrateActionId(action);
-        if (!migrated.isEmpty()) {
+        if (!migrated.isEmpty() && !seenPinned.contains(migrated)) {
+            seenPinned.append(migrated);
             pinned.append(migrated);
         }
     }
@@ -1313,18 +1371,24 @@ bool ConfigManager::saveFallbackFromSnapshot(const ConfigSnapshot &snap) {
     out << "delete_original = " << (snap.deleteOriginal ? "true" : "false") << "\n";
     out << "skip_same_ext = " << (snap.skipSameExt ? "true" : "false") << "\n";
     out << "skip_if_larger = " << (snap.skipIfLarger ? "true" : "false") << "\n";
+    const QString ds = snap.discordTargetSize.trimmed().isEmpty()
+        ? QStringLiteral("10MB")
+        : snap.discordTargetSize.trimmed();
+    out << "discord_target_size = \"" << escapeTomlString(ds) << "\"\n";
+    out << "auto_strip_metadata = " << (snap.autoStripMetadata ? "true" : "false") << "\n";
+    out << "larger_convert_policy = \"" << normalizeLargerConvertPolicy(snap.largerConvertPolicy) << "\"\n";
     writeSectionExtras(QStringLiteral("general"));
     out << "\n";
 
     QStringList migratedEnabled;
     for (const QString &action : snap.enabledActions) {
         const QString m = migrateActionId(action);
-        if (!m.isEmpty()) migratedEnabled.append(m);
+        if (!m.isEmpty() && !migratedEnabled.contains(m)) migratedEnabled.append(m);
     }
     QStringList migratedPinned;
     for (const QString &action : snap.pinnedActions) {
         const QString m = migrateActionId(action);
-        if (!m.isEmpty()) migratedPinned.append(m);
+        if (!m.isEmpty() && !migratedPinned.contains(m)) migratedPinned.append(m);
     }
 
     out << "[context_menu]\n";

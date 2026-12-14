@@ -1,17 +1,128 @@
 #include <QApplication>
+#include <QCheckBox>
+#include <QDialog>
 #include <QDir>
 #include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonValue>
+#include <QLabel>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QProcess>
+#include <QPushButton>
 #include <QStandardPaths>
+#include <QStyle>
+#include <QVBoxLayout>
+#include <iostream>
 #include "configmanager.h"
 #include "mainwindow.h"
 #include "quickconvertdialog.h"
+#include "translator.h"
+
+namespace {
+
+QString formatPromptBytes(quint64 bytes) {
+    constexpr double KB = 1024.0;
+    constexpr double MB = KB * 1024.0;
+    constexpr double GB = MB * 1024.0;
+    const double b = static_cast<double>(bytes);
+    if (b >= GB) return QString::number(b / GB, 'f', 1) + QStringLiteral(" GB");
+    if (b >= MB) return QString::number(b / MB, 'f', 1) + QStringLiteral(" MB");
+    if (b >= KB) return QString::number(b / KB, 'f', 1) + QStringLiteral(" KB");
+    return QString::number(bytes) + QStringLiteral(" B");
+}
+
+int runPromptLargerOutput(quint64 origBytes, quint64 outBytes, const QString &fileName) {
+    ConfigManager cfg;
+    const QString lang = AppTranslator::getActiveLanguage(cfg.language);
+    const QString displayFile = fileName.trimmed().isEmpty() ? QStringLiteral("file") : fileName;
+
+    QDialog dlg;
+    dlg.setWindowTitle(AppTranslator::tr(QStringLiteral("prompt_larger_title"), lang));
+    dlg.setWindowIcon(QIcon(QStringLiteral(":/logo.svg")));
+    dlg.setMinimumWidth(420);
+
+    auto *rootLayout = new QVBoxLayout(&dlg);
+    rootLayout->setContentsMargins(16, 16, 16, 16);
+    rootLayout->setSpacing(12);
+
+    auto *msgRow = new QHBoxLayout();
+    msgRow->setSpacing(12);
+    auto *iconLabel = new QLabel(&dlg);
+    const QIcon warnIcon = dlg.style()->standardIcon(QStyle::SP_MessageBoxWarning);
+    iconLabel->setPixmap(warnIcon.pixmap(36, 36));
+    iconLabel->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    msgRow->addWidget(iconLabel);
+
+    const QString bodyText = AppTranslator::tr(QStringLiteral("prompt_larger_body"), lang)
+        .arg(displayFile, formatPromptBytes(outBytes), formatPromptBytes(origBytes));
+    auto *bodyLabel = new QLabel(bodyText, &dlg);
+    bodyLabel->setWordWrap(true);
+    bodyLabel->setObjectName(QStringLiteral("promptLargerBodyLabel"));
+    msgRow->addWidget(bodyLabel, 1);
+    rootLayout->addLayout(msgRow);
+
+    auto *rememberCheck = new QCheckBox(
+        AppTranslator::tr(QStringLiteral("prompt_larger_remember"), lang),
+        &dlg
+    );
+    rememberCheck->setObjectName(QStringLiteral("promptLargerRememberCheck"));
+    rememberCheck->setChecked(false);
+    rootLayout->addWidget(rememberCheck);
+
+    auto *btnRow = new QHBoxLayout();
+    btnRow->addStretch();
+    auto *skipBtn = new QPushButton(
+        AppTranslator::tr(QStringLiteral("prompt_larger_skip"), lang),
+        &dlg
+    );
+    skipBtn->setObjectName(QStringLiteral("promptLargerSkipBtn"));
+    auto *keepBtn = new QPushButton(
+        AppTranslator::tr(QStringLiteral("prompt_larger_keep"), lang),
+        &dlg
+    );
+    keepBtn->setObjectName(QStringLiteral("promptLargerKeepBtn"));
+    keepBtn->setDefault(true);
+    btnRow->addWidget(skipBtn);
+    btnRow->addWidget(keepBtn);
+    rootLayout->addLayout(btnRow);
+
+    QString action = QStringLiteral("keep");
+    bool remember = false;
+    bool buttonChosen = false;
+
+    QObject::connect(keepBtn, &QPushButton::clicked, &dlg, [&]() {
+        action = QStringLiteral("keep");
+        remember = rememberCheck->isChecked();
+        buttonChosen = true;
+        dlg.accept();
+    });
+    QObject::connect(skipBtn, &QPushButton::clicked, &dlg, [&]() {
+        action = QStringLiteral("skip");
+        remember = rememberCheck->isChecked();
+        buttonChosen = true;
+        dlg.accept();
+    });
+
+    if (dlg.exec() != QDialog::Accepted || !buttonChosen) {
+        action = QStringLiteral("keep");
+        remember = false;
+    }
+
+    QJsonObject resultObj;
+    resultObj.insert(QStringLiteral("action"), action);
+    resultObj.insert(QStringLiteral("remember"), remember);
+    const QByteArray jsonLine = QJsonDocument(resultObj).toJson(QJsonDocument::Compact);
+    std::cout << jsonLine.constData() << '\n' << std::flush;
+    return 0;
+}
+
+} // namespace
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
@@ -20,12 +131,16 @@ int main(int argc, char *argv[]) {
     app.setOrganizationName("Konvert");
     QGuiApplication::setDesktopFileName("io.github.enesehs.konvert");
 
-    // One-shot Quick Convert / Batch Queue modes bypass konvert-settings.lock
-    // so they open immediately even while the Settings window is running.
+    // One-shot Quick Convert / Batch Queue / Larger-Output Prompt modes bypass
+    // konvert-settings.lock so they open immediately even while Settings is running.
     QStringList quickFiles;
     QStringList batchFiles;
     bool quickMode = false;
     bool batchMode = false;
+    bool promptLargerMode = false;
+    quint64 origBytes = 0;
+    quint64 outBytes = 0;
+    QString promptFile;
     for (int i = 1; i < argc; ++i) {
         const QString arg = QString::fromLocal8Bit(argv[i]);
         if (arg == "--quick-convert") {
@@ -44,6 +159,33 @@ int main(int argc, char *argv[]) {
             }
             break;
         }
+        if (arg == "--prompt-larger-output") {
+            promptLargerMode = true;
+        } else if (arg == "--orig-bytes" && i + 1 < argc) {
+            bool ok = false;
+            const quint64 val = QString::fromLocal8Bit(argv[++i]).toULongLong(&ok);
+            if (ok) origBytes = val;
+        } else if (arg.startsWith(QLatin1String("--orig-bytes="))) {
+            bool ok = false;
+            const quint64 val = arg.mid(13).toULongLong(&ok);
+            if (ok) origBytes = val;
+        } else if (arg == "--out-bytes" && i + 1 < argc) {
+            bool ok = false;
+            const quint64 val = QString::fromLocal8Bit(argv[++i]).toULongLong(&ok);
+            if (ok) outBytes = val;
+        } else if (arg.startsWith(QLatin1String("--out-bytes="))) {
+            bool ok = false;
+            const quint64 val = arg.mid(12).toULongLong(&ok);
+            if (ok) outBytes = val;
+        } else if (arg == "--file" && i + 1 < argc) {
+            promptFile = QString::fromLocal8Bit(argv[++i]);
+        } else if (arg.startsWith(QLatin1String("--file="))) {
+            promptFile = arg.mid(7);
+        }
+    }
+
+    if (promptLargerMode) {
+        return runPromptLargerOutput(origBytes, outBytes, promptFile);
     }
 
     if (quickMode) {
