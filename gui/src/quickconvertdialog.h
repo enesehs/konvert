@@ -105,6 +105,7 @@ private:
     QCheckBox *m_deleteOriginalCheck = nullptr;
     QCheckBox *m_skipSameExtCheck = nullptr;
     QCheckBox *m_skipIfLargerCheck = nullptr;
+    QCheckBox *m_autoStripMetadataCheck = nullptr;
     QCheckBox *m_forceCheck = nullptr;
     QLineEdit *m_outputDirEdit = nullptr;
 

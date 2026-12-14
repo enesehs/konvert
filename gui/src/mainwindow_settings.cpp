@@ -38,6 +38,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <cmath>
+#include <limits>
 
 #ifndef KONVERT_APP_VERSION
 #define KONVERT_APP_VERSION "v0.6.0"
@@ -93,6 +94,46 @@ static bool isPidPaused(qint64 pid) {
     if (pid <= 0) return false;
     const QString base = getCacheBaseDir();
     return QFileInfo::exists(QDir(QDir(base).filePath("pids")).filePath(QString("%1.paused").arg(pid)));
+}
+
+static bool isValidDiscordTargetSize(const QString &raw) {
+    const QString s = raw.trimmed().toLower();
+    if (s.isEmpty()) {
+        return false;
+    }
+    struct UnitSuffix {
+        const char *suffix;
+        double multiplier;
+    };
+    static constexpr UnitSuffix suffixes[] = {
+        {"gib", 1024.0 * 1024.0 * 1024.0},
+        {"gb",  1024.0 * 1024.0 * 1024.0},
+        {"g",   1024.0 * 1024.0 * 1024.0},
+        {"mib", 1024.0 * 1024.0},
+        {"mb",  1024.0 * 1024.0},
+        {"m",   1024.0 * 1024.0},
+        {"kib", 1024.0},
+        {"kb",  1024.0},
+        {"k",   1024.0},
+        {"b",   1.0},
+    };
+    QString numPart = s;
+    double multiplier = 1024.0 * 1024.0;
+    for (const auto &u : suffixes) {
+        const QLatin1String suf(u.suffix);
+        if (s.endsWith(suf)) {
+            numPart = s.left(s.size() - suf.size());
+            multiplier = u.multiplier;
+            break;
+        }
+    }
+    bool ok = false;
+    const double value = numPart.trimmed().toDouble(&ok);
+    if (!ok || !std::isfinite(value) || value <= 0.0) {
+        return false;
+    }
+    const double bytes = std::round(value * multiplier);
+    return bytes >= 1.0 && bytes <= static_cast<double>(std::numeric_limits<quint64>::max());
 }
 
 void MainWindow::updateProcessMonitor(bool force) {
@@ -291,6 +332,94 @@ QWidget* MainWindow::createSettingsTab() {
     });
     genLayout->addWidget(m_skipIfLargerCheck);
 
+    // Automatically strip EXIF, GPS, and container metadata (Issue #15)
+    auto *autoStripCheck = new QCheckBox(trKey("lbl_auto_strip_metadata", lang), genWidget);
+    autoStripCheck->setObjectName(QStringLiteral("autoStripMetadataCheck"));
+    autoStripCheck->setToolTip(trKey("tip_auto_strip_metadata", lang));
+    autoStripCheck->setChecked(m_config.autoStripMetadata);
+    connect(autoStripCheck, &QCheckBox::toggled, this, [this](bool checked) {
+        m_config.autoStripMetadata = checked;
+        saveSettings();
+    });
+    genLayout->addWidget(autoStripCheck);
+
+    // Policy when format conversion output is larger (Issue #18)
+    auto *largerPolicyRow = new QHBoxLayout();
+    auto *largerPolicyLabel = new QLabel(QString("<b>%1</b>").arg(trKey("lbl_larger_convert_policy", lang)), genWidget);
+    largerPolicyLabel->setToolTip(trKey("tip_larger_convert_policy", lang));
+    largerPolicyRow->addWidget(largerPolicyLabel);
+
+    auto *largerPolicyCombo = new QComboBox(genWidget);
+    largerPolicyCombo->setObjectName(QStringLiteral("largerConvertPolicyCombo"));
+    largerPolicyLabel->setBuddy(largerPolicyCombo);
+    largerPolicyCombo->addItem(trKey("opt_larger_ask", lang), QStringLiteral("ask"));
+    largerPolicyCombo->addItem(trKey("opt_larger_keep", lang), QStringLiteral("keep"));
+    largerPolicyCombo->addItem(trKey("opt_larger_skip", lang), QStringLiteral("skip"));
+    largerPolicyCombo->setToolTip(trKey("tip_larger_convert_policy", lang));
+    const int largerIdx = largerPolicyCombo->findData(m_config.largerConvertPolicy);
+    largerPolicyCombo->setCurrentIndex(largerIdx >= 0 ? largerIdx : 0);
+    connect(largerPolicyCombo, &QComboBox::currentIndexChanged, this, [this, largerPolicyCombo](int idx) {
+        if (!largerPolicyCombo || idx < 0) return;
+        m_config.largerConvertPolicy = largerPolicyCombo->itemData(idx).toString();
+        saveSettings();
+    });
+    largerPolicyRow->addWidget(largerPolicyCombo);
+    largerPolicyRow->addStretch();
+    genLayout->addLayout(largerPolicyRow);
+
+    // Configurable Discord target size (Issue #7)
+    auto *discordRow = new QHBoxLayout();
+    auto *discordLabel = new QLabel(QString("<b>%1</b>").arg(trKey("lbl_discord_target_size", lang)), genWidget);
+    discordLabel->setToolTip(trKey("tip_discord_target_size", lang));
+    discordRow->addWidget(discordLabel);
+
+    auto *discordTargetEdit = new QLineEdit(genWidget);
+    discordTargetEdit->setObjectName(QStringLiteral("discordTargetSizeEdit"));
+    discordLabel->setBuddy(discordTargetEdit);
+    discordTargetEdit->setPlaceholderText(QStringLiteral("10MB"));
+    discordTargetEdit->setText(m_config.discordTargetSize);
+    discordTargetEdit->setToolTip(trKey("tip_discord_target_size", lang));
+    discordTargetEdit->setMaximumWidth(140);
+    connect(discordTargetEdit, &QLineEdit::textEdited, this, [this](const QString &text) {
+        const QString trimmed = text.trimmed();
+        if (isValidDiscordTargetSize(trimmed) && m_config.discordTargetSize != trimmed) {
+            m_config.discordTargetSize = trimmed;
+            saveSettings();
+        }
+    });
+    connect(discordTargetEdit, &QLineEdit::editingFinished, this, [this, discordTargetEdit]() {
+        if (!discordTargetEdit) return;
+        const QString trimmed = discordTargetEdit->text().trimmed();
+        if (trimmed.isEmpty()) {
+            const QString defVal = QStringLiteral("10MB");
+            {
+                const QSignalBlocker blocker(discordTargetEdit);
+                discordTargetEdit->setText(defVal);
+            }
+            if (m_config.discordTargetSize != defVal) {
+                m_config.discordTargetSize = defVal;
+                saveSettings();
+            }
+            return;
+        }
+        if (isValidDiscordTargetSize(trimmed)) {
+            if (discordTargetEdit->text() != trimmed) {
+                const QSignalBlocker blocker(discordTargetEdit);
+                discordTargetEdit->setText(trimmed);
+            }
+            if (m_config.discordTargetSize != trimmed) {
+                m_config.discordTargetSize = trimmed;
+                saveSettings();
+            }
+        } else {
+            const QSignalBlocker blocker(discordTargetEdit);
+            discordTargetEdit->setText(m_config.discordTargetSize);
+        }
+    });
+    discordRow->addWidget(discordTargetEdit);
+    discordRow->addStretch();
+    genLayout->addLayout(discordRow);
+
     auto *revertRow = new QHBoxLayout();
     revertRow->addStretch();
     auto *revertDefaultsBtn = new QPushButton(
@@ -298,7 +427,10 @@ QWidget* MainWindow::createSettingsTab() {
         trKey("btn_revert_defaults", lang),
         genWidget
     );
-    connect(revertDefaultsBtn, &QPushButton::clicked, this, [this, revertDefaultsBtn]() {
+    QPointer<QCheckBox> autoStripPtr(autoStripCheck);
+    QPointer<QComboBox> largerPolicyPtr(largerPolicyCombo);
+    QPointer<QLineEdit> discordTargetPtr(discordTargetEdit);
+    connect(revertDefaultsBtn, &QPushButton::clicked, this, [this, revertDefaultsBtn, autoStripPtr, largerPolicyPtr, discordTargetPtr]() {
         const QString activeLang = currentLanguage();
         auto reply = QMessageBox::question(
             this,
@@ -316,7 +448,7 @@ QWidget* MainWindow::createSettingsTab() {
             btnPtr->setEnabled(false);
         }
         m_config.resetDefaults();
-        saveSettingsNowWithCallback([this, prevLang, prevTab, btnPtr](bool ok) {
+        saveSettingsNowWithCallback([this, prevLang, prevTab, btnPtr, autoStripPtr, largerPolicyPtr, discordTargetPtr](bool ok) {
             if (btnPtr) {
                 btnPtr->setEnabled(true);
             }
@@ -330,6 +462,19 @@ QWidget* MainWindow::createSettingsTab() {
                 }
             } else {
                 applyConfigToUi();
+                if (autoStripPtr) {
+                    const QSignalBlocker blocker(autoStripPtr);
+                    autoStripPtr->setChecked(m_config.autoStripMetadata);
+                }
+                if (largerPolicyPtr) {
+                    const QSignalBlocker blocker(largerPolicyPtr);
+                    const int idx = largerPolicyPtr->findData(m_config.largerConvertPolicy);
+                    largerPolicyPtr->setCurrentIndex(idx >= 0 ? idx : 0);
+                }
+                if (discordTargetPtr) {
+                    const QSignalBlocker blocker(discordTargetPtr);
+                    discordTargetPtr->setText(m_config.discordTargetSize);
+                }
             }
             QMessageBox::information(
                 this,

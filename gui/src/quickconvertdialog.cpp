@@ -257,6 +257,7 @@ void QuickConvertDialog::setupUi() {
         {trKey("qc_opt_jxl_lossless", m_lang), QStringLiteral("jxl_lossless")},
         {trKey("qc_opt_compress", m_lang), QStringLiteral("compress")},
         {trKey("qc_opt_web_opt", m_lang), QStringLiteral("web_opt")},
+        {trKey("qc_opt_discord", m_lang), QStringLiteral("discord")},
         {trKey("qc_opt_strip_metadata", m_lang), QStringLiteral("strip-metadata")},
         {trKey("qc_opt_resize_1080p", m_lang), QStringLiteral("resize_1080p")},
         {trKey("qc_opt_resize_50", m_lang), QStringLiteral("resize_50")},
@@ -276,7 +277,7 @@ void QuickConvertDialog::setupUi() {
         {QStringLiteral("3GP"), QStringLiteral("3gp")},
         {QStringLiteral("GIF"), QStringLiteral("gif")},
         {trKey("qc_opt_compress", m_lang), QStringLiteral("compress")},
-        {trKey("qc_opt_discord_20mb", m_lang), QStringLiteral("discord_20mb")},
+        {trKey("qc_opt_discord", m_lang), QStringLiteral("discord")},
         {trKey("qc_opt_email_25mb", m_lang), QStringLiteral("email_25mb")},
         {trKey("qc_opt_extract_audio", m_lang), QStringLiteral("extract-audio")},
         {trKey("qc_opt_remove_audio", m_lang), QStringLiteral("remove-audio")},
@@ -370,6 +371,12 @@ void QuickConvertDialog::setupUi() {
     m_skipIfLargerCheck = new QCheckBox(trKey("lbl_skip_if_larger", m_lang), ovrWidget);
     m_skipIfLargerCheck->setChecked(m_config.skipIfLarger);
     ovrLayout->addWidget(m_skipIfLargerCheck);
+
+    m_autoStripMetadataCheck = new QCheckBox(trKey("lbl_auto_strip_metadata", m_lang), ovrWidget);
+    m_autoStripMetadataCheck->setObjectName(QStringLiteral("autoStripMetadataCheck"));
+    m_autoStripMetadataCheck->setToolTip(trKey("tip_auto_strip_metadata", m_lang));
+    m_autoStripMetadataCheck->setChecked(m_config.autoStripMetadata);
+    ovrLayout->addWidget(m_autoStripMetadataCheck);
 
     m_forceCheck = new QCheckBox(trKey("qc_chk_force", m_lang), ovrWidget);
     m_forceCheck->setChecked(false);
@@ -765,6 +772,11 @@ QStringList QuickConvertDialog::buildConversionArgs() const {
         args << QStringLiteral("--skip-if-larger");
     } else if (m_skipIfLargerCheck) {
         args << QStringLiteral("--no-skip-if-larger");
+    }
+    if (m_autoStripMetadataCheck && m_autoStripMetadataCheck->isChecked()) {
+        args << QStringLiteral("--auto-strip-metadata");
+    } else if (m_autoStripMetadataCheck) {
+        args << QStringLiteral("--no-auto-strip-metadata");
     }
     if (m_forceCheck && m_forceCheck->isChecked()) {
         args << QStringLiteral("-f");

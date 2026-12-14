@@ -234,9 +234,9 @@ QWidget* MainWindow::createPhotosTab() {
     ), 8, 0);
 
     actionsGrid->addWidget(createActionCheckBox(
-        "discord_20mb_photo",
-        AppTranslator::trActionLabel("discord_20mb_photo", lang),
-        AppTranslator::trActionDesc("discord_20mb_photo", lang),
+        "discord_photo",
+        AppTranslator::trActionLabel("discord_photo", lang),
+        AppTranslator::trActionDesc("discord_photo", lang),
         "konvert-mail",
         actionsWidget
     ), 8, 1);
@@ -423,9 +423,9 @@ QWidget* MainWindow::createVideosTab() {
     ), 3, 1);
 
     actionsGrid->addWidget(createActionCheckBox(
-        "discord_20mb_video",
-        AppTranslator::trActionLabel("discord_20mb_video", lang),
-        AppTranslator::trActionDesc("discord_20mb_video", lang),
+        "discord_video",
+        AppTranslator::trActionLabel("discord_video", lang),
+        AppTranslator::trActionDesc("discord_video", lang),
         "konvert-mail",
         actionsWidget
     ), 4, 0);

@@ -462,6 +462,9 @@ def parse_qt6_reset_defaults(cpp_path: Path) -> dict[str, Any]:
             "delete_original": get_bool("deleteOriginal"),
             "skip_same_ext": get_bool("skipSameExt"),
             "skip_if_larger": get_bool("skipIfLarger"),
+            "discord_target_size": get_str_or_cleared("discordTargetSize"),
+            "auto_strip_metadata": get_bool("autoStripMetadata"),
+            "larger_convert_policy": get_str_or_cleared("largerConvertPolicy"),
         },
         "context_menu": {
             "enabled_actions": get_string_list("enabledActions"),

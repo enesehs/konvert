@@ -33,6 +33,9 @@ public:
     bool deleteOriginal = false;
     bool skipSameExt = false;
     bool skipIfLarger = true;
+    QString discordTargetSize = QStringLiteral("10MB");
+    bool autoStripMetadata = false;
+    QString largerConvertPolicy = QStringLiteral("ask"); // "ask", "keep", or "skip"
 
     // Context Menu Actions
     QStringList enabledActions;
