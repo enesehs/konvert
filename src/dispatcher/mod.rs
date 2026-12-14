@@ -250,7 +250,7 @@ pub(super) fn print_skipped_items(skipped: &[(PathBuf, converter::SkipReason)]) 
                 println!("{}: {}", t("msg_skipped_same_ext"), path.display());
             }
             converter::SkipReason::UnsupportedInMixedBatch => {
-                println!("Skipped (unsupported format): {}", path.display());
+                println!("{}: {}", t("msg_skipped_unsupported"), path.display());
             }
         }
     }
@@ -282,7 +282,7 @@ fn build_batch_notification_message(
             {
                 let file_name = path.file_name().and_then(|s| s.to_str()).unwrap_or("file");
                 return (
-                    "Skipped (Larger Output)".to_string(),
+                    t("notify_skipped_larger").to_string(),
                     format!(
                         "{}\n{} -> {}",
                         file_name,
@@ -292,7 +292,7 @@ fn build_batch_notification_message(
                 );
             }
             return (
-                "Skipped (Larger Output)".to_string(),
+                t("notify_skipped_larger").to_string(),
                 format!(
                     "{} {} (skipped: output would be larger)",
                     skipped_count,

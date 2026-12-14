@@ -54,20 +54,21 @@ pub fn check_for_updates() -> Result<()> {
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         bail!(
-            "Failed to query GitHub releases ({}): {}",
+            "{} ({}): {}",
+            crate::i18n::t("err_update_query"),
             output.status,
             stderr.trim()
         );
     }
 
     let payload: serde_json::Value = serde_json::from_slice(&output.stdout)
-        .with_context(|| "Invalid JSON response from GitHub releases API")?;
+        .with_context(|| crate::i18n::t("err_update_json"))?;
     let tag = payload
         .get("tag_name")
         .and_then(|v| v.as_str())
         .map(str::trim)
         .filter(|s| validate_tag(s))
-        .ok_or_else(|| anyhow::anyhow!("Release tag_name missing or malformed in response"))?;
+        .ok_or_else(|| anyhow::anyhow!("{}", crate::i18n::t("err_update_tag")))?;
 
     if is_newer_version(tag, current_version) {
         println!(

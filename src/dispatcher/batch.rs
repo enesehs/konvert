@@ -12,7 +12,7 @@ use super::{
     resolve_larger_candidates,
 };
 
-/// Toplu dosya dönüştürme akışını Rayon iş parçacığı havuzuyla yürütür, anlık ilerleme çubuğu ve ETA yayınlar.
+/// Runs batch conversion using a Rayon thread pool, emitting live progress and ETA updates.
 pub fn run_batch_conversion(
     files: &[PathBuf],
     opts: &ConvertOptions,
@@ -101,13 +101,25 @@ pub fn run_batch_conversion(
 
     if skipped_count > 0 {
         println!(
-            "Batch conversion finished: {} succeeded, {} skipped, {} failed. {}",
-            success_count, skipped_count, fail_count, savings_str
+            "{}: {} {}, {} {}, {} {}. {}",
+            crate::i18n::t("msg_batch_finished"),
+            success_count,
+            crate::i18n::t("label_succeeded"),
+            skipped_count,
+            crate::i18n::t("label_skipped"),
+            fail_count,
+            crate::i18n::t("label_failed"),
+            savings_str
         );
     } else {
         println!(
-            "Batch conversion finished: {} succeeded, {} failed. {}",
-            success_count, fail_count, savings_str
+            "{}: {} {}, {} {}. {}",
+            crate::i18n::t("msg_batch_finished"),
+            success_count,
+            crate::i18n::t("label_succeeded"),
+            fail_count,
+            crate::i18n::t("label_failed"),
+            savings_str
         );
     }
 

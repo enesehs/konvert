@@ -1,9 +1,9 @@
-//! Harici araç bağımlılıklarının varlık kontrolü.
+//! External tool dependency availability checks.
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
-/// PATH içinde çalıştırılabilir bir komut var mı?
+/// Checks whether an executable command exists in PATH.
 pub fn command_exists(name: &str) -> bool {
     let Some(path_var) = std::env::var_os("PATH") else {
         return false;
@@ -29,7 +29,7 @@ fn command_exists_in_paths(name: &str, path_var: &OsStr) -> bool {
     })
 }
 
-/// `magick` yoksa `convert` (ImageMagick 6) da kabul edilir.
+/// Accepts `convert` (ImageMagick 6) if `magick` is not installed.
 pub fn imagemagick_available() -> bool {
     command_exists("magick") || command_exists("convert")
 }
@@ -40,7 +40,7 @@ mod tests {
 
     #[test]
     fn test_known_command_exists() {
-        // `sh` neredeyse her Linux sisteminde PATH'te bulunur.
+        // `sh` is present in PATH on virtually every Unix/Linux system.
         assert!(command_exists("sh"));
         assert!(!command_exists("konvert-olmayan-bir-arac"));
     }

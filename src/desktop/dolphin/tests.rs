@@ -28,17 +28,30 @@ fn test_all_action_ids_are_unique() {
     let total = ids.len();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), total, "yinelenen action id'si var");
+    assert_eq!(ids.len(), total, "duplicate action id");
 }
 
 #[test]
-fn test_all_actions_have_russian_labels() {
+fn test_all_actions_have_9_language_labels() {
     for act in ALL_ACTIONS {
-        assert!(
-            !act.name_ru.trim().is_empty(),
-            "action {} missing name_ru",
-            act.id
-        );
+        for (lang, val) in [
+            ("en", act.name_en),
+            ("tr", act.name_tr),
+            ("de", act.name_de),
+            ("fr", act.name_fr),
+            ("es", act.name_es),
+            ("it", act.name_it),
+            ("ru", act.name_ru),
+            ("zh", act.name_zh),
+            ("ja", act.name_ja),
+        ] {
+            assert!(
+                !val.trim().is_empty(),
+                "action {} missing name_{}",
+                act.id,
+                lang
+            );
+        }
     }
 }
 
@@ -74,7 +87,10 @@ fn test_dolphin_first_action_uses_konvert_symbolic_and_numeric_order() {
         assert!(header_block.contains("X-KDE-Priority=TopLevel"));
         assert!(header_block.contains("X-KDE-Submenu=Konvert"));
         assert!(content.contains("X-KDE-ServiceTypes=KonqPopupMenu/Plugin"));
+        assert!(content.contains("Name[it]="));
         assert!(content.contains("Name[ru]="));
+        assert!(content.contains("Name[zh]="));
+        assert!(content.contains("Name[ja]="));
         let first_action_block = content.split("[Desktop Action ").nth(1).unwrap();
         assert!(
             first_action_block.starts_with("00_quickConvert]")

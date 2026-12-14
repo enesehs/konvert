@@ -520,33 +520,36 @@ pub struct Cli {
     pub watch_interval: Option<u64>,
 }
 
-/// `128k`, `192k`, `1.5m` gibi ses bit hızlarını doğrular (`k` veya `m` soneki zorunludur).
+/// Validates audio bitrates such as `128k`, `192k`, or `1.5m` (`k` or `m` suffix required).
 fn parse_bitrate(value: &str) -> Result<String, String> {
     crate::config::validate_bitrate(value).map_err(|e| e.to_string())
 }
 
-/// `--dpi` için `36..=1200` aralığında PDF/belge DPI doğrulaması.
+/// Validates PDF/document DPI for `--dpi` in the `36..=1200` range.
 fn parse_pdf_dpi(value: &str) -> Result<u32, String> {
     let parsed: u32 = value
         .trim()
         .parse()
-        .map_err(|_| format!("geçersiz DPI değeri: {value}"))?;
+        .map_err(|_| format!("{}: {value}", crate::i18n::t("err_invalid_dpi")))?;
     crate::config::validate_pdf_dpi(parsed).map_err(|e| e.to_string())
 }
 
-/// `--jobs` için 1-64 aralığında tam sayı doğrulaması.
+/// Validates integer job count for `--jobs` in the 1-64 range.
 fn parse_jobs(value: &str) -> Result<usize, String> {
     match value.trim().parse::<usize>() {
         Ok(n) if (1..=64).contains(&n) => Ok(n),
-        _ => Err(format!("geçersiz iş sayısı: {value} (1-64 arası olmalı)")),
+        _ => Err(format!("{}: {value}", crate::i18n::t("err_invalid_jobs"))),
     }
 }
 
-/// `--gif-duration` için 0-36000 saniye aralığı.
+/// Validates `--gif-duration` in the 0-36000 seconds range.
 fn parse_gif_duration(value: &str) -> Result<f64, String> {
     match value.trim().parse::<f64>() {
         Ok(seconds) if seconds.is_finite() && (0.0..=36000.0).contains(&seconds) => Ok(seconds),
-        _ => Err(format!("geçersiz GIF süresi: {value} (0-36000 saniye)")),
+        _ => Err(format!(
+            "{}: {value}",
+            crate::i18n::t("err_invalid_gif_duration")
+        )),
     }
 }
 

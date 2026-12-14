@@ -102,7 +102,7 @@ impl KdeJobView {
                     return;
                 }
 
-                // Plasma 6 JobViewV2 düğmelerinden gelen Duraklat / Devam Et / İptal sinyallerini dinle.
+                // Listen for Pause / Resume / Cancel signals from Plasma 6 JobViewV2 buttons.
                 let conn_sig = conn.clone();
                 let job_path_sig = job_path.clone();
                 let listener_handle = std::thread::spawn(move || {

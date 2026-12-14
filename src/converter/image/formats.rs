@@ -51,7 +51,7 @@ pub(super) fn encode_avif_with_quality<W: std::io::Write>(
                 rgba.height(),
                 image::ExtendedColorType::Rgba8,
             )
-            .context("AVIF kodlama hatası")?;
+            .context(crate::i18n::t("err_avif_encode"))?;
     } else {
         let rgb = img.to_rgb8();
         encoder
@@ -61,7 +61,7 @@ pub(super) fn encode_avif_with_quality<W: std::io::Write>(
                 rgb.height(),
                 image::ExtendedColorType::Rgb8,
             )
-            .context("AVIF kodlama hatası")?;
+            .context(crate::i18n::t("err_avif_encode"))?;
     }
     Ok(())
 }
@@ -81,7 +81,7 @@ pub fn parse_image_format(target: &str) -> Option<ImageFormat> {
     }
 }
 
-/// JXL, SVG ve standart görselleri açmak için birleşik resim yükleyici
+/// Unified image loader supporting JXL, SVG, HEIC/AVIF, and standard formats.
 pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
     let ext = input_path
         .extension()
@@ -100,7 +100,7 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
             if crate::process::is_cancelled_error(&e) {
                 e
             } else {
-                e.context("djxl komutu çalıştırılamadı")
+                e.context(crate::i18n::t("err_djxl_spawn"))
             }
         })?;
 
@@ -112,7 +112,7 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
             );
         }
 
-        image::load_from_memory(&output.stdout).with_context(|| "djxl çıktısı bellekten okunamadı")
+        image::load_from_memory(&output.stdout).with_context(|| crate::i18n::t("err_djxl_read"))
     } else if ext == "svg" {
         let safe_input = crate::converter::im_input_arg(input_path);
         let mut magick_cmd = Command::new("magick");
@@ -138,7 +138,7 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
                     .arg(&safe_input)
                     .arg("png:-");
                 crate::process::run_tracked_output(&mut convert_cmd)
-                    .with_context(|| "SVG rasterleştirici (magick veya convert) çalıştırılamadı")?
+                    .with_context(|| crate::i18n::t("err_svg_raster_spawn"))?
             }
         };
 
@@ -151,7 +151,7 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
         }
 
         image::load_from_memory(&output.stdout)
-            .with_context(|| "SVG raster çıktısı bellekten okunamadı")
+            .with_context(|| crate::i18n::t("err_svg_raster_read"))
     } else if ext == "heic" || ext == "heif" || ext == "avif" {
         let safe_input = crate::converter::im_input_arg(input_path);
         let mut magick_cmd = Command::new("magick");
@@ -167,9 +167,8 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
                     .arg(&safe_input)
                     .arg("-auto-orient")
                     .arg("png:-");
-                crate::process::run_tracked_output(&mut convert_cmd).with_context(
-                    || "AVIF/HEIC/HEIF okuyucu (magick veya convert) çalıştırılamadı",
-                )?
+                crate::process::run_tracked_output(&mut convert_cmd)
+                    .with_context(|| crate::i18n::t("err_heif_spawn"))?
             }
         };
 
@@ -181,34 +180,45 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
             );
         }
 
-        image::load_from_memory(&output.stdout)
-            .with_context(|| "AVIF/HEIC/HEIF çıktısı bellekten okunamadı")
+        image::load_from_memory(&output.stdout).with_context(|| crate::i18n::t("err_heif_read"))
     } else {
-        let file = File::open(input_path)
-            .with_context(|| format!("Görsel açılamadı: {}", input_path.display()))?;
-        decode_with_orientation(std::io::BufReader::new(file))
-            .with_context(|| format!("Görsel açılamadı: {}", input_path.display()))
+        let file = File::open(input_path).with_context(|| {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_image_open"),
+                input_path.display()
+            )
+        })?;
+        decode_with_orientation(std::io::BufReader::new(file)).with_context(|| {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_image_open"),
+                input_path.display()
+            )
+        })
     }
 }
 
-/// EXIF yön etiketini uygulayarak görseli çözer.
+/// Decodes an image while applying its EXIF orientation tag.
 ///
-/// `image` crate yön etiketini otomatik uygulamaz; uygulanmazsa telefon
-/// fotoğrafları 90° yanlış görünür. Yön, çözücüden okunup piksele gömülür.
+/// The `image` crate does not apply orientation tags automatically; without this,
+/// phone photos appear rotated by 90 degrees. Orientation is read from the decoder
+/// and baked into pixels.
 pub(super) fn decode_with_orientation<R>(reader: R) -> Result<DynamicImage>
 where
     R: BufRead + Seek,
 {
     let reader = image::ImageReader::new(reader)
         .with_guessed_format()
-        .context("Görsel formatı tanınamadı")?;
+        .context(crate::i18n::t("err_image_format_unknown"))?;
     let mut decoder = reader
         .into_decoder()
-        .context("Görsel çözücü başlatılamadı")?;
+        .context(crate::i18n::t("err_image_decoder_init"))?;
     let orientation = decoder
         .orientation()
         .unwrap_or(image::metadata::Orientation::NoTransforms);
-    let mut img = DynamicImage::from_decoder(decoder).context("Görsel çözülemedi")?;
+    let mut img =
+        DynamicImage::from_decoder(decoder).context(crate::i18n::t("err_image_decode"))?;
     img.apply_orientation(orientation);
     Ok(img)
 }
@@ -297,7 +307,7 @@ pub fn convert_image_with_policy_and_strip(
     )?;
     ensure_parent_dir(&output_path)?;
 
-    // SVG (.svg) - Sistemde potrace varsa gerçek vektörizasyon (tracing), yoksa ImageMagick ile gömme.
+    // SVG (.svg) - true vector tracing if potrace is installed; otherwise embed via ImageMagick.
     if target_lower == "svg" {
         let pending = crate::converter::PendingOutput::new(&output_path);
 
@@ -446,8 +456,13 @@ pub fn convert_image_with_policy_and_strip(
         );
     }
 
-    let format = parse_image_format(&target_lower)
-        .with_context(|| format!("Desteklenmeyen görsel formatı: {}", target_lower))?;
+    let format = parse_image_format(&target_lower).with_context(|| {
+        format!(
+            "{}: {}",
+            crate::i18n::t("err_unsupported_image_format"),
+            target_lower
+        )
+    })?;
 
     match format {
         ImageFormat::WebP => {
@@ -477,8 +492,13 @@ pub fn convert_image_with_policy_and_strip(
             }
             let img = open_dynamic_image(input_path)?;
             crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
-                img.write_to(writer, ImageFormat::WebP)
-                    .context("WebP kaydetme hatası")?;
+                img.write_to(writer, ImageFormat::WebP).with_context(|| {
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_image_save"),
+                        output_path.display()
+                    )
+                })?;
                 Ok(())
             })?;
         }
@@ -491,7 +511,11 @@ pub fn convert_image_with_policy_and_strip(
                 crate::process::global_job_control(),
                 |writer| {
                     img.write_to(writer, ImageFormat::Png).with_context(|| {
-                        format!("Görsel kaydedilemedi: {}", output_path.display())
+                        format!(
+                            "{}: {}",
+                            crate::i18n::t("err_image_save"),
+                            output_path.display()
+                        )
                     })?;
                     Ok(())
                 },
@@ -526,7 +550,11 @@ pub fn convert_image_with_policy_and_strip(
                 resized
                     .write_to(writer, ImageFormat::Ico)
                     .with_context(|| {
-                        format!("ICO formatında kaydedilemedi: {}", output_path.display())
+                        format!(
+                            "{}: {}",
+                            crate::i18n::t("err_image_save"),
+                            output_path.display()
+                        )
                     })?;
                 Ok(())
             })?;
@@ -549,7 +577,11 @@ pub fn convert_image_with_policy_and_strip(
             let img = open_dynamic_image(input_path)?;
             crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 img.write_to(writer, ImageFormat::Bmp).with_context(|| {
-                    format!("BMP formatında kaydedilemedi: {}", output_path.display())
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_image_save"),
+                        output_path.display()
+                    )
                 })?;
                 Ok(())
             })?;
@@ -560,7 +592,13 @@ pub fn convert_image_with_policy_and_strip(
             let rgb = flatten_to_rgb8(&img);
             crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 let mut encoder = JpegEncoder::new_with_quality(writer, q);
-                encoder.encode_image(&rgb).context("JPEG kodlama hatası")?;
+                encoder.encode_image(&rgb).with_context(|| {
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_image_save"),
+                        output_path.display()
+                    )
+                })?;
                 Ok(())
             })?;
         }
@@ -574,8 +612,13 @@ pub fn convert_image_with_policy_and_strip(
         _ => {
             let img = open_dynamic_image(input_path)?;
             crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
-                img.write_to(writer, format)
-                    .with_context(|| format!("Görsel kaydedilemedi: {}", output_path.display()))?;
+                img.write_to(writer, format).with_context(|| {
+                    format!(
+                        "{}: {}",
+                        crate::i18n::t("err_image_save"),
+                        output_path.display()
+                    )
+                })?;
                 Ok(())
             })?;
         }
@@ -699,7 +742,13 @@ fn embed_image_to_svg(input_path: &Path, output_path: &Path) -> Result<()> {
     let mime = if ext == "jpg" || ext == "jpeg" {
         let rgb = flatten_to_rgb8(&img);
         let mut encoder = JpegEncoder::new_with_quality(&mut buf, 92);
-        encoder.encode_image(&rgb).context("JPEG kodlama hatası")?;
+        encoder.encode_image(&rgb).with_context(|| {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_image_save"),
+                output_path.display()
+            )
+        })?;
         "image/jpeg"
     } else {
         img.write_to(&mut buf, ImageFormat::Png)?;

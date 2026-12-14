@@ -158,7 +158,7 @@ pub(super) fn remove_konvert_desktop_files_in_dir(dir: &Path) -> bool {
 }
 
 pub fn get_service_menus_dir() -> Result<PathBuf> {
-    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    let base_dirs = BaseDirs::new().context(crate::i18n::t("err_home_dir_not_found"))?;
     let path = base_dirs.data_local_dir().join("kio").join("servicemenus");
     Ok(path)
 }

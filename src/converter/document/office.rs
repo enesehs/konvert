@@ -106,7 +106,7 @@ pub fn convert_to_pdf_via_soffice_with_policy(
     let _profile_guard = TempDirGuard::new(temp_profile.clone());
     let _outdir_guard = TempDirGuard::new(temp_outdir.clone());
 
-    // Paralel LibreOffice kilit çatışmasını önlemek için süreç içi kilit ve bağımsız profil
+    // In-process lock and isolated profile to prevent parallel LibreOffice lock collisions
     let lock = acquire_soffice_lock();
     let mut cmd = build_soffice_pdf_command(input_path, &temp_profile, &temp_outdir);
     let output = crate::process::run_tracked_output(&mut cmd);
@@ -134,7 +134,7 @@ pub fn convert_to_pdf_via_soffice_with_policy(
     let input_stem = input_path
         .file_stem()
         .and_then(|s| s.to_str())
-        .ok_or_else(|| anyhow::anyhow!("Geçersiz dosya adı"))?;
+        .ok_or_else(|| anyhow::anyhow!("{}", crate::i18n::t("err_invalid_filename")))?;
     let expected_pdf = temp_outdir.join(format!("{}.pdf", input_stem));
     let generated = if expected_pdf.exists() {
         expected_pdf
@@ -327,9 +327,7 @@ pub fn convert_udf_with_policy(
             )?;
 
             convert_to_pdf_via_soffice_with_policy(&temp_html, &output_path, &target_dir, policy)
-                .with_context(|| {
-                    "UDF -> PDF dönüşümü için sisteminizde LibreOffice (soffice) kurulu olmalıdır"
-                })
+                .with_context(|| crate::i18n::t("err_udf_needs_libreoffice"))
         }
         _ => {
             bail!(
@@ -388,7 +386,7 @@ pub fn convert_docx_with_policy(
 
     match target_format.to_lowercase().as_str() {
         "html" => {
-            write_html_document_with_policy("Doküman", None, &text_content, &output_path, policy)
+            write_html_document_with_policy("Document", None, &text_content, &output_path, policy)
         }
         "txt" | "text" => {
             let pending = crate::converter::PendingOutput::new(&output_path);
@@ -410,7 +408,7 @@ pub(super) fn extract_docx_text_with_budget<R: Read + std::io::Seek>(
     input_path: &Path,
     total_budget: u64,
 ) -> Result<String> {
-    // Belge bileşenlerini tara: üstbilgi, ana metin, dipnotlar, sonnotlar ve altbilgiler
+    // Scan document parts: headers, main body, footnotes, endnotes, and footers
     let mut header_names = Vec::new();
     let mut footer_names = Vec::new();
     let mut footnote_names = Vec::new();
@@ -438,7 +436,7 @@ pub(super) fn extract_docx_text_with_budget<R: Read + std::io::Seek>(
     let mut full_text_sections = Vec::new();
     let mut remaining_budget = total_budget;
 
-    // 1. Üstbilgiler (Headers)
+    // 1. Headers
     for h_name in &header_names {
         let h_xml = read_docx_part(archive, h_name, &mut remaining_budget, input_path)?;
         let h_text = extract_text_from_xml(&h_xml);
@@ -447,7 +445,7 @@ pub(super) fn extract_docx_text_with_budget<R: Read + std::io::Seek>(
         }
     }
 
-    // 2. Ana Belge (word/document.xml)
+    // 2. Main Document (word/document.xml)
     if has_document_xml {
         let main_xml = read_docx_part(
             archive,
@@ -461,25 +459,25 @@ pub(super) fn extract_docx_text_with_budget<R: Read + std::io::Seek>(
         }
     }
 
-    // 3. Dipnotlar (Footnotes)
+    // 3. Footnotes
     for fn_name in &footnote_names {
         let fn_xml = read_docx_part(archive, fn_name, &mut remaining_budget, input_path)?;
         let fn_text = extract_text_from_xml(&fn_xml);
         if !fn_text.is_empty() {
-            full_text_sections.push(format!("--- Dipnotlar ---\n{}", fn_text));
+            full_text_sections.push(format!("--- Footnotes ---\n{}", fn_text));
         }
     }
 
-    // 4. Sonnotlar (Endnotes)
+    // 4. Endnotes
     for en_name in &endnote_names {
         let en_xml = read_docx_part(archive, en_name, &mut remaining_budget, input_path)?;
         let en_text = extract_text_from_xml(&en_xml);
         if !en_text.is_empty() {
-            full_text_sections.push(format!("--- Sonnotlar ---\n{}", en_text));
+            full_text_sections.push(format!("--- Endnotes ---\n{}", en_text));
         }
     }
 
-    // 5. Altbilgiler (Footers)
+    // 5. Footers
     for f_name in &footer_names {
         let f_xml = read_docx_part(archive, f_name, &mut remaining_budget, input_path)?;
         let f_text = extract_text_from_xml(&f_xml);
@@ -507,7 +505,7 @@ fn read_docx_part<R: Read + std::io::Seek>(
 ) -> Result<String> {
     let entry = archive
         .by_name(part_name)
-        .with_context(|| format!("DOCX bileşeni okunamadı: {}", part_name))?;
+        .with_context(|| format!("{}: {}", crate::i18n::t("err_docx_read_part"), part_name))?;
     let xml = read_limited_xml(entry, *remaining_budget, input_path)?;
     *remaining_budget = remaining_budget.saturating_sub(xml.len() as u64);
     Ok(xml)

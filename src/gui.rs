@@ -20,13 +20,13 @@ fn is_executable_file(path: &Path) -> bool {
     }
 }
 
-/// Konvert Qt6 Ayarlar uygulamasını (`konvert-settings`) başlatır.
-/// Çalıştırılabilir dosyayı sırasıyla mevcut ikilinin yanında, yerel dizinlerde ve sistem yollarında arar.
+/// Launches the Konvert Qt6 Settings application (`konvert-settings`).
+/// Searches beside the current binary, in local prefixes, and in system paths.
 pub fn launch_settings_gui() -> Result<()> {
     launch_gui_with_args(&[])
 }
 
-/// Konvert Qt6 uygulamasını (`konvert-settings`) verilen CLI argümanlarıyla başlatır.
+/// Locates the Konvert Qt6 binary (`konvert-settings`).
 fn find_settings_binary() -> Option<PathBuf> {
     let mut candidates = Vec::new();
 
@@ -140,7 +140,7 @@ pub fn launch_gui_with_args(args: &[String]) -> Result<()> {
         .stderr(stderr_cfg);
 
     cmd.spawn()
-        .context("Failed to launch konvert settings GUI")?;
+        .context(crate::i18n::t("err_launch_settings_gui"))?;
     Ok(())
 }
 

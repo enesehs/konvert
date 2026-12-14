@@ -106,11 +106,16 @@ where
 
     let pending = crate::converter::PendingOutput::new(output_path);
     {
-        let file = File::create(pending.path())
-            .with_context(|| format!("Dosya oluşturulamadı: {}", pending.path().display()))?;
+        let file = File::create(pending.path()).with_context(|| {
+            format!(
+                "{}: {}",
+                crate::i18n::t("err_file_create"),
+                pending.path().display()
+            )
+        })?;
         let mut writer = std::io::BufWriter::with_capacity(64 * 1024, file);
         write(&mut writer)?;
-        writer.flush().context("Tampon diske yazılamadı")?;
+        writer.flush().context(crate::i18n::t("err_flush_buffer"))?;
     }
     if optimize_png {
         optimize_png_with_oxipng_with(pending.path(), ctrl)?;

@@ -66,7 +66,7 @@ fn main() -> Result<()> {
     }
 
     if cli.files.is_empty() && cli.watch.is_none() {
-        // Masaüstü oturumunda argümansız çağrıldıysa Ayarlar arayüzünü aç
+        // Launch the Settings UI when invoked with no arguments in a desktop session.
         let has_display = std::env::var("WAYLAND_DISPLAY")
             .map(|v| !v.trim().is_empty())
             .unwrap_or(false)
@@ -76,7 +76,7 @@ fn main() -> Result<()> {
 
         if has_display {
             launch_settings_gui()
-                .map_err(|e| anyhow::anyhow!("Failed to launch settings app: {:#}", e))?;
+                .map_err(|e| anyhow::anyhow!("{}: {:#}", i18n::t("err_launch_settings"), e))?;
             return Ok(());
         }
 
@@ -91,7 +91,7 @@ fn main() -> Result<()> {
         .clone()
         .or_else(|| config.general.output_directory.as_ref().map(PathBuf::from));
 
-    // 1. Çoklu görseli PDF olarak birleştir
+    // 1. Merge multiple images into a single PDF
     if cli.merge_pdf {
         let files = if cli.recursive {
             converter::expand_files_recursive(&cli.files, None)
@@ -113,11 +113,11 @@ fn main() -> Result<()> {
 
     let (mixed_targets, image_target_jxl_lossless) = build_mixed_targets(&cli);
 
-    // Hedef formatı belirle
+    // Resolve the target format
     let (target, target_jxl_lossless) = if let Some(r) = &cli.resize {
         (format!("resize_{}", r), false)
     } else if let Some(ts) = &cli.target_size {
-        // Alt-dize eşlemesi YOK: "18mb" 18 MB olmalı, 8 MB değil.
+        // NO substring matching: "18mb" must mean 18 MB, not 8 MB.
         (format!("target_{}", ts.trim().to_lowercase()), false)
     } else if cli.strip_metadata {
         ("strip-metadata".to_string(), false)
@@ -194,7 +194,7 @@ fn main() -> Result<()> {
 
     if let Some(ref watch_dir) = cli.watch {
         if mixed_targets.any_set() {
-            bail!("--watch cannot be combined with mixed --target-* flags; pass -t <fmt>");
+            bail!("{}", i18n::t("err_watch_mixed_flags"));
         }
         return watch::run_watch_loop(
             watch_dir,
@@ -342,11 +342,12 @@ fn try_handle_management_commands(
         if !paused_pids.is_empty() {
             let pid_list: Vec<String> = paused_pids.iter().map(ToString::to_string).collect();
             println!(
-                "Active Konvert process paused (PID: {}).",
+                "{} (PID: {}).",
+                i18n::t("msg_process_paused"),
                 pid_list.join(", ")
             );
         } else {
-            println!("Failed to pause active conversion process.");
+            println!("{}", i18n::t("err_process_pause_failed"));
         }
         return Ok(true);
     }
@@ -376,11 +377,12 @@ fn try_handle_management_commands(
         if !resumed_pids.is_empty() {
             let pid_list: Vec<String> = resumed_pids.iter().map(ToString::to_string).collect();
             println!(
-                "Active Konvert process resumed (PID: {}).",
+                "{} (PID: {}).",
+                i18n::t("msg_process_resumed"),
                 pid_list.join(", ")
             );
         } else {
-            println!("Failed to resume active conversion process.");
+            println!("{}", i18n::t("err_process_resume_failed"));
         }
         return Ok(true);
     }
@@ -408,12 +410,13 @@ fn try_handle_management_commands(
         if !cancelled_pids.is_empty() {
             let pid_list: Vec<String> = cancelled_pids.iter().map(ToString::to_string).collect();
             println!(
-                "Active Konvert process cancelled (PID: {}).",
+                "{} (PID: {}).",
+                i18n::t("msg_process_cancelled"),
                 pid_list.join(", ")
             );
-            notifier.success("Konvert", "Conversion process cancelled.");
+            notifier.success("Konvert", i18n::t("notify_process_cancelled_body"));
         } else {
-            println!("Conversion process already finished.");
+            println!("{}", i18n::t("msg_process_already_finished"));
         }
         return Ok(true);
     }
@@ -429,7 +432,7 @@ fn try_handle_management_commands(
 
     if cli.settings {
         launch_settings_gui()
-            .map_err(|e| anyhow::anyhow!("Failed to launch settings app: {:#}", e))?;
+            .map_err(|e| anyhow::anyhow!("{}: {:#}", i18n::t("err_launch_settings"), e))?;
         return Ok(true);
     }
 
@@ -442,7 +445,7 @@ fn try_handle_management_commands(
         let cfg = Config::default();
         save_config_for_cli(&cfg, config_path_override)?;
         sync_menus_for_cli(&cfg, cli, skip_menu_sync);
-        println!("Configuration reset to factory defaults.");
+        println!("{}", i18n::t("msg_config_reset"));
         return Ok(true);
     }
 
@@ -451,7 +454,7 @@ fn try_handle_management_commands(
             println!("{}", val);
             return Ok(true);
         } else {
-            bail!("Unknown config key: {}", key);
+            bail!("{}: {}", i18n::t("err_unknown_config_key_cli"), key);
         }
     }
 
@@ -460,12 +463,12 @@ fn try_handle_management_commands(
         let key = parts.next().unwrap_or("").trim();
         let val = parts.next().unwrap_or("").trim();
         if key.is_empty() {
-            bail!("Invalid format for --config-set. Use KEY=VALUE");
+            bail!("{}", i18n::t("err_config_set_format"));
         }
         let mut cfg = config.clone();
         cfg.set_key_value(key, val)?;
         save_config_for_cli(&cfg, config_path_override)?;
-        println!("Configuration updated: {} = {}", key, val);
+        println!("{}: {} = {}", i18n::t("msg_config_updated"), key, val);
         if key.starts_with("context_menu.") {
             sync_menus_for_cli(&cfg, cli, skip_menu_sync);
         }
@@ -486,7 +489,7 @@ fn try_handle_management_commands(
         cfg.update_from_json(&content)?;
         save_config_for_cli(&cfg, config_path_override)?;
         sync_menus_for_cli(&cfg, cli, skip_menu_sync);
-        println!("Configuration saved and context menu synchronized.");
+        println!("{}", i18n::t("msg_config_saved_synced"));
         return Ok(true);
     }
 
@@ -514,10 +517,10 @@ fn try_handle_management_commands(
                 batch_queue::list_files()?.len(),
             ),
         };
-        println!("Added {} file(s) to batch queue (total: {}).", added, total);
+        println!("{}: {} ({})", i18n::t("msg_batch_added"), added, total);
         notifier.success(
             "Konvert Batch Queue",
-            &format!("Added {} file(s) ({} queued)", added, total),
+            &format!("{}: {} ({})", i18n::t("msg_batch_added"), added, total),
         );
         return Ok(true);
     }
@@ -537,8 +540,10 @@ fn try_handle_management_commands(
             ),
         };
         println!(
-            "Removed {} file(s) from batch queue (remaining: {}).",
-            removed, remaining
+            "{}: {} ({})",
+            i18n::t("msg_batch_removed"),
+            removed,
+            remaining
         );
         return Ok(true);
     }
@@ -549,7 +554,7 @@ fn try_handle_management_commands(
             None => batch_queue::list_files()?,
         };
         if queued.is_empty() {
-            println!("Batch queue is empty.");
+            println!("{}", i18n::t("msg_batch_empty"));
         } else {
             for p in &queued {
                 println!("{}", p.display());
@@ -576,7 +581,7 @@ fn try_handle_management_commands(
             Some(q) => batch_queue::clear_at(q)?,
             None => batch_queue::clear()?,
         }
-        println!("Batch queue cleared.");
+        println!("{}", i18n::t("msg_batch_cleared"));
         return Ok(true);
     }
 
@@ -590,7 +595,7 @@ fn try_handle_management_commands(
             gui_args.push(p.to_string_lossy().into_owned());
         }
         launch_gui_with_args(&gui_args)
-            .map_err(|e| anyhow::anyhow!("Failed to launch settings app: {:#}", e))?;
+            .map_err(|e| anyhow::anyhow!("{}: {:#}", i18n::t("err_launch_settings"), e))?;
         return Ok(true);
     }
 
@@ -600,7 +605,7 @@ fn try_handle_management_commands(
             gui_args.push(p.to_string_lossy().into_owned());
         }
         launch_gui_with_args(&gui_args)
-            .map_err(|e| anyhow::anyhow!("Failed to launch settings app: {:#}", e))?;
+            .map_err(|e| anyhow::anyhow!("{}: {:#}", i18n::t("err_launch_settings"), e))?;
         return Ok(true);
     }
 
@@ -633,7 +638,7 @@ fn try_handle_management_commands(
         let mut cfg = config.clone();
         cfg.profiles.insert(validated_name.clone(), profile);
         save_config_for_cli(&cfg, config_path_override)?;
-        println!("Profile '{}' saved to config.", validated_name);
+        println!("{}: '{}'", i18n::t("msg_profile_saved"), validated_name);
         return Ok(true);
     }
 

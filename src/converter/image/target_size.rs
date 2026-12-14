@@ -70,7 +70,7 @@ pub fn compress_image_to_size_with_suffix_and_policy(
         .unwrap_or("jpg")
         .to_lowercase();
 
-    // Kayıpsız / vektör / palet formatları kaliteyle küçülmez; hedef küçükse WebP formatına geç
+    // Lossless/vector/palette formats do not shrink with quality tuning; switch to WebP when target is small.
     let target_ext = if matches!(
         ext.as_str(),
         "png" | "bmp" | "tiff" | "tif" | "qoi" | "svg" | "ico" | "gif"
@@ -141,7 +141,7 @@ pub fn compress_image_to_size_with_suffix_and_policy(
             }
         };
 
-    // Tek geçişli boyut hedefleme (-define jpeg:extent / webp:target-size)
+    // Single-pass target sizing (-define jpeg:extent / webp:target-size)
     let single_pass_define = if matches!(target_ext, "jpg" | "jpeg") {
         Some(format!("jpeg:extent={}B", target_bytes))
     } else if target_ext == "webp" {
@@ -161,7 +161,7 @@ pub fn compress_image_to_size_with_suffix_and_policy(
         }
     }
 
-    // Yedek: ölçek basamakları içinde ikili arama ile en yüksek kaliteli sonucu bul
+    // Fallback: binary search over scale steps to find the highest-quality result that fits.
     let scales = [None, Some("75%"), Some("50%"), Some("35%")];
     for scale in scales {
         let high_opt = try_encode(scale, Some(82), None);
@@ -210,7 +210,7 @@ pub fn compress_image_to_size_with_suffix_and_policy(
         }
     }
 
-    // Hedefe ulaşılamadı: geçici dosya drop ile silinir, mevcut çıktı (varsa) korunur.
+    // Target not reached: temp file is deleted on drop, preserving any existing output.
     if crate::process::is_job_cancelled() {
         return Err(crate::process::cancelled_error());
     }

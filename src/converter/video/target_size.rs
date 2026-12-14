@@ -23,8 +23,8 @@ pub(super) fn build_ffprobe_duration_command(input_path: &Path) -> Command {
 
 pub fn get_video_duration(input_path: &Path) -> Result<f64> {
     let mut cmd = build_ffprobe_duration_command(input_path);
-    let output =
-        crate::process::run_tracked_output(&mut cmd).with_context(|| "ffprobe çalıştırılamadı")?;
+    let output = crate::process::run_tracked_output(&mut cmd)
+        .with_context(|| crate::i18n::t("err_ffprobe_spawn"))?;
 
     if !output.status.success() {
         bail!(
@@ -38,7 +38,7 @@ pub fn get_video_duration(input_path: &Path) -> Result<f64> {
     let duration: f64 = s
         .trim()
         .parse()
-        .with_context(|| "Video süresi çözümlenemedi")?;
+        .with_context(|| crate::i18n::t("err_video_duration_parse"))?;
     if !duration.is_finite() || duration <= 0.0 {
         bail!("{}: {}", crate::i18n::t("err_invalid_duration"), duration);
     }
@@ -77,7 +77,7 @@ pub fn calculate_video_bitrates_with_options(
     let available_bits = (target_bytes as f64) * 8.0 * headroom_factor;
     let total_kbps = ((available_bits / duration) / 1000.0) as u32;
 
-    // Minimum 114 kbps (50 video + 64 audio) gerekir, altı hedef boyutu garanti edemez
+    // Minimum 114 kbps (50 video + 64 audio) is required; lower cannot guarantee target size.
     if total_kbps < 114 {
         bail!(
             "{}: {:.0}s -> {:.1} MB",
@@ -164,7 +164,7 @@ impl PassLogGuard {
                 }
             }
         }
-        bail!("Failed to allocate unique 2-pass log directory after retries");
+        bail!("{}", crate::i18n::t("err_twopass_log_dir"));
     }
 
     fn prefix(&self) -> &Path {
@@ -491,8 +491,8 @@ pub fn compress_video_to_target_with_progress_and_policy(
 
     let mut effective_hwaccel = resolve_hwaccel(hwaccel_mode);
 
-    // Tek geçiş hedefi aşabilir: çıktıyı ölç, aşarsa orantısal geri çekilme ile
-    // en fazla 3 kez dene (hedef boyut sözleşmesi).
+    // Single-pass can overshoot target: measure output and retry with proportional backoff
+    // up to 3 times (target size contract).
     let mut video_kbps = initial_video_kbps;
     let mut last_size: Option<u64> = None;
     let mut best_size: Option<u64> = None;

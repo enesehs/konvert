@@ -24,8 +24,8 @@ fn parse_action_and_jxl_lossless(target: &str) -> Result<(TargetAction, bool)> {
     }
 }
 
-/// Dönüşüm öncesinde bir girdi dosyasının hedef yolunu ve çakışma durumunu hesaplar.
-/// `(tahmini_yol, cakisma_var_mi)` ikilisi döndürür.
+/// Computes the target path and collision status for an input file before conversion.
+/// Returns `(predicted_path, has_collision)`.
 pub fn plan_output_path(
     input_path: &Path,
     opts: &ConvertOptions,
@@ -191,7 +191,7 @@ pub fn plan_output_path(
     Ok((final_path, exists))
 }
 
-/// Klasörleri özyinelemeli (recursive) tarayarak hedef eylemle uyumlu dosyaları toplar.
+/// Recursively walks directories to collect files compatible with the target action.
 pub fn expand_files_recursive(
     files: &[PathBuf],
     target_action: Option<&TargetAction>,
@@ -277,7 +277,7 @@ where
             let mut convert_cmd = Command::new("convert");
             convert_cmd.args(args);
             crate::process::run_tracked_output(&mut convert_cmd)
-                .with_context(|| "ImageMagick (magick veya convert) çalıştırılamadı")?
+                .with_context(|| crate::i18n::t("err_magick_spawn"))?
         }
     };
 
@@ -290,9 +290,8 @@ where
         let trimmed_err = stderr.trim();
         if trimmed_err.contains("not authorized") || trimmed_err.contains("policy") {
             bail!(
-                "ImageMagick güvenlik politikası (policy.xml) engeline takıldı.\n\
-                 Çözüm: /etc/ImageMagick-*/policy.xml dosyasındaki PDF kuralını düzenleyin ('<policy domain=\"coder\" rights=\"read|write\" pattern=\"PDF\" />') veya Ghostscript kullanın.\n\
-                 Detay: {}",
+                "{}\n{}",
+                crate::i18n::t("err_magick_policy_pdf"),
                 trimmed_err
             );
         }
@@ -606,7 +605,7 @@ where
                     input_path, angle, out_dir, policy, strip_meta,
                 )
             } else {
-                bail!("Rotation is only supported for image files: .{}", ext)
+                bail!("{}: .{}", crate::i18n::t("err_unsupported_rotate"), ext)
             }
         }
         TargetAction::Flip(axis) => {
@@ -615,28 +614,28 @@ where
                     input_path, axis, out_dir, policy, strip_meta,
                 )
             } else {
-                bail!("Flipping is only supported for image files: .{}", ext)
+                bail!("{}: .{}", crate::i18n::t("err_unsupported_flip"), ext)
             }
         }
         TargetAction::SplitPdf => {
             if ext == "pdf" {
                 document::split_pdf_pages_with_policy(input_path, out_dir, policy)
             } else {
-                bail!("PDF split requires a .pdf file: .{}", ext)
+                bail!("{}: .{}", crate::i18n::t("err_unsupported_split_pdf"), ext)
             }
         }
         TargetAction::PdfPages(ref spec) => {
             if ext == "pdf" {
                 document::reorder_pdf_pages_with_policy(input_path, spec, out_dir, policy)
             } else {
-                bail!("PDF page selection requires a .pdf file: .{}", ext)
+                bail!("{}: .{}", crate::i18n::t("err_unsupported_pdf_pages"), ext)
             }
         }
         TargetAction::DecodeQr => {
             if is_image_ext(&ext) {
                 image::decode_qr_image(input_path).map(|_| input_path.to_path_buf())
             } else {
-                bail!("QR decoding requires an image file: .{}", ext)
+                bail!("{}: .{}", crate::i18n::t("err_unsupported_decode_qr"), ext)
             }
         }
         TargetAction::NormalizeAudio => {
@@ -646,7 +645,8 @@ where
                 )
             } else {
                 bail!(
-                    "Audio loudness normalization requires an audio file: .{}",
+                    "{}: .{}",
+                    crate::i18n::t("err_unsupported_normalize_audio"),
                     ext
                 )
             }
@@ -655,7 +655,11 @@ where
             if is_video_ext(&ext) {
                 video::remove_audio_with_policy_and_strip(input_path, out_dir, policy, strip_meta)
             } else {
-                bail!("Removing audio requires a video file: .{}", ext)
+                bail!(
+                    "{}: .{}",
+                    crate::i18n::t("err_unsupported_remove_audio"),
+                    ext
+                )
             }
         }
         TargetAction::Compress => {
@@ -862,7 +866,7 @@ where
                     Some(&mut on_progress),
                 )
             } else if is_video_ext(&ext) && audio::is_supported_audio_target(target_fmt) {
-                // Videodan doğrudan ses çıkarma (ör. `-t mp3 video.mp4`).
+                // Extract audio directly from video (e.g. `-t mp3 video.mp4`).
                 audio::convert_audio_with_policy_and_strip(
                     input_path,
                     target_fmt,

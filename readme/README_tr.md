@@ -126,7 +126,7 @@ konvert
 | <img src="../assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Boru Hattı (`-`)** | Kabuk boru hatları (pipeline) için otomatik sihirli bayt format tespitiyle stdin/stdout akış desteği (özel `0600` geçici dosyada 512 MiB sınırına kadar arabellekleme). |
 | <img src="../assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dizinler Arası Kuyruk ve İzleme Modu** | Kalıcı `flock` korumalı toplu kuyruk (`--batch-add`, `--batch-remove`, `--batch-open`) ve isteğe bağlı ön plan klasör otomasyonu (`--watch <DİZİN>`). |
 | <img src="../assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Yerel UDF (UYAP) ve Belge Araçları** | Linux'ta UYAP `.udf` ve `.docx` dosyaları için yerel destek (saf Rust ile metin/tablo/HTML çıkarımı, LibreOffice ile `.pdf` dışa aktarımı), Ghostscript sıkıştırma ve PDF birleştirme/bölme/sıralama (`--merge-pdf`, `--split-pdf`, `--pdf-pages`). |
-| <img src="../assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Çok Dilli (i18n) Destek** | Komut satırı, `--doctor` ve çekirdek hata mesajları 9 dilde yerelleştirilmiştir (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Ayarlar arayüzü **6 dilde (EN, TR, DE, FR, ES, RU)** yerelleştirilmiş olup 9 dil seçimi sunar. |
+| <img src="../assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Çok Dilli (i18n) Destek** | Komut satırı, `--doctor`, çekirdek hata mesajları, Qt6 Ayarlar arayüzü ve masaüstü sağ tık menüleri **9 dilde yerelleştirilmiştir (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA)**. |
 
 ---
 

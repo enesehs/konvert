@@ -234,7 +234,7 @@ pub fn safe_dir_for_pattern(dir: &Path) -> PathBuf {
     sanitize_cli_dir(dir)
 }
 
-/// Girdi dosyası için çıktı klasörünü belirler ve göreli `-` / `:` öneklerini güvenli hale getirir.
+/// Determines the output directory for an input file and sanitizes relative `-` / `:` prefixes.
 pub fn get_output_dir(input_path: &Path, custom_output_dir: Option<&Path>) -> PathBuf {
     if let Some(dir) = custom_output_dir {
         return sanitize_cli_dir(dir);
@@ -431,14 +431,14 @@ pub fn determine_suffixed_output_path(
 
 static JOB_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 
-/// Aynı anda çalışacak dönüşüm sayısını ayarlar (ffmpeg iş parçacığı bütçesi için).
+/// Sets the concurrent conversion job count (for the ffmpeg thread budget).
 pub fn set_job_count(jobs: usize) {
     JOB_COUNT.store(jobs.max(1), Ordering::Relaxed);
 }
 
-/// Tek bir ffmpeg sürecine ayrılacak iş parçacığı sayısı.
-/// Paralel iş sayısı arttıkça her süreç daha az çekirdek kullanır; böylece
-/// N paralel video kodlaması CPU'yu aşırı abone etmez.
+/// Number of threads allocated to a single ffmpeg process.
+/// Higher parallel job counts use fewer cores per process so N concurrent
+/// video encodes do not oversubscribe the CPU.
 pub fn ffmpeg_threads() -> usize {
     let jobs = JOB_COUNT.load(Ordering::Relaxed).max(1);
     let cores = std::thread::available_parallelism()
@@ -447,7 +447,7 @@ pub fn ffmpeg_threads() -> usize {
     ffmpeg_threads_for(cores, jobs)
 }
 
-/// İş parçacığı bütçesi hesabı (test edilebilir saf fonksiyon).
+/// Pure testable helper for computing the per-process thread budget.
 pub fn ffmpeg_threads_for(cores: usize, jobs: usize) -> usize {
     (cores / jobs.max(1)).max(1)
 }
@@ -469,12 +469,11 @@ pub fn clear_claimed_outputs() {
     reset_claimed_outputs();
 }
 
-/// Aynı süreç içinde iki işin aynı çıktı yoluna yazmasını engeller.
+/// Prevents two jobs in the same process from writing to the same output path.
 ///
-/// Toplu dönüşümde aynı gövdeye sahip dosyalar (örn. `a/photo.png` ve
-/// `b/photo.jpg`) aynı hedefi hesaplar; bu fonksiyon ikincisi için `_2`, `_3`
-/// … eklenmiş benzersiz bir yol döndürür. Böylece paralel çalışan kodlayıcılar
-/// birbirinin çıktısını ezmez.
+/// In batch mode, files with identical stems (e.g. `a/photo.png` and `b/photo.jpg`)
+/// resolve to the same destination; this returns a unique `_2`, `_3`, ... suffixed
+/// path for subsequent items so parallel encoders do not clobber each other.
 pub fn claim_output_path(candidate: PathBuf) -> Result<PathBuf> {
     claim_output_path_with_policy(candidate, OutputPolicy::default())
 }
@@ -497,7 +496,7 @@ pub fn claim_output_path_with_force(candidate: PathBuf, force: bool) -> Result<P
 
 pub const MAX_COLLISION_ATTEMPTS: u32 = 9999;
 
-/// `candidate` "alınmış" ise sonuna `_2`, `_3` … (en fazla `9999`) ekleyerek ilk boş yolu döndürür.
+/// If `candidate` is already taken, appends `_2`, `_3`, ... (up to `9999`) to find the first free path.
 pub fn next_free_path(candidate: &Path, taken: impl Fn(&Path) -> bool) -> Result<PathBuf> {
     if !taken(candidate) {
         return Ok(candidate.to_path_buf());
@@ -610,11 +609,11 @@ fn unrecord_temp_file(temp: &Path) {
     });
 }
 
-/// Önceki çalışmalardan (çökme/iptal) kalan geçici çıktıları temizler.
+/// Cleans up leftover temporary outputs from previous runs (crashes or cancellations).
 ///
-/// Kayıt dosyasındaki her satır `.konvert-tmp-<pid>-...` biçimindedir; yalnızca
-/// sahibi artık yaşamayan veya artık Konvert olmayan süreçlerin dosyaları silinir.
-/// Çalışan başka bir Konvert sürecinin geçici dosyalarına dokunulmaz.
+/// Each line in the registry file follows `.konvert-tmp-<pid>-...`; only files whose
+/// owning process is no longer alive or is no longer Konvert are removed.
+/// Temporary files belonging to other running Konvert processes are untouched.
 pub fn cleanup_recorded_temps() {
     let Some(file_path) = pending_temps_file() else {
         return;
@@ -656,12 +655,12 @@ pub fn cleanup_recorded_temps() {
     });
 }
 
-/// Yazma sırasında hedef dosyayı doğrudan açmak yerine geçici bir dosyaya
-/// yazan ve başarıda `rename` ile hedefe taşıyan yardımcı.
+/// Helper that writes to a temporary file rather than opening the target directly,
+/// moving it into place with `rename` upon success.
 ///
-/// Geçici ad, uzantıyı korur (`.konvert-tmp-<pid>-<sayaç>-<ad>.<ext>`), böylece
-/// ffmpeg/ImageMagick gibi araçlar çıktı biçimini uzantıdan çıkarabilir.
-/// Hata veya `drop` durumunda geçici dosya silinir; mevcut hedef dosya bozulmaz.
+/// The temporary filename preserves the extension (`.konvert-tmp-<pid>-<counter>-<name>.<ext>`)
+/// so tools like ffmpeg/ImageMagick can infer the output format from the extension.
+/// On error or `drop`, the temporary file is removed without corrupting any existing target.
 pub struct PendingOutput {
     temp: PathBuf,
     final_path: PathBuf,
@@ -712,8 +711,13 @@ impl PendingOutput {
     pub fn commit_with_policy(mut self, policy: OutputPolicy) -> Result<PathBuf> {
         if self.final_path.exists() && policy.backup {
             let backup_path = PathBuf::from(format!("{}.bak", self.final_path.to_string_lossy()));
-            fs::copy(&self.final_path, &backup_path)
-                .with_context(|| format!("Yedek oluşturulamadı: {}", backup_path.display()))?;
+            fs::copy(&self.final_path, &backup_path).with_context(|| {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_create_backup"),
+                    backup_path.display()
+                )
+            })?;
         }
         if let Err(rename_err) = fs::rename(&self.temp, &self.final_path) {
             #[cfg(unix)]
@@ -738,7 +742,8 @@ impl PendingOutput {
                     let _ = fs::remove_file(&dest_stage);
                     return Err(e).with_context(|| {
                         format!(
-                            "Geçici çıktı hedefe kopyalanamadı: {} -> {}",
+                            "{}: {} -> {}",
+                            crate::i18n::t("err_temp_copy"),
                             self.temp.display(),
                             self.final_path.display()
                         )
@@ -748,7 +753,8 @@ impl PendingOutput {
                     let _ = fs::remove_file(&dest_stage);
                     return Err(e).with_context(|| {
                         format!(
-                            "Geçici çıktı hedefe taşınamadı: {} -> {}",
+                            "{}: {} -> {}",
+                            crate::i18n::t("err_temp_move"),
                             dest_stage.display(),
                             self.final_path.display()
                         )
@@ -758,7 +764,8 @@ impl PendingOutput {
             } else {
                 return Err(rename_err).with_context(|| {
                     format!(
-                        "Geçici çıktı hedefe taşınamadı: {} -> {}",
+                        "{}: {} -> {}",
+                        crate::i18n::t("err_temp_move"),
                         self.temp.display(),
                         self.final_path.display()
                     )
@@ -780,7 +787,7 @@ impl Drop for PendingOutput {
     }
 }
 
-/// `PendingOutput` kullanarak yazma yapar; closure tamponlu yazıcıyı alır.
+/// Writes atomically using `PendingOutput`, passing a buffered writer to the closure.
 pub fn write_file_atomic<F>(output_path: &Path, write: F) -> Result<PathBuf>
 where
     F: FnOnce(&mut std::io::BufWriter<std::fs::File>) -> Result<()>,
@@ -788,7 +795,7 @@ where
     write_file_atomic_with_policy(output_path, OutputPolicy::default(), write)
 }
 
-/// `PendingOutput` kullanarak açık `OutputPolicy` ile atomik yazma yapar.
+/// Writes atomically using `PendingOutput` with an explicit `OutputPolicy`.
 pub fn write_file_atomic_with_policy<F>(
     output_path: &Path,
     policy: OutputPolicy,
@@ -800,11 +807,16 @@ where
     use std::io::Write;
 
     let pending = PendingOutput::new(output_path);
-    let file = std::fs::File::create(pending.path())
-        .with_context(|| format!("Dosya oluşturulamadı: {}", pending.path().display()))?;
+    let file = std::fs::File::create(pending.path()).with_context(|| {
+        format!(
+            "{}: {}",
+            crate::i18n::t("err_file_create"),
+            pending.path().display()
+        )
+    })?;
     let mut writer = std::io::BufWriter::with_capacity(64 * 1024, file);
     write(&mut writer)?;
-    writer.flush().context("Tampon diske yazılamadı")?;
+    writer.flush().context(crate::i18n::t("err_flush_buffer"))?;
     pending.commit_with_policy(policy)
 }
 
@@ -866,7 +878,7 @@ fn move_path_to_trash_dest(path: &Path, dest_path: &Path, info_path: &Path) -> R
                 {
                     let _ = target;
                     let _ = fs::remove_file(info_path);
-                    bail!("Cross-filesystem symlink trash is unsupported on this platform");
+                    bail!("{}", crate::i18n::t("err_trash_symlink_cross_fs"));
                 }
                 if let Err(e) = fs::remove_file(path) {
                     let _ = fs::remove_file(info_path);
@@ -900,7 +912,11 @@ fn move_path_to_trash_dest(path: &Path, dest_path: &Path, info_path: &Path) -> R
 /// following the FreeDesktop Trash Spec v1.0. Never permanently deletes without a Trash copy.
 pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
     if fs::symlink_metadata(path).is_err() {
-        bail!("Cannot move missing file to Trash: {}", path.display());
+        bail!(
+            "{}: {}",
+            crate::i18n::t("err_trash_missing_file"),
+            path.display()
+        );
     }
     let files_dir = trash_dir.join("files");
     let info_dir = trash_dir.join("info");
@@ -967,8 +983,8 @@ pub fn move_to_trash_in_dir(path: &Path, trash_dir: &Path) -> Result<PathBuf> {
         }
     }
 
-    let (_, info_path, dest_path) =
-        chosen_name.ok_or_else(|| anyhow::anyhow!("Failed to allocate unique Trash entry"))?;
+    let (_, info_path, dest_path) = chosen_name
+        .ok_or_else(|| anyhow::anyhow!("{}", crate::i18n::t("err_trash_unique_entry")))?;
 
     move_path_to_trash_dest(path, &dest_path, &info_path)?;
 
@@ -1017,7 +1033,7 @@ pub fn move_to_trash(path: &Path) -> Result<()> {
 
     let trash_dir = directories::BaseDirs::new()
         .map(|d| d.data_local_dir().join("Trash"))
-        .ok_or_else(|| anyhow::anyhow!("Could not resolve XDG Trash directory"))?;
+        .ok_or_else(|| anyhow::anyhow!("{}", crate::i18n::t("err_trash_dir_resolve")))?;
     move_to_trash_in_dir(path, &trash_dir)?;
     Ok(())
 }
@@ -1028,7 +1044,7 @@ pub fn trash_original_after_success(input_path: &Path, output_path: &Path) -> Re
         return Ok(());
     }
     if !output_path.exists() {
-        bail!("Output path does not exist; keeping original intact");
+        bail!("{}", crate::i18n::t("err_trash_output_missing"));
     }
     let output_non_empty = if output_path.is_dir() {
         fs::read_dir(output_path)
@@ -1040,7 +1056,7 @@ pub fn trash_original_after_success(input_path: &Path, output_path: &Path) -> Re
             .unwrap_or(false)
     };
     if !output_non_empty {
-        bail!("Output file is empty; keeping original intact");
+        bail!("{}", crate::i18n::t("err_trash_output_empty"));
     }
     move_to_trash(input_path)
 }

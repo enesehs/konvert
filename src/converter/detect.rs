@@ -253,7 +253,7 @@ fn detect_subtitle_ext(bytes: &[u8]) -> Option<&'static str> {
     None
 }
 
-/// stdin (`-`) üzerinden gelen verinin geçici dosyaya kaydedilmesinde kullanılır.
+/// Used to save bytes incoming from stdin (`-`) into a temporary file with the right extension.
 pub fn detect_extension_from_bytes(bytes: &[u8]) -> &'static str {
     let text_bytes = bytes
         .strip_prefix(b"\xEF\xBB\xBF")

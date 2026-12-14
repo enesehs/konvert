@@ -11,7 +11,7 @@ pub fn queue_path() -> Result<PathBuf> {
     if let Some(base) = directories::BaseDirs::new() {
         return Ok(base.home_dir().join(".cache/konvert/batch_queue.json"));
     }
-    bail!("Could not resolve cache directory for batch queue")
+    bail!("{}", crate::i18n::t("err_batch_queue_cache_dir"))
 }
 
 fn with_queue_lock<F, R>(queue_file: &Path, exclusive: bool, f: F) -> Result<R>

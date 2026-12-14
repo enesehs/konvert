@@ -142,7 +142,7 @@ fn build_convert_audio_command_with_strip(
     let mut cmd = crate::converter::ffmpeg_cmd(input_path);
     cmd.arg("-threads")
         .arg(crate::converter::ffmpeg_threads().to_string())
-        .arg("-vn"); // Gömülü kapak resimlerini yoksay (ses codec hatalarını önler)
+        .arg("-vn"); // Ignore embedded cover art (prevents audio codec errors)
 
     let default_kbps = match target {
         "opus" | "ogg" | "aac" | "m4a" => 160,

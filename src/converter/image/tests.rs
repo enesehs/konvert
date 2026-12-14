@@ -96,7 +96,7 @@ fn jpeg_with_exif_orientation(width: u32, height: u32, orientation: u16) -> Vec<
 
 #[test]
 fn test_decode_applies_exif_orientation() {
-    // 200x100, Orientation=6 (90° CW) -> piksel boyutu 100x200 olmalı.
+    // 200x100, Orientation=6 (90° CW) -> pixel dimensions should be 100x200.
     let bytes = jpeg_with_exif_orientation(200, 100, 6);
     let img = decode_with_orientation(std::io::Cursor::new(&bytes[..])).unwrap();
     assert_eq!(img.dimensions(), (100, 200));
@@ -162,24 +162,28 @@ fn test_compress_image_to_size_size_guards() {
     let test_file = temp_dir.join("small.jpg");
     std::fs::write(&test_file, b"fake small image data").unwrap();
 
-    // 8MB hedef boyutu, dosya çok küçük -> hata vermeli
+    // 8MB target size, file too small -> should return an error
     let res = compress_image_to_size(&test_file, 8 * 1024 * 1024, None);
     assert!(res.is_err());
     let err_msg = res.unwrap_err().to_string();
-    assert!(err_msg.contains("zaten hedef boyuttan") || err_msg.contains("already smaller"));
+    assert!(
+        err_msg.contains(crate::i18n::t("err_file_already_smaller"))
+            || err_msg.contains("already smaller")
+    );
 
-    // 0 hedef boyutu -> hata vermeli
+    // 0 target size -> should return an error
     let res_zero = compress_image_to_size(&test_file, 0, None);
     assert!(res_zero.is_err());
 
-    // Boş dosya -> hata vermeli
+    // Empty file -> should return an error
     let empty_file = temp_dir.join("empty.jpg");
     std::fs::write(&empty_file, b"").unwrap();
     let res_empty = compress_image_to_size(&empty_file, 8 * 1024 * 1024, None);
     assert!(res_empty.is_err());
     let err_empty = res_empty.unwrap_err().to_string();
     assert!(
-        err_empty.contains("boş") || err_empty.contains("okunamadı") || err_empty.contains("empty")
+        err_empty.contains(crate::i18n::t("err_file_empty_or_unreadable"))
+            || err_empty.contains("empty")
     );
 
     let _ = std::fs::remove_dir_all(&temp_dir);

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub fn get_thunar_uca_path() -> Result<PathBuf> {
-    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    let base_dirs = BaseDirs::new().context(crate::i18n::t("err_home_dir_not_found"))?;
     let path = base_dirs.config_dir().join("Thunar").join("uca.xml");
     Ok(path)
 }
@@ -40,11 +40,25 @@ fn quote_exec_for_shell(exec: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn generate_thunar_actions_with_cmd(
     exec_parts: &[String],
     enabled_action_ids: &[String],
 ) -> String {
+    generate_thunar_actions_with_cmd_and_lang(
+        exec_parts,
+        enabled_action_ids,
+        crate::i18n::Language::En,
+    )
+}
+
+fn generate_thunar_actions_with_cmd_and_lang(
+    exec_parts: &[String],
+    enabled_action_ids: &[String],
+    lang: crate::i18n::Language,
+) -> String {
     use crate::desktop::dolphin::ALL_ACTIONS;
+    use crate::i18n::t_lang;
 
     let escaped_exec = exec_parts
         .iter()
@@ -54,13 +68,17 @@ fn generate_thunar_actions_with_cmd(
     let mut out = String::new();
 
     let all_file_types = "    <image-files/>\n    <video-files/>\n    <audio-files/>\n    <text-files/>\n    <other-files/>\n";
+    let quick_label = xml_escape(t_lang("menu_quick_convert", lang));
+    let batch_label = xml_escape(t_lang("menu_batch_add", lang));
     out.push_str(&format!(
-        "  <action>\n    <icon>konvert-symbolic</icon>\n    <name>Convert with Options...</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-quick-convert</unique-id>\n    <command>{exec} --quick-convert %F</command>\n    <description>Konvert: Convert with Options</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
+        "  <action>\n    <icon>konvert-symbolic</icon>\n    <name>{quick_label}</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-quick-convert</unique-id>\n    <command>{exec} --quick-convert %F</command>\n    <description>Konvert: {quick_label}</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
+        quick_label = quick_label,
         exec = escaped_exec,
         file_types = all_file_types,
     ));
     out.push_str(&format!(
-        "  <action>\n    <icon>konvert-layers</icon>\n    <name>Add to Batch Queue</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-batch-add</unique-id>\n    <command>{exec} --batch-add %F</command>\n    <description>Konvert: Add to Batch Queue</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
+        "  <action>\n    <icon>konvert-layers</icon>\n    <name>{batch_label}</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-batch-add</unique-id>\n    <command>{exec} --batch-add %F</command>\n    <description>Konvert: {batch_label}</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
+        batch_label = batch_label,
         exec = escaped_exec,
         file_types = all_file_types,
     ));
@@ -78,8 +96,8 @@ fn generate_thunar_actions_with_cmd(
             .min_urls
             .map(|min| format!("    <range>{min}-</range>\n"))
             .unwrap_or_default();
-        let name = xml_escape(action.name_en);
-        let group = xml_escape(action.group.label());
+        let name = xml_escape(action.name_for(lang));
+        let group = xml_escape(action.group.label_for(lang));
         out.push_str(&format!(
             "  <action>\n    <icon>{icon}</icon>\n    <name>{name}</name>\n    <submenu>Konvert/{group}</submenu>\n    <unique-id>konvert-{id}</unique-id>\n    <command>{exec} {args}</command>\n    <description>Konvert: {name}</description>\n    <patterns>{patterns}</patterns>\n{range_tag}{file_type}  </action>\n",
             icon = xml_escape(action.icon),
@@ -96,8 +114,9 @@ fn generate_thunar_actions_with_cmd(
     out
 }
 
-/// XML yorumu (`<!--...-->`), CDATA (`<![CDATA[...]]>`) veya işleme yönergesi (`<?...?>`)
-/// uzunluğunu döndürür; eşleşirse `Some(byte_len)`, eşleşip kapanmadıysa `Some(usize::MAX)`.
+/// Returns the byte length of an XML comment (`<!--...-->`), CDATA (`<![CDATA[...]]>`)
+/// or processing instruction (`<?...?>`); returns `Some(byte_len)` on match or
+/// `Some(usize::MAX)` if unterminated.
 fn xml_non_element_len(rest: &str) -> Option<usize> {
     for (open, close) in [("<!--", "-->"), ("<![CDATA[", "]]>"), ("<?", "?>")] {
         if let Some(body) = rest.strip_prefix(open) {
@@ -111,10 +130,10 @@ fn xml_non_element_len(rest: &str) -> Option<usize> {
     None
 }
 
-/// `<action>` etiketinin başlangıç konumunu döndürür.
+/// Returns the starting byte position of an `<action>` tag.
 ///
-/// XML yorumlarını (`<!-- ... -->`), CDATA bölümlerini ve işleme yönergelerini
-/// atlar; yalnızca tam `<action>` / `<action ...>` etiketlerini eşler.
+/// Skips XML comments (`<!-- ... -->`), CDATA sections, and processing instructions;
+/// matches only complete `<action>` / `<action ...>` tags.
 fn find_action_start(s: &str) -> Option<usize> {
     let mut i = 0usize;
     while let Some(rel) = s[i..].find('<') {
@@ -182,12 +201,12 @@ fn block_has_konvert_unique_id(block: &str) -> bool {
     false
 }
 
-/// `unique-id` değeri `konvert-` ile başlayan `<action>` bloklarını çıkarır.
+/// Removes `<action>` blocks whose `unique-id` starts with `konvert-`.
 ///
-/// Blok dışındaki her şey (XML bildirimi, `<actions>` kökü, XML yorumları,
-/// kullanıcı action'ları) korunur; çıkarılan blokların bıraktığı boş satırlar
-/// temizlenir. Kapanış etiketi eksik bozuk bir blokla karşılaşılırsa kalan
-/// içerik dokunulmadan bırakılır.
+/// Everything outside those blocks (XML declaration, `<actions>` root, XML comments,
+/// user actions) is preserved; blank lines left by removed blocks are cleaned up.
+/// If a malformed block missing a closing tag is encountered, the remaining content
+/// is left untouched.
 fn strip_konvert_actions(content: &str) -> String {
     let mut out = String::with_capacity(content.len());
     let mut cursor = 0usize;
@@ -205,7 +224,7 @@ fn strip_konvert_actions(content: &str) -> String {
         if !block_has_konvert_unique_id(block) {
             out.push_str(block);
         } else {
-            // Silinen <action> satırındaki girintiyi ve ardından gelen satır sonunu temizle.
+            // Clean up indentation on the removed <action> line and trailing newline.
             let line_start = out.rfind('\n').map(|idx| idx + 1).unwrap_or(0);
             let at_line_start = out[line_start..].chars().all(|c| c == ' ' || c == '\t');
             if at_line_start {
@@ -237,16 +256,23 @@ fn atomic_write(path: &Path, content: &str) -> Result<()> {
     if path.exists() {
         let bak = path.with_extension("xml.bak");
         if !bak.exists() {
-            fs::copy(path, &bak)
-                .with_context(|| format!("Yedek dosyası oluşturulamadı: {}", bak.display()))?;
+            fs::copy(path, &bak).with_context(|| {
+                format!("{}: {}", crate::i18n::t("err_create_backup"), bak.display())
+            })?;
         }
     }
 
     let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_extension(format!("xml.{}.{}.tmp", std::process::id(), seq));
-    fs::write(&tmp, content)
-        .with_context(|| format!("Geçici dosya yazılamadı: {}", tmp.display()))?;
-    fs::rename(&tmp, path).with_context(|| format!("Dosya güncellenemedi: {}", path.display()))?;
+    fs::write(&tmp, content).with_context(|| {
+        format!(
+            "{}: {}",
+            crate::i18n::t("err_write_temp_file"),
+            tmp.display()
+        )
+    })?;
+    fs::rename(&tmp, path)
+        .with_context(|| format!("{}: {}", crate::i18n::t("err_update_file"), path.display()))?;
     Ok(())
 }
 
@@ -269,23 +295,31 @@ pub fn install_thunar_actions_with_actions(
         None => super::resolve_exec_command("konvert"),
     };
 
-    let actions_snippet = generate_thunar_actions_with_cmd(&exec_parts, enabled_action_ids);
+    let cfg = crate::config::Config::load();
+    if let Some(ref lang_code) = cfg.general.language {
+        crate::i18n::init(Some(lang_code));
+    }
+    let actions_snippet = generate_thunar_actions_with_cmd_and_lang(
+        &exec_parts,
+        enabled_action_ids,
+        crate::i18n::Language::current(),
+    );
 
     if path.exists() {
         let content = fs::read_to_string(&path)?;
         if !content.contains("</actions>") {
             bail!(
-                "Thunar yapılandırması beklenen biçimde değil (</actions> bulunamadı): {}",
+                "{}: {}",
+                crate::i18n::t("err_thunar_no_actions_close"),
                 path.display()
             );
         }
 
-        // Güncelleme durumunda eski Konvert action'larını temizleyip yenilerini ekle;
-        // böylece komut yolu değiştiğinde kayıtlar güncel kalır.
+        // On update, strip old Konvert actions and append fresh ones so paths stay current.
         let cleaned = strip_konvert_actions(&content);
         let insert_at = cleaned
             .rfind("</actions>")
-            .context("Thunar yapılandırmasında </actions> konumu bulunamadı")?;
+            .context(crate::i18n::t("err_thunar_no_actions_close"))?;
 
         let mut new_content = String::with_capacity(cleaned.len() + actions_snippet.len() + 1);
         new_content.push_str(&cleaned[..insert_at]);
@@ -381,7 +415,7 @@ mod tests {
             .replace("Open Terminal Here", "X");
         let cleaned = strip_konvert_actions(&only_konvert);
 
-        // Kök ve XML bildirimi korunmalı, içeride Konvert action'ı kalmamalı.
+        // Root and XML declaration must be preserved, with no Konvert actions remaining inside.
         assert!(cleaned.contains("<actions>"));
         assert!(cleaned.contains("</actions>"));
         assert!(!cleaned.contains("<unique-id>konvert-"));
@@ -391,7 +425,7 @@ mod tests {
     fn test_strip_handles_missing_closing_tag() {
         let broken = "<actions>\n<action>\n<unique-id>konvert-x</unique-id>\n";
         let cleaned = strip_konvert_actions(broken);
-        // Kapanış yoksa veri kaybetmemek için içerik dokunulmadan bırakılır.
+        // If closing tag is missing, leave content untouched to avoid data loss.
         assert_eq!(cleaned, broken);
     }
 
@@ -444,6 +478,37 @@ mod tests {
             .unwrap();
         assert!(mp3_block.contains("<audio-files/>"));
         assert!(!mp3_block.contains("<video-files/>"));
+    }
+
+    #[test]
+    fn test_generate_thunar_actions_localizes_it_zh_ja() {
+        let ids = vec!["to_webp".to_string()];
+        let it_xml = generate_thunar_actions_with_cmd_and_lang(
+            &["/usr/bin/konvert".to_string()],
+            &ids,
+            crate::i18n::Language::It,
+        );
+        assert!(it_xml.contains("<name>Converti con opzioni...</name>"));
+        assert!(it_xml.contains("<name>Converti in WebP</name>"));
+        assert!(it_xml.contains("<submenu>Konvert/Converti</submenu>"));
+
+        let zh_xml = generate_thunar_actions_with_cmd_and_lang(
+            &["/usr/bin/konvert".to_string()],
+            &ids,
+            crate::i18n::Language::Zh,
+        );
+        assert!(zh_xml.contains("<name>使用选项转换...</name>"));
+        assert!(zh_xml.contains("<name>转换为 WebP</name>"));
+        assert!(zh_xml.contains("<submenu>Konvert/转换</submenu>"));
+
+        let ja_xml = generate_thunar_actions_with_cmd_and_lang(
+            &["/usr/bin/konvert".to_string()],
+            &ids,
+            crate::i18n::Language::Ja,
+        );
+        assert!(ja_xml.contains("<name>オプションを指定して変換...</name>"));
+        assert!(ja_xml.contains("<name>WebP に変換</name>"));
+        assert!(ja_xml.contains("<submenu>Konvert/変換</submenu>"));
     }
 
     #[test]

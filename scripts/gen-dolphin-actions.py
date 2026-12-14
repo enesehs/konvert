@@ -52,7 +52,10 @@ class ActionEntry:
     name_de: str
     name_fr: str
     name_es: str
+    name_it: str
     name_ru: str
+    name_zh: str
+    name_ja: str
     icon: str
     cmd_args: str
     default_enabled: bool
@@ -323,7 +326,10 @@ def parse_actions(src: str) -> list[ActionEntry]:
                 name_de=parse_str_field(fields, "name_de", action_id),
                 name_fr=parse_str_field(fields, "name_fr", action_id),
                 name_es=parse_str_field(fields, "name_es", action_id),
+                name_it=parse_str_field(fields, "name_it", action_id),
                 name_ru=parse_str_field(fields, "name_ru", action_id),
+                name_zh=parse_str_field(fields, "name_zh", action_id),
+                name_ja=parse_str_field(fields, "name_ja", action_id),
                 icon=parse_str_field(fields, "icon", action_id),
                 cmd_args=cmd_args,
                 default_enabled=default_enabled,
@@ -395,7 +401,10 @@ def render_header(actions: list[ActionEntry]) -> str:
         "    const char *name_de;",
         "    const char *name_fr;",
         "    const char *name_es;",
+        "    const char *name_it;",
         "    const char *name_ru;",
+        "    const char *name_zh;",
+        "    const char *name_ja;",
         "    const char *icon;",
         "    const char *cmd_args; // CLI flags preceding file paths (stripped of %F)",
         "    bool default_enabled;",
@@ -418,7 +427,10 @@ def render_header(actions: list[ActionEntry]) -> str:
                 f'        "{cpp_escape(act.name_de)}",',
                 f'        "{cpp_escape(act.name_fr)}",',
                 f'        "{cpp_escape(act.name_es)}",',
+                f'        "{cpp_escape(act.name_it)}",',
                 f'        "{cpp_escape(act.name_ru)}",',
+                f'        "{cpp_escape(act.name_zh)}",',
+                f'        "{cpp_escape(act.name_ja)}",',
                 f'        "{cpp_escape(act.icon)}",',
                 f'        "{cpp_escape(act.cmd_args)}",',
                 f"        {default_lit},",

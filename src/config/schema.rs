@@ -3,23 +3,30 @@ use serde::{Deserialize, Serialize};
 
 pub fn validate_custom_profile(name: &str, profile: &ProfileConfig) -> Result<String> {
     let trimmed = name.trim();
-    anyhow::ensure!(!trimmed.is_empty(), "Profil adı boş olamaz");
+    anyhow::ensure!(
+        !trimmed.is_empty(),
+        "{}",
+        crate::i18n::t("err_profile_empty_name")
+    );
     anyhow::ensure!(
         trimmed.len() <= 64,
-        "Profil adı 64 karakteri aşamaz: '{}'",
+        "{}: '{}'",
+        crate::i18n::t("err_profile_name_too_long"),
         trimmed
     );
     anyhow::ensure!(
         trimmed
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
-        "Profil adı yalnızca harf, rakam, '_' ve '-' içerebilir: '{}'",
+        "{}: '{}'",
+        crate::i18n::t("err_profile_name_chars"),
         trimmed
     );
     let lower = trimmed.to_ascii_lowercase();
     anyhow::ensure!(
         !matches!(lower.as_str(), "web" | "balanced" | "archive" | "lossless"),
-        "Yerleşik profil adı ('{}') üzerine yazılamaz",
+        "{}: '{}'",
+        crate::i18n::t("err_profile_builtin_overwrite"),
         trimmed
     );
     anyhow::ensure!(
@@ -29,7 +36,8 @@ pub fn validate_custom_profile(name: &str, profile: &ProfileConfig) -> Result<St
             || profile.bitrate.is_some()
             || profile.dpi.is_some()
             || profile.lossless.is_some(),
-        "Profil en az bir ayar içermelidir (--quality, --crf, --preset, --bitrate, --dpi veya --lossless)"
+        "{}",
+        crate::i18n::t("err_profile_no_fields")
     );
     Ok(trimmed.to_string())
 }
@@ -117,7 +125,7 @@ pub struct ContextMenuConfig {
 impl Default for ContextMenuConfig {
     fn default() -> Self {
         Self {
-            // Tek kaynak: desktop::dolphin::ALL_ACTIONS (yalnızca default_enabled olanlar)
+            // Single source of truth: desktop::dolphin::ALL_ACTIONS (only default_enabled entries)
             enabled_actions: crate::desktop::dolphin::ALL_ACTIONS
                 .iter()
                 .filter(|action| action.default_enabled)
@@ -195,13 +203,14 @@ impl Default for DocumentConfig {
 fn validate_quality(q: u8) -> Result<u8> {
     anyhow::ensure!(
         (1..=100).contains(&q),
-        "Kalite 1 ile 100 arasında olmalıdır"
+        "{}",
+        crate::i18n::t("err_quality_range")
     );
     Ok(q)
 }
 
 fn validate_crf(crf: u8) -> Result<u8> {
-    anyhow::ensure!(crf <= 51, "CRF 0 ile 51 arasında olmalıdır");
+    anyhow::ensure!(crf <= 51, "{}", crate::i18n::t("err_crf_range"));
     Ok(crf)
 }
 
@@ -221,7 +230,8 @@ fn validate_preset(preset: &str) -> Result<String> {
                 | "veryslow"
                 | "placebo"
         ),
-        "Geçersiz video önayarı: '{}'",
+        "{}: '{}'",
+        crate::i18n::t("err_invalid_preset"),
         preset
     );
     Ok(trimmed)
@@ -234,7 +244,8 @@ fn validate_hwaccel(hwaccel: &str) -> Result<String> {
             trimmed.as_str(),
             "auto" | "vaapi" | "nvenc" | "none" | "cpu"
         ),
-        "Geçersiz donanım hızlandırma kipi: '{}'",
+        "{}: '{}'",
+        crate::i18n::t("err_invalid_hwaccel"),
         hwaccel
     );
     Ok(trimmed)
@@ -245,7 +256,11 @@ pub const PDF_DPI_MAX: u32 = 1200;
 
 pub fn validate_bitrate(bitrate: &str) -> Result<String> {
     let trimmed = bitrate.trim().to_ascii_lowercase();
-    anyhow::ensure!(!trimmed.is_empty(), "bit hızı boş olamaz");
+    anyhow::ensure!(
+        !trimmed.is_empty(),
+        "{}",
+        crate::i18n::t("err_bitrate_empty")
+    );
     let valid = if let Some(k_str) = trimmed.strip_suffix('k') {
         matches!(k_str.parse::<f64>(), Ok(n) if n.is_finite() && n > 0.0 && n <= 1024.0)
     } else if let Some(m_str) = trimmed.strip_suffix('m') {
@@ -255,7 +270,8 @@ pub fn validate_bitrate(bitrate: &str) -> Result<String> {
     };
     anyhow::ensure!(
         valid,
-        "geçersiz bit hızı: {} ('k' veya 'm' soneki gerekli, örnek: 128k, 192k, 1.5m)",
+        "{}: {}",
+        crate::i18n::t("err_invalid_bitrate"),
         bitrate
     );
     Ok(trimmed)
@@ -264,9 +280,8 @@ pub fn validate_bitrate(bitrate: &str) -> Result<String> {
 pub fn validate_pdf_dpi(dpi: u32) -> Result<u32> {
     anyhow::ensure!(
         (PDF_DPI_MIN..=PDF_DPI_MAX).contains(&dpi),
-        "DPI {} ile {} arasında olmalıdır",
-        PDF_DPI_MIN,
-        PDF_DPI_MAX
+        "{}",
+        crate::i18n::t("err_dpi_range")
     );
     Ok(dpi)
 }
@@ -284,7 +299,8 @@ fn validate_language(lang: Option<String>) -> Result<Option<String>> {
                         && trimmed
                             .chars()
                             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
-                    "Geçersiz dil kodu: '{}'",
+                    "{}: '{}'",
+                    crate::i18n::t("err_invalid_lang_code"),
                     raw
                 );
                 Ok(Some(trimmed.to_ascii_lowercase()))
@@ -300,11 +316,13 @@ fn validate_naming_mode(raw: &str) -> Result<String> {
 
 pub fn validate_discord_target_size(raw: &str) -> Result<String> {
     let trimmed = raw.trim();
-    let bytes = crate::converter::parse_size_bytes(trimmed)
-        .ok_or_else(|| anyhow::anyhow!("Geçersiz Discord hedef boyutu: '{}'", raw))?;
+    let bytes = crate::converter::parse_size_bytes(trimmed).ok_or_else(|| {
+        anyhow::anyhow!("{}: '{}'", crate::i18n::t("err_invalid_discord_size"), raw)
+    })?;
     anyhow::ensure!(
         bytes > 0,
-        "Discord hedef boyutu 0'dan büyük olmalıdır: '{}'",
+        "{}: '{}'",
+        crate::i18n::t("err_discord_size_zero"),
         raw
     );
     Ok(trimmed.to_string())
@@ -314,7 +332,8 @@ pub fn validate_larger_convert_policy(raw: &str) -> Result<String> {
     let trimmed = raw.trim().to_ascii_lowercase();
     anyhow::ensure!(
         matches!(trimmed.as_str(), "ask" | "keep" | "skip"),
-        "Geçersiz larger_convert_policy değeri: '{}' ('ask', 'keep' veya 'skip' olmalıdır)",
+        "{}: '{}'",
+        crate::i18n::t("err_invalid_larger_policy"),
         raw
     );
     Ok(trimmed)
@@ -390,8 +409,9 @@ impl Config {
     }
 
     pub fn update_from_json(&mut self, json_str: &str) -> Result<()> {
-        let payload: ConfigUpdatePayload = serde_json::from_str(json_str)
-            .map_err(|e| anyhow::anyhow!("Geçersiz ayar JSON verisi: {:#}", e))?;
+        let payload: ConfigUpdatePayload = serde_json::from_str(json_str).map_err(|e| {
+            anyhow::anyhow!("{}: {:#}", crate::i18n::t("err_invalid_config_json"), e)
+        })?;
         self.apply_update(payload)
     }
 
@@ -490,11 +510,13 @@ impl Config {
 
     pub fn set_key_value(&mut self, key: &str, value: &str) -> Result<()> {
         let trimmed_val = value.trim();
+        let parse_bool = |v: &str| {
+            v.parse::<bool>()
+                .map_err(|_| anyhow::anyhow!("{}: '{}'", crate::i18n::t("err_invalid_bool"), value))
+        };
         match key {
             "general.notification_enabled" => {
-                self.general.notification_enabled = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.general.notification_enabled = parse_bool(trimmed_val)?;
             }
             "general.output_directory" => {
                 self.general.output_directory = if trimmed_val.is_empty() {
@@ -510,55 +532,43 @@ impl Config {
                 self.general.naming_mode = validate_naming_mode(trimmed_val)?;
             }
             "general.delete_original" => {
-                self.general.delete_original = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.general.delete_original = parse_bool(trimmed_val)?;
             }
             "general.skip_same_ext" => {
-                self.general.skip_same_ext = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.general.skip_same_ext = parse_bool(trimmed_val)?;
             }
             "general.skip_if_larger" => {
-                self.general.skip_if_larger = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.general.skip_if_larger = parse_bool(trimmed_val)?;
             }
             "general.discord_target_size" => {
                 self.general.discord_target_size = validate_discord_target_size(trimmed_val)?;
             }
             "general.auto_strip_metadata" => {
-                self.general.auto_strip_metadata = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.general.auto_strip_metadata = parse_bool(trimmed_val)?;
             }
             "general.larger_convert_policy" => {
                 self.general.larger_convert_policy = validate_larger_convert_policy(trimmed_val)?;
             }
             "image.quality" => {
-                let q = trimmed_val
-                    .parse::<u8>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz kalite değeri (1-100): '{}'", value))?;
+                let q = trimmed_val.parse::<u8>().map_err(|_| {
+                    anyhow::anyhow!("{}: '{}'", crate::i18n::t("err_invalid_quality"), value)
+                })?;
                 self.image.quality = validate_quality(q)?;
             }
             "image.lossless" => {
-                self.image.lossless = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.image.lossless = parse_bool(trimmed_val)?;
             }
             "video.crf" => {
-                let crf = trimmed_val
-                    .parse::<u8>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz CRF değeri (0-51): '{}'", value))?;
+                let crf = trimmed_val.parse::<u8>().map_err(|_| {
+                    anyhow::anyhow!("{}: '{}'", crate::i18n::t("err_invalid_crf"), value)
+                })?;
                 self.video.crf = validate_crf(crf)?;
             }
             "video.preset" => {
                 self.video.preset = validate_preset(trimmed_val)?;
             }
             "video.lossless" => {
-                self.video.lossless = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.video.lossless = parse_bool(trimmed_val)?;
             }
             "video.hwaccel" => {
                 self.video.hwaccel = validate_hwaccel(trimmed_val)?;
@@ -567,9 +577,9 @@ impl Config {
                 self.audio.bitrate = validate_bitrate(trimmed_val)?;
             }
             "document.pdf_dpi" => {
-                let dpi = trimmed_val
-                    .parse::<u32>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz DPI değeri: '{}'", value))?;
+                let dpi = trimmed_val.parse::<u32>().map_err(|_| {
+                    anyhow::anyhow!("{}: '{}'", crate::i18n::t("err_invalid_dpi"), value)
+                })?;
                 self.document.pdf_dpi = validate_pdf_dpi(dpi)?;
             }
             "context_menu.enabled_actions" => {
@@ -580,14 +590,10 @@ impl Config {
                     .collect();
             }
             "context_menu.dolphin_top_level" => {
-                self.context_menu.dolphin_top_level = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.context_menu.dolphin_top_level = parse_bool(trimmed_val)?;
             }
             "context_menu.dolphin_flat_menu" => {
-                self.context_menu.dolphin_flat_menu = trimmed_val
-                    .parse::<bool>()
-                    .map_err(|_| anyhow::anyhow!("Geçersiz boolean değer: '{}'", value))?;
+                self.context_menu.dolphin_flat_menu = parse_bool(trimmed_val)?;
             }
             "context_menu.pinned_actions" => {
                 self.context_menu.pinned_actions = trimmed_val
@@ -597,7 +603,7 @@ impl Config {
                     .collect();
             }
             _ => {
-                anyhow::bail!("Bilinmeyen ayar anahtarı: '{}'", key);
+                anyhow::bail!("{}: '{}'", crate::i18n::t("err_unknown_config_key"), key);
             }
         }
         Ok(())

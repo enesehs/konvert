@@ -21,7 +21,7 @@ pub fn is_nautilus_python_available() -> bool {
 }
 
 pub fn get_nautilus_scripts_dir() -> Result<PathBuf> {
-    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    let base_dirs = BaseDirs::new().context(crate::i18n::t("err_home_dir_not_found"))?;
     Ok(base_dirs
         .data_local_dir()
         .join("nautilus")
@@ -30,7 +30,7 @@ pub fn get_nautilus_scripts_dir() -> Result<PathBuf> {
 }
 
 pub fn get_nautilus_python_dir() -> Result<PathBuf> {
-    let base_dirs = BaseDirs::new().context("Kullanıcı ev dizini bulunamadı")?;
+    let base_dirs = BaseDirs::new().context(crate::i18n::t("err_home_dir_not_found"))?;
     Ok(base_dirs
         .data_local_dir()
         .join("nautilus-python")
@@ -152,7 +152,10 @@ pub fn generate_nautilus_python_extension_with_cmd(
                     "de": a.name_de,
                     "fr": a.name_fr,
                     "es": a.name_es,
+                    "it": a.name_it,
                     "ru": a.name_ru,
+                    "zh": a.name_zh,
+                    "ja": a.name_ja,
                 }
             })
         })
@@ -255,6 +258,17 @@ UI_STRINGS = {{
         "Extract": "Extraer",
         "Tools": "Herramientas",
     }},
+    "it": {{
+        "quick_convert": "Converti con opzioni...",
+        "batch_add": "Aggiungi alla coda batch",
+        "settings": "Impostazioni Konvert",
+        "Convert": "Converti",
+        "Compress": "Comprimi",
+        "Rotate & Flip": "Ruota e capovolgi",
+        "Transform": "Trasforma",
+        "Extract": "Estrai",
+        "Tools": "Strumenti",
+    }},
     "ru": {{
         "quick_convert": "Конвертировать с параметрами...",
         "batch_add": "Добавить в очередь пакетов",
@@ -265,6 +279,28 @@ UI_STRINGS = {{
         "Transform": "Преобразовать",
         "Extract": "Извлечь",
         "Tools": "Инструменты",
+    }},
+    "zh": {{
+        "quick_convert": "使用选项转换...",
+        "batch_add": "添加到批处理队列",
+        "settings": "Konvert 设置",
+        "Convert": "转换",
+        "Compress": "压缩",
+        "Rotate & Flip": "旋转与翻转",
+        "Transform": "变换",
+        "Extract": "提取",
+        "Tools": "工具",
+    }},
+    "ja": {{
+        "quick_convert": "オプションを指定して変換...",
+        "batch_add": "バッチキューに追加",
+        "settings": "Konvert 設定",
+        "Convert": "変換",
+        "Compress": "圧縮",
+        "Rotate & Flip": "回転・反転",
+        "Transform": "変形",
+        "Extract": "抽出",
+        "Tools": "ツール",
     }},
 }}
 
@@ -960,6 +996,11 @@ assert ns["_normalize_lang"]("AUTO") is None
 assert ns["_normalize_lang"]("tr_TR") == "tr"
 assert ns["_normalize_lang"]("de-DE") == "de"
 assert ns["_normalize_lang"]("fr_FR.UTF-8") == "fr"
+assert ns["_normalize_lang"]("it_IT") == "it"
+assert ns["_normalize_lang"]("zh_CN") == "zh"
+assert ns["_normalize_lang"]("ja_JP.UTF-8") == "ja"
+assert "it" in ns["UI_STRINGS"] and "zh" in ns["UI_STRINGS"] and "ja" in ns["UI_STRINGS"]
+assert all("it" in a["names"] and "zh" in a["names"] and "ja" in a["names"] for a in ns["ACTIONS"])
 
 with tempfile.TemporaryDirectory() as td:
     os.makedirs(os.path.join(td, "konvert"), exist_ok=True)

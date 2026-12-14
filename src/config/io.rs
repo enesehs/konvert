@@ -87,7 +87,8 @@ impl Config {
                     Err(err) => {
                         if !allow_writes {
                             eprintln!(
-                                "Uyarı: {} ayrıştırılamadı ({}). Varsayılan ayarlar kullanılacak.",
+                                "{}: {} ({}).",
+                                crate::i18n::t("warn_config_parse_defaults"),
                                 path.display(),
                                 err
                             );
@@ -98,7 +99,8 @@ impl Config {
                             Ok(file) => file,
                             Err(lock_err) => {
                                 eprintln!(
-                                    "Uyarı: {} için kilit alınamadı ({}). Varsayılan ayarlar kullanılacak.",
+                                    "{}: {} ({}).",
+                                    crate::i18n::t("warn_config_lock_defaults"),
                                     path.display(),
                                     lock_err
                                 );
@@ -114,10 +116,11 @@ impl Config {
                                 return cfg;
                             }
 
-                            // Bozuk ayar dosyasını sessizce ezmek yerine kilit altında yedekle.
+                            // Back up corrupt config file under lock instead of silently overwriting it.
                             let bak = path.with_extension("toml.bak");
                             eprintln!(
-                                "Uyarı: {} ayrıştırılamadı ({}). Yedekleniyor: {}",
+                                "{}: {} ({}) -> {}",
+                                crate::i18n::t("warn_config_parse_backup"),
                                 path.display(),
                                 err,
                                 bak.display()
@@ -134,7 +137,8 @@ impl Config {
                 },
                 Err(err) => {
                     eprintln!(
-                        "Uyarı: {} okunamadı ({}). Mevcut dosya korunarak varsayılan ayarlar kullanılacak.",
+                        "{}: {} ({}).",
+                        crate::i18n::t("warn_config_read_defaults"),
                         path.display(),
                         err
                     );
