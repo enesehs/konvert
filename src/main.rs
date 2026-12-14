@@ -874,18 +874,24 @@ mod tests {
 
         let notifier = Notifier::new(false);
 
-        // --doctor succeeds without parsing naming_mode.
+        // --doctor does not fail on invalid naming_mode (it may only report missing runtime deps).
         let doctor_cli = Cli::try_parse_from(["konvert", "--doctor"]).unwrap();
-        assert!(
-            try_handle_management_commands(
-                &doctor_cli,
-                &corrupt_cfg,
-                &notifier,
-                Some(&cfg_path),
-                Some(&queue_path),
-            )
-            .unwrap()
-        );
+        match try_handle_management_commands(
+            &doctor_cli,
+            &corrupt_cfg,
+            &notifier,
+            Some(&cfg_path),
+            Some(&queue_path),
+        ) {
+            Ok(handled) => assert!(handled),
+            Err(err) => {
+                let msg = err.to_string();
+                assert!(
+                    !msg.contains("naming_mode") && !msg.contains("broken_mode"),
+                    "unexpected naming_mode error from --doctor: {msg}"
+                );
+            }
+        }
 
         // --reset-config succeeds and restores valid naming_mode on disk.
         let reset_cli = Cli::try_parse_from(["konvert", "--reset-config"]).unwrap();
