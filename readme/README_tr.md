@@ -11,17 +11,13 @@
     Dolphin, Nemo, Thunar, Nautilus ve terminal üzerinden çalışır.
   </p>
 
-  <a href="https://enesehs.dev/konvert">
-    <img src="https://img.shields.io/badge/Etkileşimli_Demo_ve_SSS-enesehs.dev%2Fkonvert-007ebf?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=1a1a2e" alt="Etkileşimli Demo ve SSS" />
-  </a>
-
   <br><br>
 
   [![CI](https://img.shields.io/github/actions/workflow/status/enesehs/konvert/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/enesehs/konvert/actions/workflows/build.yml)
   [![GitHub Release](https://img.shields.io/github/v/release/enesehs/konvert?style=for-the-badge&logo=github&color=3daee9)](https://github.com/enesehs/konvert/releases)
-  [![İndirme](https://img.shields.io/github/downloads/enesehs/konvert/total?style=for-the-badge&logo=github&color=3daee9&label=%C4%B0ndirme)](https://github.com/enesehs/konvert/releases)
   [![AUR](https://img.shields.io/aur/version/konvert-bin?style=for-the-badge&logo=archlinux&color=1793d1)](https://aur.archlinux.org/packages/konvert-bin)
   [![Lisans](https://img.shields.io/badge/Lisans-GPL--3.0--or--later-2ecc71?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.html)
+  [![İndirme](https://img.shields.io/github/downloads/enesehs/konvert/total?style=for-the-badge&logo=github&color=3daee9&label=%C4%B0ndirme)](https://github.com/enesehs/konvert/releases)
 
   <br>
 
@@ -29,8 +25,8 @@
 
   <p align="center">
     <a href="#hızlı-başlangıç">Hızlı Başlangıç</a> •
-    <a href="#neden-konvert">Neden Konvert?</a> •
     <a href="#ekran-görüntüleri">Ekran Görüntüleri</a> •
+    <a href="#neden-konvert">Neden Konvert?</a> •
     <a href="#özellikler">Özellikler</a> •
     <a href="#desteklenen-formatlar">Formatlar</a> •
     <a href="#cli-kullanımı">CLI Kullanımı</a> •
@@ -48,9 +44,9 @@
 
 ---
 
-## Nasıl Kullanılır?
+## Konvert Tanıtım Videosu
 
-https://github.com/user-attachments/assets/e20f2247-27bd-4273-85a9-958fb530db70
+https://github.com/user-attachments/assets/70c54778-4b5c-4352-922e-a185d6808902
 
 ## Hızlı Başlangıç
 
@@ -71,21 +67,6 @@ konvert -t webp gorsel.png
 # 4. Yerel Qt6 ve Breeze ayarlar panelini aç
 konvert
 ```
-
----
-
-## Neden Konvert?
-
-Çevrimiçi dönüştürücüler, tek amaçlı Dolphin servis menüleri, yalnızca arayüz odaklı Converseen gibi araçlar veya kişisel `ffmpeg`/`magick` kabuk betikleri arasında bölünmek yerine tek bir tutarlı sağ tık ve CLI akışı isteyen Linux kullanıcıları için tasarlandı:
-
-* <img src="../assets/icons_readme/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Çevrimdışı ve Sıfır Telemetri:** Tüm dönüşümler %100 yerel donanımınızda çalışır; ağ erişimi yalnızca açıkça `--check-update` çalıştırdığınızda gerçekleşir.
-* <img src="../assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dört Dosya Yöneticisi, Tek Yapılandırma:** **KDE Dolphin** (isteğe bağlı yerel KF6 eklentisi dahil), **Cinnamon Nemo**, **XFCE Thunar** ve **GNOME Nautilus** için ortak sağ tık entegrasyonu.
-* <img src="../assets/icons_readme/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Varsayılan Olarak Paralel ve Atomik:** Rust + Rayon toplu işleme (`--jobs`), geçici `.part` atomik yazma, çakışma koruması (`_2`, `_3`), yalnızca Çöp Kutusu'na taşıyan `--delete-original` ve boşta sıfır arka plan servisi.
-* <img src="../assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Hedef Boyut Sıkıştırma:** İki geçişli H.264/AAC `.mp4` ve görsel sıkıştırma (Discord 20 MiB, E-posta 25 MiB veya özel `--target-size`) ve varsayılan olarak açık `--skip-if-larger`.
-* <img src="../assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Yerel UDF (UYAP) ve Belge Araçları:** Linux'ta UYAP `.udf` ve `.docx` dosyaları için doğrudan destek (saf Rust ile metin/tablo/HTML çıkarımı, LibreOffice ile PDF dışa aktarımı) ve PDF birleştirme/bölme/sıralama.
-* <img src="../assets/icons_readme/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Masaüstüne Yerel Deneyim:** Canlı D-Bus ilerleme bildirimleri, disk tasarrufu takibine sahip görsel geçmiş ve hafif Qt6 & Breeze ayarlar paneli.
-
-<img src="../assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Kapsamlı etkileşimli karşılaştırma ve detaylar için: [enesehs.dev/konvert](https://enesehs.dev/konvert).*
 
 ---
 
@@ -123,14 +104,28 @@ konvert
 
 ---
 
+## Neden Konvert?
+
+Çevrimiçi dönüştürücüler, tek amaçlı Dolphin servis menüleri, yalnızca arayüz odaklı Converseen gibi araçlar veya kişisel `ffmpeg`/`magick` kabuk betikleri arasında bölünmek yerine tek bir tutarlı sağ tık ve CLI akışı isteyen Linux kullanıcıları için tasarlandı:
+
+* <img src="../assets/icons_readme/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Çevrimdışı ve Sıfır Telemetri:** Tüm dönüşümler %100 yerel donanımınızda çalışır; ağ erişimi yalnızca açıkça `--check-update` çalıştırdığınızda gerçekleşir.
+* <img src="../assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dört Dosya Yöneticisi, Tek Yapılandırma:** **KDE Dolphin** (isteğe bağlı yerel KF6 eklentisi dahil), **Cinnamon Nemo**, **XFCE Thunar** ve **GNOME Nautilus** için ortak sağ tık entegrasyonu.
+* <img src="../assets/icons_readme/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Varsayılan Olarak Paralel ve Atomik:** Rust + Rayon toplu işleme (`--jobs`), geçici `.part` atomik yazma, çakışma koruması (`_2`, `_3`), yalnızca Çöp Kutusu'na taşıyan `--delete-original` ve boşta sıfır arka plan servisi.
+* <img src="../assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Boyut Duyarlı Hedef Sıkıştırma:** İki geçişli H.264/AAC `.mp4` ve görsel sıkıştırma (`config.toml` üzerinden yapılandırılabilen `discord` profili — varsayılan `10MB` ve yükleme payı; 25 MiB `email_25mb` veya özel `--target-size`). `--skip-if-larger` varsayılan olarak açıktır: sıkıştırmalarda büyüyen çıktıları otomatik atlar, format dönüşümlerinde ise `general.larger_convert_policy` (`ask`/`keep`/`skip`) ilkesini uygular.
+* <img src="../assets/icons_readme/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Masaüstüne Yerel Deneyim:** Canlı D-Bus ilerleme bildirimleri, disk tasarrufu takibine sahip görsel geçmiş ve hafif Qt6 & Breeze ayarlar paneli (tek seferlik `--quick-convert` penceresi dahil).
+
+<img src="../assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Kapsamlı etkileşimli karşılaştırma ve detaylar için: [enesehs.dev/konvert](https://enesehs.dev/konvert).*
+
+---
+
 ## Özellikler
 
 | Özellik | Açıklama |
 |---|---|
-| <img src="../assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Hazır ve Özel Profiller** | Yerleşik profiller (`web`, `balanced`, `archive`, `lossless`) ve `config.toml` dosyasına kaydedilen özel profil yönetimi (`--save-profile <isim>`). |
-| <img src="../assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Boru Hattı Akışı (`-`)** | Kabuk boru hatları (pipeline) için otomatik sihirli bayt format tespiti ile doğrudan stdin/stdout akış desteği. |
-| <img src="../assets/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Yeni Nesil Görsel Formatları** | JPEG XL (`.jxl`), AVIF, QOI, WebP, HEIC, ICO, BMP, TIFF, GIF desteği ve `potrace` ile SVG vektörel izleme (yoksa otomatik bitmap gömme yedeği). |
-| <img src="../assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Belge ve PDF Araçları** | Tablo ve başlıkları koruyan UDF (UYAP) ve DOCX -> TXT/HTML (saf Rust) ile PDF (LibreOffice üzerinden) dönüşümü, ayrıca çoklu görselden PDF birleştirme, bölme ve sıralama. |
+| <img src="../assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Hazır Profiller ve Otomatik Metadata Temizleme** | Yerleşik profiller (`web`, `balanced`, `archive`, `lossless`) ve `config.toml` dosyasına kaydedilen özel profil yönetimi (`--save-profile <isim>`), ayrıca dönüşüm sırasında EXIF/GPS/kapsayıcı etiketlerini otomatik temizleyen `--auto-strip-metadata` (`general.auto_strip_metadata`). |
+| <img src="../assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Boru Hattı (`-`)** | Kabuk boru hatları (pipeline) için otomatik sihirli bayt format tespitiyle stdin/stdout akış desteği (özel `0600` geçici dosyada 512 MiB sınırına kadar arabellekleme). |
+| <img src="../assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dizinler Arası Kuyruk ve İzleme Modu** | Kalıcı `flock` korumalı toplu kuyruk (`--batch-add`, `--batch-remove`, `--batch-open`) ve isteğe bağlı ön plan klasör otomasyonu (`--watch <DİZİN>`). |
+| <img src="../assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Yerel UDF (UYAP) ve Belge Araçları** | Linux'ta UYAP `.udf` ve `.docx` dosyaları için yerel destek (saf Rust ile metin/tablo/HTML çıkarımı, LibreOffice ile `.pdf` dışa aktarımı), Ghostscript sıkıştırma ve PDF birleştirme/bölme/sıralama (`--merge-pdf`, `--split-pdf`, `--pdf-pages`). |
 | <img src="../assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Çok Dilli (i18n) Destek** | Komut satırı, `--doctor` ve çekirdek hata mesajları 9 dilde yerelleştirilmiştir (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA); Qt6 Ayarlar arayüzü **6 dilde (EN, TR, DE, FR, ES, RU)** yerelleştirilmiş olup 9 dil seçimi sunar. |
 
 ---
@@ -139,8 +134,8 @@ konvert
 
 | Kategori | Girdi Formatları | Hedef Formatlar | Motor Yetenekleri |
 |---|---|---|---|
-| <img src="../assets/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Fotoğraflar** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Otomatik Yönlendirme, EXIF Temizleme, Döndürme (90°/180°/270°) & Çevirme, %50 ve 1080p Yeniden Boyutlandırma, Çoklu Görselden PDF, Potrace SVG Vektörleme, Çevrimdışı QR Kod Çözme |
-| <img src="../assets/icons_readme/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videolar** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1 (SVT-AV1), 3GP, GIF | Discord 20 MiB, E-posta 25 MiB, Özel Hedef Boyutlandırma, Kayıpsız Metadata Temizleme, Kayıpsız Ses Kaldırma (`remove-audio`), Kare/Ses Ayıklama, İki Geçişli GIF |
+| <img src="../assets/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Fotoğraflar** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Otomatik Yönlendirme, EXIF Temizleme (`--strip-metadata` / `--auto-strip-metadata`), Döndürme (90°/180°/270°) & Çevirme, %50 ve 1080p Yeniden Boyutlandırma, Çoklu Görselden PDF, Potrace SVG Vektörleme, Çevrimdışı QR Kod Çözme |
+| <img src="../assets/icons_readme/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videolar** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1 (SVT-AV1), 3GP, GIF | Discord (yapılandırılabilir, varsayılan `10MB`), E-posta 25 MiB, Özel Hedef Boyutlandırma, Kayıpsız Metadata Temizleme, Kayıpsız Ses Kaldırma (`remove-audio`), Kare/Ses Ayıklama, İki Geçişli GIF |
 | <img src="../assets/icons_readme/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Müzik / Ses** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Yapılandırılabilir Bit Hızı (`128k` - `320k`), EBU R128 (`-16 LUFS`) Normalleştirme, Kayıpsız Metadata Temizleme, Dalga Formu Videoları (MP4) Üretimi |
 | <img src="../assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Belgeler** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Çoklu DPI Sayfa Çizimi (36-1200 DPI), Ghostscript Optimizasyonu, PDF Sayfa Bölme ve Sıralama (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Tablo, Metin ve HTML Çıkarımı |
 | <img src="../assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Altyazılar** | SRT, VTT | TXT, SRT, VTT | Saf Rust ile Altyazı Format Dönüşümü ve Temiz Düz Metin Çıkarımı (Sıra Numarası, Zaman Damgası ve Etiket Temizleme) |
@@ -158,16 +153,17 @@ Temel örnekler (tüm bayraklar için `konvert --help` veya `man konvert` çalı
 ```bash
 konvert -t webp -q 85 foto.png                       # Belirli kaliteyle görsel dönüştür
 konvert -t jxl --lossless foto.png                   # Kayıpsız JPEG XL
-konvert -t discord_20mb video.mp4                    # Videoyu iki geçişte 20 MiB altına sıkıştır
-konvert --target-size 15MB video.mp4                 # Özel hedef boyut
+konvert -t discord video.mp4                         # Videoyu Discord için iki geçişte sıkıştır (varsayılan 10 MB; yapılandırılabilir)
+konvert --target-size 15MB video.mp4                 # Özel hedef boyut (1024 tabanlı MiB)
+konvert -t webp --auto-strip-metadata foto.jpg       # Dönüşüm sırasında EXIF/GPS/kapsayıcı etiketlerini temizle
 konvert --rotate 90 foto.jpg                         # Döndür (90/180/270) veya --flip horizontal|vertical
 konvert --merge-pdf s1.png s2.jpg                    # Görselleri PDF birleştir (--split-pdf / --pdf-pages destekli)
 konvert -t pdf belge.udf                             # UYAP UDF (veya DOCX) -> PDF (saf Rust metin için -t txt)
-konvert -t webp -j 4 --no-skip-if-larger *.png       # Paralel toplu işlem; çıktı büyüse de yaz (--skip-if-larger varsayılan açık)
+konvert -t webp -j 4 --no-skip-if-larger *.png       # Paralel toplu işlem; çıktı büyüse de sakla (--skip-if-larger varsayılan açık)
 konvert --target-image webp --target-video mp4 -- *  # Karışık medya türlerini tek komutta güvenli yönlendir
 cat foto.png | konvert -t webp - > cikti.webp        # Unix stdin/stdout boru hattı
 konvert --quick-convert foto.png video.mp4           # Tek seferlik "Seçeneklerle Dönüştür..." penceresi
-konvert --doctor                                     # Harici araçları, GPU kodlayıcılarını ve menüleri doğrula
+konvert --doctor                                     # Harici araçları, libheif kodeklerini, GPU kodlayıcılarını ve menüleri doğrula
 konvert                                              # Qt6 Ayarlar arayüzünü aç
 ```
 
@@ -210,19 +206,21 @@ makepkg -si
 
 ### Yöntem 2: Debian / Ubuntu (`.deb` Paketi)
 
-[GitHub Releases](https://github.com/enesehs/konvert/releases/latest) sayfasından `.deb` paketini indirin veya yerel olarak derleyin:
+[GitHub Releases](https://github.com/enesehs/konvert/releases/latest) sayfasından `.deb` paketini indirin veya yerel olarak derleyin (`dpkg-deb` ile önceden derlenmiş `target/release/konvert` ve `gui/build/konvert-settings` ikilileri gerekir):
 
 ```bash
 # İndirilen paketi kurun (bağımlılıkları otomatik çözer):
 sudo apt install ./konvert_*.deb
 
-# Veya depodan derleyin:
+# Veya depodan derleyin (önce Rust CLI + Qt6 GUI derleyin):
+cargo build --release --locked
+cmake -B gui/build -S gui -GNinja -DCMAKE_BUILD_TYPE=Release && ninja -C gui/build
 ./packaging/build-deb.sh
 ```
 
 ### Yöntem 3: Fedora / openSUSE (`.rpm` Paketi)
 
-[GitHub Releases](https://github.com/enesehs/konvert/releases/latest) sayfasından `.rpm` paketini indirin veya yerel olarak derleyin:
+[GitHub Releases](https://github.com/enesehs/konvert/releases/latest) sayfasından `.rpm` paketini indirin veya yerel olarak derleyin (`rpm` / `rpm-build` ile önceden derlenmiş `target/release/konvert` ve `gui/build/konvert-settings` ikilileri gerekir):
 
 ```bash
 # Fedora / RHEL tabanlı:
@@ -231,7 +229,9 @@ sudo dnf install ./konvert-*.rpm
 # openSUSE:
 sudo zypper install ./konvert-*.rpm
 
-# Veya depodan derleyin:
+# Veya depodan derleyin (önce Rust CLI + Qt6 GUI derleyin):
+cargo build --release --locked
+cmake -B gui/build -S gui -GNinja -DCMAKE_BUILD_TYPE=Release && ninja -C gui/build
 ./packaging/build-rpm.sh
 ```
 
@@ -292,7 +292,7 @@ Konvert; JPEG kodlamayı (`image-rs`), `.srt`/`.vtt` altyazılarını, `.udf`/`.
 | Araç / Paket | Durum | Kullanım Alanı |
 |---|---|---|
 | `ffmpeg` / `ffprobe` | **Zorunlu (Video ve Ses)** | Video/ses dönüştürme, hedef boyut sıkıştırma, GIF, ses normalleştirme |
-| `imagemagick` (`magick`) | **Zorunlu (JPEG hariç görseller)** | Görsel dönüştürme, döndürme/çevirme, boyutlandırma, EXIF temizleme |
+| `imagemagick` (`magick`) | **Zorunlu (JPEG hariç görseller)** | Görsel dönüştürme, döndürme/çevirme, boyutlandırma, EXIF temizleme (HEIC/AVIF için `libheif` gerektirir; `konvert --doctor` ile kontrol edilir) |
 | `qt6-base`, `qt6-svg` | **Zorunlu (GUI)** | Yerel Qt6 & Breeze Ayarlar / Hızlı Dönüştür / Toplu Kuyruk arayüzü |
 | `ghostscript` (`gs`), `poppler` (`pdftoppm`), `qpdf` | İsteğe bağlı | PDF sıkıştırma, sayfa çizimi, bölme/sıralama (Ubuntu'nun kısıtlı ImageMagick PDF politikasından etkilenmez) |
 | `libreoffice` (`soffice`) | İsteğe bağlı | `.docx` ve `.udf` (UYAP) → `.pdf` dışa aktarımı |
@@ -309,13 +309,13 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/ben
 
 | İşlem | Kip / Ayar | Çıktı Boyutu | Disk Tasarrufu | Yalın Araç (Tek Dosya) | Konvert (Tek Dosya) | Konvert (Rayon `-j 8` ×50) |
 |---|---|---|---|---|---|---|
-| **JPEG XL (`.jxl`)** | `--lossless` | 12.4 MB | **%2.4** | 1.02 sn (`cjxl`) | 1.02 sn | **43.89 sn** (Seri `cjxl`'e göre ~1.2×) |
-| **WebP (`.webp`)** | `-q 85` | 849.2 KB | **%93.5** | 604 ms (`magick`) | 600 ms | **4.62 sn** (Seri `magick`'e göre ~6.5×) |
-| **JPEG (`.jpg`)** | `-q 90` | 2.2 MB | **%82.3** | 194 ms (`magick`) | **187 ms** (`image-rs`) | **1.52 sn** (Seriye göre ~6.2×) |
+| **JPEG XL (`.jxl`)** | `--lossless` | 12.4 MiB | **%2.4** | 1.02 sn (`cjxl`) | 1.02 sn | **43.89 sn** (Seri `cjxl`'e göre ~1.2×) |
+| **WebP (`.webp`)** | `-q 85` | 849.2 KiB | **%93.5** | 604 ms (`magick`) | 600 ms | **4.62 sn** (Seri `magick`'e göre ~6.5×) |
+| **JPEG (`.jpg`)** | `-q 90` | 2.2 MiB | **%82.3** | 194 ms (`magick`) | **187 ms** (`image-rs`) | **1.52 sn** (Seriye göre ~6.2×) |
 | **Unix Boru Hattı (`-`)** | Stdin -> Stdout (1080p) | Akış | — | — | **152 ms** gecikme | — |
 
-- **Doğrudan Yerel Orkestrasyon:** JPEG çıktıları harici süreç açmadan bellekte Rust `image-rs` (`JpegEncoder`) ile işlenir. WebP, JXL, video, ses ve belgelerde kabuk sarmalayıcı olmadan POSIX `exec` ile yerel araçlar (`magick`, `cjxl`, `ffmpeg`, `gs`) çağrılır. 50 adet 4K PNG (`12.7 MB`, `3840x2160`) üzerinde Rayon (`-j 8`), tek iş parçacıklı kodlayıcılarda ~6.2–6.5× hızlanma sağlar (`cjxl` dahili çoklu iş parçacığı kullanır).
-- **Düşük Bellek İzi:** Rust çekirdek süreci için ~24–28 MB taban RSS (Electron/JVM yok). 4K video veya büyük PDF işlemlerindeki tepe bellek kullanımını FFmpeg ve Ghostscript alt süreçleri belirler.
+- **Bellek İçi ve Alt Süreç Orkestrasyonu:** JPEG çıktıları harici süreç açmadan bellekte Rust `image-rs` (`JpegEncoder`) ile işlenir. WebP, JXL, video, ses ve belgelerde kabuk sarmalayıcı olmadan POSIX `exec` argüman dizileriyle yerel araçlar (`magick`, `cjxl`, `ffmpeg`, `gs`) çağrılır. 50 adet 4K PNG (`12.7 MiB`, `3840x2160`) üzerinde Rayon (`-j 8`), tek iş parçacıklı kodlayıcılarda ~6.2–6.5× hızlanma sağlar (`cjxl` dahili çoklu iş parçacığı kullanır).
+- **Düşük Bellek İzi:** Rust çekirdek süreci için ~24–28 MiB taban RSS (Electron/JVM yok). 4K video veya büyük PDF işlemlerindeki tepe bellek kullanımını FFmpeg ve Ghostscript alt süreçleri belirler.
 
 *Hız ölçümlerini yerel ortamınızda dilediğiniz an `python3 scripts/benchmark.py` ile tekrarlayabilirsiniz.*
 
@@ -328,12 +328,12 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/ben
 
 ```mermaid
 flowchart TD
-    DESK["<b>Masaüstü Entegrasyonu</b><br>• Masaüstü algılayıcı<br>• Dolphin, Nemo, Thunar, Nautilus kurucuları<br>• Yerel KF6 Dolphin eklentisi"]
+    DESK["<b>Masaüstü Entegrasyonu</b><br>• Algılayıcı ve masaüstü girdisi (<i>detector.rs, entry.rs</i>)<br>• Dolphin (<i>desktop/dolphin/</i>), Nemo, Thunar, Nautilus<br>• Yerel KF6 Dolphin eklentisi (<i>dolphin-plugin/</i>)"]
     FM["<b>Dosya Yöneticileri ve Kabuk Boru Hatları</b><br>KDE Dolphin • Cinnamon Nemo<br>XFCE Thunar • GNOME Nautilus"]
-    ENTRY["<b>Giriş ve Dağıtım</b><br>• CLI ayrıştırıcı, toplu kuyruk, stdin boru hattı<br>• İş dağıtıcı (paralel toplu işleme)<br>• Entegrasyon komutları"]
-    CORE["<b>Dönüştürme Çekirdeği</b><br>• Görsel, video, ses, belge dönüştürücüler<br>• Format tespiti ve çıktı yolları"]
-    GUI["<b>Qt6 ve Breeze Ayarlar Arayüzü</b><br>• Hızlı Dönüştür penceresi, ana pencere<br>• Kalite, profil ve format ayarları"]
-    PLAT["<b>Platform Desteği</b><br>• Yapılandırma, geçmiş, i18n, günlük<br>• D-Bus ilerleme bildirimleri<br>• Süreç çalıştırıcı, doctor, klasör izleyici"]
+    ENTRY["<b>Giriş ve Dağıtım</b><br>• CLI ayrıştırıcı, toplu kuyruk, izleyici (<i>cli.rs, batch_queue.rs, watch.rs</i>)<br>• Dağıtıcılar (<i>dispatcher/{single,batch,mixed,stdin,integrations}.rs</i>)"]
+    CORE["<b>Dönüştürme Çekirdeği</b><br>• Dönüştürücüler (<i>converter/{image/,document/,video/,audio.rs}</i>)<br>• Dağıtım, tespit, şema ve yollar (<i>dispatch.rs, detect.rs, paths.rs, formats_generated.rs</i>)"]
+    GUI["<b>Qt6 ve Breeze Ayarlar Arayüzü</b><br>• Ana pencere, Hızlı Dönüştür ve Toplu Kuyruk (<i>gui/src/</i>)<br>• Üretilmiş başlıklar (<i>translator.h, formats_data.h</i>)"]
+    PLAT["<b>Platform Desteği</b><br>• Yapılandırma (<i>config/{schema,io}.rs</i>), geçmiş, i18n, günlük<br>• D-Bus bildirimleri, izlenen süreçler (<i>notification.rs, process.rs</i>)<br>• Doctor, deps, güncelleme, GUI başlatıcı"]
     EXT["<b>Sistem Araçları</b><br>ffmpeg • magick • cjxl • gs • qpdf<br>LibreOffice • potrace"]
 
     DESK -->|"sağ tık menülerini kurar"| FM
@@ -371,14 +371,14 @@ Modül düzeyindeki görünüm için aşağıdaki bölümlerden birini açın. K
 ```mermaid
 flowchart LR
     USER(["Linux Kullanıcısı"])
-    DPLUG["<b>Dolphin Eklentisi</b><br><i>konvertfileitemaction</i>"]
+    DPLUG["<b>Dolphin Eklentisi</b><br><i>dolphin-plugin/</i>"]
     MAIN["<b>Rust Giriş Noktası</b><br><i>main.rs</i>"]
-    DISP["<b>İş Dağıtıcı</b><br><i>dispatcher/mod.rs</i>"]
-    STDIN["<b>Stdin Dönüşümü</b><br><i>stdin.rs</i>"]
-    INTEG["<b>Entegrasyon Komutları</b><br><i>integrations.rs</i>"]
-    CLI["<b>CLI Ayrıştırıcı, Toplu Kuyruk</b><br><i>cli.rs • batch_queue.rs</i>"]
+    CLI["<b>CLI, Kuyruk ve İzleyici</b><br><i>cli.rs • batch_queue.rs • watch.rs</i>"]
+    DISPS["<b>Tekli, Toplu ve Karışık</b><br><i>dispatcher/{mod,single,batch,mixed}.rs</i>"]
+    STDIN["<b>Stdin Dönüşümü</b><br><i>dispatcher/stdin.rs</i>"]
+    INTEG["<b>Entegrasyon Komutları</b><br><i>dispatcher/integrations.rs</i>"]
 
-    ENGINE["Dönüştürücü Motoru"]
+    ENGINE["Dönüştürme Çekirdeği (converter/)"]
     HIST["Dönüşüm Geçmişi"]
     PROC["İzlenen Süreç Çalıştırıcı"]
     NOTIF["Masaüstü Bildirimleri"]
@@ -386,12 +386,15 @@ flowchart LR
 
     USER -.->|çağırır| MAIN
     DPLUG -.->|başlatır| MAIN
-    MAIN -.->|yönlendirir| DISP
-    DISP -->|devreder| ENGINE
+    MAIN -->|ayrıştırır| CLI
+    MAIN -.->|yönlendirir| DISPS
+    MAIN -.->|akar| STDIN
+    MAIN -.->|menü yönetir| INTEG
+    DISPS -->|devreder| ENGINE
     STDIN -->|devreder| ENGINE
-    DISP -->|kaydeder| HIST
-    DISP -->|kullanır| PROC
-    DISP -->|bildirir| NOTIF
+    DISPS -->|kaydeder| HIST
+    DISPS -->|kullanır| PROC
+    DISPS -->|bildirir| NOTIF
     INTEG -->|yapılandırır| DDET
 
     classDef entry fill:#dbe4ff,stroke:#5c7cfa,color:#1a1a2e
@@ -399,46 +402,49 @@ flowchart LR
     classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
     classDef actor fill:#fff3bf,stroke:#f59f00,color:#1a1a2e
 
-    class MAIN,CLI,DISP,STDIN,INTEG entry
+    class MAIN,CLI,DISPS,STDIN,INTEG entry
     class DPLUG desktop
     class ENGINE,HIST,PROC,NOTIF,DDET ref
     class USER actor
 ```
 
-Mavi kutular giriş katmanıdır. CLI ayrıştırıcı ve toplu kuyruk yardımcı giriş modülleri olarak tek kutuda gösterilmiştir.
+Mavi kutular giriş ve dağıtım katmanıdır.
 
 </details>
 
 <details>
-<summary><b>2. Dönüştürme çekirdeği</b> — dönüştürücüler, format tespiti ve çıktı yolları</summary>
+<summary><b>2. Dönüştürme çekirdeği</b> — dönüştürücüler, format şeması/tespiti, dağıtım ve yollar</summary>
 
 ```mermaid
 flowchart TD
-    DISPREF["İş Dağıtıcı<br>Stdin Dönüşümü"]
+    DISPREF["Dağıtıcılar<br>single • batch • mixed • stdin"]
     DOCTOR["Sistem Teşhisi (Doctor)"]
     DEPS["Bağımlılık Denetleyici"]
     PROC["İzlenen Süreç Çalıştırıcı"]
 
     subgraph CORE["Dönüştürme Çekirdeği"]
-        ENGINE["<b>Dönüştürücü Motoru</b><br><i>converter/mod.rs</i>"]
-        IMG["<b>Görsel Dönüştürücü</b><br><i>image.rs</i>"]
-        VID["<b>Video Dönüştürücü</b><br><i>video/mod.rs</i>"]
-        AUDIO["<b>Ses Dönüştürücü</b><br><i>audio.rs</i>"]
-        DOC["<b>Belge Dönüştürücü</b><br><i>document.rs</i>"]
-        PATHS["<b>Çıktı Yolları</b><br><i>paths.rs</i>"]
-        DETECT["<b>Format Tespiti</b><br><i>detect.rs</i>"]
+        ENGINE["<b>Dönüştürücü API ve Dağıtım</b><br><i>converter/{mod,dispatch,options}.rs</i>"]
+        IMG["<b>Görsel Dönüştürücü</b><br><i>converter/image/{formats,transform,target_size,pdf,qr}.rs</i>"]
+        VID["<b>Video Dönüştürücü</b><br><i>converter/video/{mod,hwaccel,target_size}.rs</i>"]
+        AUDIO["<b>Ses Dönüştürücü</b><br><i>converter/audio.rs</i>"]
+        DOC["<b>Belge ve Altyazı</b><br><i>converter/document/{mod,office,pdf,subtitle}.rs</i>"]
+        PATHS["<b>Yollar ve Komut Oluşturucular</b><br><i>converter/paths.rs</i>"]
+        DETECT["<b>Format Tespiti</b><br><i>converter/detect.rs</i>"]
+        FMTS["<b>Üretilmiş Format Şeması</b><br><i>formats_generated.rs</i>"]
     end
 
     DISPREF -->|devreder| ENGINE
-    ENGINE -->|dönüştürür| VID
     ENGINE -->|dönüştürür| IMG
+    ENGINE -->|dönüştürür| VID
     ENGINE -->|dönüştürür| AUDIO
     ENGINE -->|dönüştürür| DOC
     ENGINE -->|yol çözer| PATHS
     ENGINE -->|sınıflandırır| DETECT
+    DETECT -->|tablo okur| FMTS
 
     IMG -->|çalıştırır| PROC
     VID -->|çalıştırır| PROC
+    AUDIO -->|çalıştırır| PROC
     DOC -->|çalıştırır| PROC
     IMG -->|araç denetler| DEPS
     DOCTOR -->|inceler| VID
@@ -446,7 +452,7 @@ flowchart TD
     classDef core fill:#ffe8cc,stroke:#f08c00,color:#1a1a2e
     classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
 
-    class ENGINE,IMG,VID,AUDIO,DOC,PATHS,DETECT core
+    class ENGINE,IMG,VID,AUDIO,DOC,PATHS,DETECT,FMTS core
     class DISPREF,DOCTOR,DEPS,PROC ref
 
     style CORE fill:#fff4e6,stroke:#f08c00,color:#1a1a2e
@@ -459,22 +465,23 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    DISP["İş Dağıtıcı"]
-    CONV["Görsel, Video ve<br>Belge Dönüştürücüler"]
+    DISP["Dağıtıcılar"]
+    CONV["Dönüştürücüler ve Oluşturucular"]
     GCM["GUI Yapılandırma Yöneticisi"]
     DOLP["Dolphin Entegrasyonu"]
 
     subgraph PLATFORM["Platform Desteği"]
-        CFG["<b>Çekirdek Yapılandırma</b><br><i>config.rs</i>"]
+        CFG["<b>Çekirdek Yapılandırma</b><br><i>config/{mod,schema,io}.rs</i>"]
         HIST["<b>Dönüşüm Geçmişi</b><br><i>history.rs</i>"]
         NOTIF["<b>Masaüstü Bildirimleri</b><br><i>notification.rs</i>"]
-        PROC["<b>İzlenen Süreç Çalıştırıcı</b><br><i>process.rs</i>"]
+        PROC["<b>Süreç Çalıştırıcı ve FileLock</b><br><i>process.rs</i>"]
         DOCTOR["<b>Sistem Teşhisi (Doctor)</b><br><i>doctor.rs</i>"]
         DEPS["<b>Bağımlılık Denetleyici</b><br><i>deps.rs</i>"]
         I18N["<b>Yerelleştirme Çalışma Zamanı</b><br><i>i18n.rs</i>"]
         TRANS["<b>Üretilmiş Çeviriler</b><br><i>i18n_generated.rs</i>"]
         WATCH["<b>Klasör İzleyici</b><br><i>watch.rs</i>"]
         LOGGER["<b>Dosya Günlüğü</b><br><i>logger.rs</i>"]
+        UTIL["<b>GUI Başlatıcı ve Güncelleme</b><br><i>gui.rs • update.rs</i>"]
     end
 
     DISP -->|kaydeder| HIST
@@ -482,6 +489,8 @@ flowchart TD
     DISP -->|bildirir| NOTIF
     CONV -->|çalıştırır| PROC
     NOTIF -->|çalıştırır| PROC
+    CFG -->|kilitler| PROC
+    LOGGER -->|döndürür| PROC
     DOCTOR -->|denetler| DEPS
     I18N -->|sorgular| TRANS
     GCM -.->|yapılandırma eşitler| CFG
@@ -490,7 +499,7 @@ flowchart TD
     classDef platform fill:#e5dbff,stroke:#7950f2,color:#1a1a2e
     classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
 
-    class CFG,HIST,NOTIF,PROC,DOCTOR,DEPS,I18N,TRANS,WATCH,LOGGER platform
+    class CFG,HIST,NOTIF,PROC,DOCTOR,DEPS,I18N,TRANS,WATCH,LOGGER,UTIL platform
     class DISP,CONV,GCM,DOLP ref
 
     style PLATFORM fill:#f3f0ff,stroke:#7950f2,color:#1a1a2e
@@ -503,24 +512,27 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    CFG["Çekirdek Yapılandırma"]
+    CFG["Çekirdek Yapılandırma (config/)"]
 
-    subgraph GUI["Ayarlar Arayüzü (Qt6)"]
+    subgraph GUI["Ayarlar Arayüzü (Qt6 — gui/src/)"]
         QTMAIN["<b>Qt GUI Girişi</b><br><i>main.cpp</i>"]
-        QCD["<b>Hızlı Dönüştür Penceresi</b><br><i>quickconvertdialog.cpp</i>"]
-        MW["<b>Ana Pencere</b><br><i>mainwindow.cpp</i>"]
+        QCD["<b>Hızlı Dönüştür ve Kuyruk</b><br><i>quickconvertdialog.cpp</i>"]
+        MW["<b>Ana Pencere ve Sekmeler</b><br><i>mainwindow*.cpp</i>"]
         GCM["<b>GUI Yapılandırma Yöneticisi</b><br><i>configmanager.cpp</i>"]
+        GUIGEN["<b>Üretilmiş Arayüz Verisi</b><br><i>translator.h • formats_data.h</i>"]
     end
 
     QTMAIN -->|açar| QCD
     QTMAIN -->|açar| MW
     MW -->|kullanır| GCM
+    MW -->|okur| GUIGEN
+    QCD -->|okur| GUIGEN
     GCM -.->|yapılandırma eşitler| CFG
 
     classDef gui fill:#ffdeeb,stroke:#e64980,color:#1a1a2e
     classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
 
-    class QTMAIN,QCD,MW,GCM gui
+    class QTMAIN,QCD,MW,GCM,GUIGEN gui
     class CFG ref
 
     style GUI fill:#fff0f6,stroke:#e64980,color:#1a1a2e
@@ -529,47 +541,54 @@ flowchart TD
 </details>
 
 <details>
-<summary><b>5. Masaüstü entegrasyonu</b> — dosya yöneticisi kurucuları</summary>
+<summary><b>5. Masaüstü entegrasyonu</b> — dosya yöneticisi kurucuları ve yerel Dolphin eklentisi</summary>
 
 ```mermaid
 flowchart TD
     INTEG["Entegrasyon Komutları"]
     CFG["Çekirdek Yapılandırma"]
+    FMTS["Üretilmiş Format Şeması"]
     MAIN["Rust Giriş Noktası"]
 
     subgraph DESKTOP["Masaüstü Entegrasyonu"]
-        DDET["<b>Masaüstü Algılayıcı</b><br><i>detector.rs</i>"]
-        DPLUG["<b>Dolphin Eklentisi</b><br><i>konvertfileitemaction</i>"]
-        NAUT["<b>Nautilus Entegrasyonu</b><br><i>nautilus.rs</i>"]
-        NEMO["<b>Nemo Entegrasyonu</b><br><i>nemo.rs</i>"]
-        THUN["<b>Thunar Entegrasyonu</b><br><i>thunar.rs</i>"]
-        DOLP["<b>Dolphin Entegrasyonu</b><br><i>dolphin.rs</i>"]
+        DDET["<b>Algılayıcı ve Masaüstü Girdisi</b><br><i>desktop/{detector,entry}.rs</i>"]
+        DPLUG["<b>Dolphin KF6 Eklentisi</b><br><i>dolphin-plugin/{konvertfileitemaction.cpp,actions_data.h,formats_data.h}</i>"]
+        DOLP["<b>Dolphin Entegrasyonu</b><br><i>desktop/dolphin/{mod,actions,menu,install}.rs</i>"]
+        NAUT["<b>Nautilus Entegrasyonu</b><br><i>desktop/nautilus.rs</i>"]
+        NEMO["<b>Nemo Entegrasyonu</b><br><i>desktop/nemo.rs</i>"]
+        THUN["<b>Thunar Entegrasyonu</b><br><i>desktop/thunar.rs</i>"]
     end
 
     INTEG -->|yapılandırır| DDET
+    DDET -->|kurar| DOLP
     DDET -->|kurar| NAUT
     DDET -->|kurar| NEMO
     DDET -->|kurar| THUN
-    DDET -->|kurar| DOLP
     NAUT -->|eylemleri kullanır| DOLP
+    NEMO -->|eylemleri kullanır| DOLP
+    THUN -->|eylemleri kullanır| DOLP
+    DOLP -->|kategori okur| FMTS
+    NAUT -->|tablo gömer| FMTS
+    NEMO -->|uzantı okur| FMTS
+    THUN -->|kategori okur| FMTS
     CFG -->|yapılandırır| DOLP
     DPLUG -.->|başlatır| MAIN
 
     classDef desktop fill:#d3f9d8,stroke:#37b24d,color:#1a1a2e
     classDef ref fill:#f8f9fa,stroke:#adb5bd,stroke-dasharray:4 3,color:#495057
 
-    class DDET,DPLUG,NAUT,NEMO,THUN,DOLP desktop
-    class INTEG,CFG,MAIN ref
+    class DDET,DPLUG,DOLP,NAUT,NEMO,THUN desktop
+    class INTEG,CFG,FMTS,MAIN ref
 
     style DESKTOP fill:#ebfbee,stroke:#37b24d,color:#1a1a2e
 ```
 
 </details>
 
-**Neden Rust + Qt6/Breeze?** CLI ve dosya yöneticisi orkestratörü hızlı açılış, sıfır boşta bellek tüketimi, güvenli süreç/sinyal yönetimi ve atomik G/Ç için Rust ile yazılmıştır. İsteğe bağlı ayarlar/geçmiş arayüzü ise Electron veya tarayıcı motoru paketlemeden KDE Plasma'nın Breeze temasını, renk paletini ve HiDPI ölçeklemesini doğrudan devralmak için yerel Qt6 Widgets kullanır. KDE Plasma 6 üzerinde isteğe bağlı yerel `KAbstractFileItemActionPlugin` (`dolphin-plugin/` içindeki `konvertfileitemaction`) canlı iç içe alt menüler (`Konvert ▸ Döndür ve Çevir ▸ ...`) sunar; diğer ortamlarda `.desktop` ServiceMenu yedeği otomatik devreye girer.
+**Neden Rust + Qt6/Breeze?** CLI ve dosya yöneticisi orkestratörü hızlı açılış, sıfır boşta bellek tüketimi, güvenli süreç/sinyal yönetimi ve atomik G/Ç için Rust ile yazılmıştır. İsteğe bağlı ayarlar/geçmiş arayüzü ise Electron veya tarayıcı motoru paketlemeden KDE Plasma'nın Breeze temasını, renk paletini ve HiDPI ölçeklemesini devralmak için yerel Qt6 Widgets kullanır. KDE Plasma 6 üzerinde isteğe bağlı yerel `KAbstractFileItemActionPlugin` (`dolphin-plugin/` içindeki `konvertfileitemaction`) canlı iç içe alt menüler (`Konvert ▸ Döndür ve Çevir ▸ ...`) sunar; diğer ortamlarda `.desktop` ServiceMenu yedeği otomatik devreye girer.
 
 > [!NOTE]
-> **Hedef Boyut Birimleri ve Kapsayıcı Davranışı:** Boyut bayrakları (`--target-size`, `discord_20mb`, `email_25mb`) ikili 1024 tabanlı birimleri (`KB/KiB = 1024`, `MB/MiB = 1024^2`, `GB/GiB = 1024^3`) kullanır. Ondalık MB sınırı uygulayan platformlar için kesin yükleme payı v0.6.1'de doğrulanıp yapılandırılabilir hale getirilecektir. Hedef boyutlu video sıkıştırma, Discord, e-posta istemcileri ve tarayıcılarda evrensel oynatılabilirlik için H.264 + AAC kodlamalı `.mp4` (`+faststart`) çıktısı üretir.
+> **Hedef Boyut Birimleri ve Kapsayıcı Davranışı:** Boyut bayrakları (`--target-size`, `email_25mb`) ve `parse_size_bytes` ikili 1024 tabanlı birimleri (`KB/KiB = 1024`, `MB/MiB = 1024^2`, `GB/GiB = 1024^3`) kullanır. `discord` hedefi `config.toml` içindeki `general.discord_target_size` değerini (varsayılan `"10MB"`, yapılandırılabilir) okur ve Discord'un ondalık MB yükleme sınırını aşmamak için güvenli yükleme payı uygular (`discord_20mb` ve `discord_8mb` takma adları da desteklenmeye devam eder). Hedef boyutlu video sıkıştırma, Discord, e-posta istemcileri ve tarayıcılarda evrensel oynatılabilirlik için H.264 + AAC kodlamalı `.mp4` (`+faststart`) çıktısı üretir.
 
 ---
 
@@ -577,10 +596,10 @@ flowchart TD
 
 Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarlanmıştır. Bununla birlikte, belirli dosya türlerinde sistemdeki harici araçlar delegatör olarak kullanıldığından, kullanıcıların ve sistem yöneticilerinin aşağıdaki güvenlik hususlarını dikkate alması önerilir:
 
-* **Harici Delegatör Güvenliği:** Doküman ve vektör dönüşümleri sistemdeki harici ikililere (`gs` / Ghostscript, `magick` / ImageMagick, `soffice` / LibreOffice) devredilir. İnternetten indirilen veya güvenilmeyen kaynaklardan gelen dosyaları dönüştürürken bu araçların güncel tutulduğundan ve `/etc/ImageMagick-7/policy.xml` üzerindeki güvenlik kısıtlamalarının aktif olduğundan emin olunmalıdır.
-* **Kabuksuz Süreç Çalıştırma:** Konvert hiçbir harici komutu kabuk (`sh -c`) üzerinden çalıştırmaz. Tüm alt süreçler doğrudan POSIX `exec` argüman dizileriyle çağrılır ve kabuk komut enjeksiyonu riski ortadan kaldırılır.
-* **Hizmet Engelleme (DoS / Zip-Bomb) Koruması:** UDF ve DOCX XML ayrıştırmalarında zip-bomb saldırılarını önlemek için 50 MB'lık katı bir dekompresyon sınırı uygulanır.
-* **Sistem Teşhisi:** Kurulu delegatörlerin durumunu, yollarını ve sürümlerini denetlemek için dilediğiniz zaman `konvert --doctor` komutunu çalıştırabilirsiniz.
+* **Harici Delegatör Güvenliği:** Doküman, görsel ve vektör dönüşümleri sistemdeki harici ikililere (`gs` / Ghostscript, `magick` / ImageMagick, `ffmpeg`, `soffice` / LibreOffice) devredilir. İnternetten indirilen veya güvenilmeyen kaynaklardan gelen dosyaları dönüştürürken bu araçların güncel tutulduğundan ve `/etc/ImageMagick-7/policy.xml` üzerindeki güvenlik kısıtlamalarının aktif olduğundan emin olunmalıdır.
+* **Kabuksuz Süreç Çalıştırma ve Argüman Sertleştirme:** Konvert hiçbir harici komutu kabuk (`sh -c`) üzerinden çalıştırmaz; tüm alt süreçler `std::process::Command` (`exec`) argüman dizileriyle çağrılır. Göreli girdi yolları `sanitize_cli_path` ile `./` öneki alır (baştaki `-` bayraklarını, göreli `:` protokol/kodlayıcı öneklerini ve `@` liste sözdizimini etkisizleştirir), desteklenen araçlarda yolların önüne `--` seçenek sonlandırıcı eklenir (Çöp Kutusu yardımcıları `gio trash`/`kioclient`/`trash-put`, `qpdf` ve Nautilus eklenti çağrıları), `ffmpeg`/`ffprobe` çağrıları `-nostdin -protocol_whitelist file,pipe` ile çalışır, Ghostscript `-dSAFER` kullanır ve `im_input_arg` ImageMagick'e geçilen girdi yollarındaki `[...]`, `*` ve `?` karakterlerini kaçışlar.
+* **Hizmet Engelleme (DoS / Zip-Bomb) Koruması:** UDF ve DOCX XML ayrıştırmalarında zip-bomb saldırılarını önlemek için 50 MiB (`50 * 1024 * 1024` bayt) katı bir dekompresyon sınırı uygulanır; stdin boru hatları ise özel `0600` geçici dosyalarda 512 MiB (`MAX_STDIN_BYTES`) ile sınırlandırılır.
+* **Sistem Teşhisi:** Kurulu delegatörlerin durumunu, yollarını, sürümlerini ve ImageMagick `libheif` desteğini denetlemek için dilediğiniz zaman `konvert --doctor` komutunu çalıştırabilirsiniz.
 * **Sürüm Kökeni ve Özet Doğrulama:** Release arşivleri, `.deb`, `.rpm` ve `.AppImage` paketleri `SHA256SUMS.txt` ve GitHub Actions SLSA Build Provenance doğrulaması ile yayınlanır (`gh attestation verify <dosya> --repo enesehs/konvert`).
 * **Güvenlik Açığı Bildirimi:** Desteklenen sürümler ve özel güvenlik bildirimi süreci için [`SECURITY.md`](../SECURITY.md) dosyasına göz atın.
 
@@ -594,21 +613,13 @@ Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarla
 
 ## Yol Haritası
 
-Tamamlanan sürümler ve ayrıntılı sürüm notları [`CHANGELOG.md`](../CHANGELOG.md) dosyasında tutulmaktadır.
+Tamamlanan sürümler ve ayrıntılı sürüm notları (FFmpeg/ImageMagick girdi sertleştirmesi, `auto_strip_metadata`, etkileşimli `larger_convert_policy`, yapılandırılabilir `discord` hedefi, `--doctor` `libheif` kontrolü ve CI'da paketlenen `konvertfileitemaction.so` dahil) [`CHANGELOG.md`](../CHANGELOG.md) dosyasında tutulmaktadır.
 
-### v0.6.1 (Sertleştirme ve Kullanım Kolaylığı)
-- [ ] **FFmpeg Girdi Sertleştirmesi:** Tüm video ve ses delegatör çağrılarında yol sanitizasyonu ve girdi protokolü kısıtlamalarının genişletilmesi.
-- [ ] **Otomatik Metadata Temizleme:** Aktif edildiğinde görsel, video ve ses dönüştürmelerinde EXIF, GPS ve kapsayıcı etiketlerini otomatik temizleyen `auto_strip_metadata` seçeneği (CLI + Qt6 Ayarlar).
-- [ ] **Akıllı `skip_if_larger` Ayrımı:** Sıkıştırmada büyük çıktıyı otomatik atlamaya devam ederken format dönüştürmede tek seferlik *"Yine de kaydet / Atla"* + *"Seçimimi hatırla"* (`config.toml`) desteği.
-- [ ] **Esnek Discord Hedef Profili:** Sabit sayılı profil yerine `config.toml` üzerinden yapılandırılabilir `discord` hedef boyutu ve doğrulanmış yükleme payı.
-- [ ] **HEIC/AVIF Teşhisi:** `konvert --doctor` çıktısına ImageMagick `libheif` kodlayıcı desteği kontrolü.
-- [ ] **CI'da Hazır Dolphin Eklentisi:** Yerel KDE Plasma 6 `konvertfileitemaction.so` eklentisinin release arşivleri ve `konvert-bin` paketine dahil edilmesi.
-
-### v0.7.0 (Özellikler, Dağıtım ve İyileştirmeler)
+### Planlanan (v0.7.0 ve Ekosistem)
 - [ ] **Tam GUI Yerelleştirmesi:** Qt6 Ayarlar arayüzü için `it`, `zh` ve `ja` çevirilerinin tamamlanması (tamamlanana kadar seçicide CLI-only olarak işaretlenmesi).
-- [ ] **Toplu Hazırlık ve Profil Düzenleyici:** `konvert-settings` içinde isteğe bağlı sürükle-bırak toplu hazırlık sekmesi ve özel profil düzenleyici.
+- [ ] **Toplu Hazırlık ve Profil Düzenleyici:** `konvert-settings` içinde isteğe bağlı sürükle-bırak toplu hazırlık sekmesi ve özel profil düzenleyici (ayrıca `auto_strip_metadata`, `discord_target_size` ve `larger_convert_policy` GUI kontrolleri).
 - [ ] **PDF ve Donanım Kodlayıcı Geliştirmeleri:** Kayıpsız PDF sayfa döndürme/filigran araçları ve donanım hızlandırmalı `AV1` / `HEVC` profil iyileştirmeleri.
-- [ ] **Dağıtım ve Web Sitesi:** KDE Store (`store.kde.org`) ve Flathub yayınları, ayrıca [`enesehs.dev/konvert`](https://enesehs.dev/konvert) üzerinde ayrı Yol Haritası ve Yenilikler (What's New) sayfaları.
+- [ ] **Harici Mağaza Dağıtımı:** KDE Store (`store.kde.org`) ve Flathub yayınları.
 
 ---
 
