@@ -35,6 +35,11 @@
 #include <QShortcut>
 #include <QPointer>
 #include <QSharedPointer>
+#include <QClipboard>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QGuiApplication>
+#include <QPlainTextEdit>
 #include <QSignalBlocker>
 #include <QThreadPool>
 #include <QMetaObject>
@@ -195,6 +200,9 @@ QWidget* MainWindow::createHistoryTab() {
     layout->addWidget(createCard(trKey("card_history_preview", lang), m_previewPanel));
 
     connect(m_historyTable, &QTableWidget::itemSelectionChanged, this, &MainWindow::onHistorySelectionChanged);
+    connect(m_historyTable, &QTableWidget::cellClicked, this, [this](int row, int column) {
+        if (column == 6) showHistoryError(row);
+    });
 
     return container;
 }
@@ -317,6 +325,12 @@ void MainWindow::loadHistoryData() {
             statusItem->setForeground(QColor(127, 140, 141));
         } else {
             statusItem->setForeground(QColor(220, 80, 70));
+        }
+        const QString error = obj["error"].toString();
+        if (!error.isEmpty()) {
+            statusItem->setText(statusText + QStringLiteral("  ⓘ"));
+            statusItem->setToolTip(trKey("tooltip_error_details", lang));
+            statusItem->setData(Qt::UserRole, error);
         }
         m_historyTable->setItem(i, 6, statusItem);
     }
@@ -441,6 +455,42 @@ void MainWindow::onHistorySelectionChanged() {
 
     if (m_previewOpenBtn) m_previewOpenBtn->setEnabled(true);
     if (m_previewDolphinBtn) m_previewDolphinBtn->setEnabled(true);
+}
+
+void MainWindow::showHistoryError(int row) {
+    const auto *statusItem = m_historyTable->item(row, 6);
+    const auto *timeItem = m_historyTable->item(row, 0);
+    const auto *actionItem = m_historyTable->item(row, 1);
+    if (!statusItem || !timeItem || !actionItem) return;
+    const QString error = statusItem->data(Qt::UserRole).toString();
+    if (error.isEmpty()) return;
+    const QString lang = currentLanguage();
+
+    // The header gives a developer the context without further questions.
+    const QString report = QStringLiteral("konvert %1 · %2 · %3\n\n%4")
+        .arg(QStringLiteral(KONVERT_APP_VERSION), timeItem->text(), actionItem->text(), error);
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(trKey("dlg_error_details_title", lang));
+    dialog.resize(640, 360);
+    auto *layout = new QVBoxLayout(&dialog);
+
+    auto *text = new QPlainTextEdit(report, &dialog);
+    text->setReadOnly(true);
+    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    layout->addWidget(text);
+
+    auto *buttons = new QDialogButtonBox(&dialog);
+    auto *btnCopy = buttons->addButton(trKey("btn_copy", lang), QDialogButtonBox::ActionRole);
+    btnCopy->setIcon(QIcon::fromTheme("edit-copy-symbolic"));
+    connect(btnCopy, &QPushButton::clicked, &dialog, [report]() {
+        QGuiApplication::clipboard()->setText(report);
+    });
+    auto *btnClose = buttons->addButton(trKey("btn_close", lang), QDialogButtonBox::RejectRole);
+    connect(btnClose, &QPushButton::clicked, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    dialog.exec();
 }
 
 void MainWindow::clearHistoryData() {

@@ -130,6 +130,7 @@ pub fn run_merge_pdf(
                 savings_percent: 0.0,
                 status: "Success".into(),
                 output_path: Some(out_pdf.to_string_lossy().to_string()),
+                error: None,
             });
             Ok(())
         }
@@ -148,6 +149,7 @@ pub fn run_merge_pdf(
                 savings_percent: 0.0,
                 status: "Cancelled".into(),
                 output_path: None,
+                error: None,
             });
             bail!("{}", cancel_msg);
         }
@@ -166,6 +168,7 @@ pub fn run_merge_pdf(
                 savings_percent: 0.0,
                 status: "Failed".into(),
                 output_path: None,
+                error: Some(msg),
             });
             bail!("{}", t("err_pdf_merge_failed"));
         }
@@ -374,6 +377,7 @@ pub fn run_single_conversion(
                     savings_percent: 0.0,
                     status: "Success".into(),
                     output_path: Some(output.to_string_lossy().to_string()),
+                    error: None,
                 });
                 return Ok(());
             }
@@ -408,6 +412,7 @@ pub fn run_single_conversion(
                 savings_percent: savings_pct,
                 status: "Success".into(),
                 output_path: Some(output.to_string_lossy().to_string()),
+                error: None,
             });
             Ok(())
         }
@@ -465,6 +470,7 @@ pub fn run_single_conversion(
                 savings_percent: 0.0,
                 status: "Skipped".into(),
                 output_path: None,
+                error: None,
             });
             Ok(())
         }
@@ -483,6 +489,7 @@ pub fn run_single_conversion(
                 savings_percent: 0.0,
                 status: "Cancelled".into(),
                 output_path: None,
+                error: None,
             });
             bail!("{}", cancel_msg);
         }
@@ -490,7 +497,11 @@ pub fn run_single_conversion(
             remove_pid_lock();
             let msg = format!("Failed to convert {}:\n{:#}", file.display(), err);
             eprintln!("{}", msg);
-            notifier.error_progress(&mut progress_handle, file_name, &format!("{:#}", err));
+            notifier.error_progress(
+                &mut progress_handle,
+                t("notify_failed"),
+                &format!("{}\n{:#}", file_name, err),
+            );
 
             let _ = add_history_entry(HistoryEntry {
                 timestamp: history::current_timestamp(),
@@ -501,6 +512,7 @@ pub fn run_single_conversion(
                 savings_percent: 0.0,
                 status: "Failed".into(),
                 output_path: None,
+                error: Some(msg),
             });
             bail!("{}: {:#}", t("err_conversion_failed"), err);
         }

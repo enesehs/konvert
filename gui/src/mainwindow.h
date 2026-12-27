@@ -55,6 +55,7 @@ private:
 
     void loadHistoryData();
     void clearHistoryData();
+    void showHistoryError(int row);
     void updateProcessMonitor(bool force = false);
     void checkIntegrationStatusAsync();
     void updateIntegrationBanner();

@@ -209,6 +209,7 @@ pub fn run_mixed_or_filtered_conversion(
             savings_percent: 0.0,
             status: "Skipped".into(),
             output_path: None,
+            error: None,
         });
         return Ok(());
     }
@@ -400,6 +401,7 @@ pub fn run_mixed_or_filtered_conversion(
         output_path: succeeded_out
             .first()
             .map(|p| p.to_string_lossy().to_string()),
+        error: history::format_failures(&failed_items),
     });
 
     notify_batch_outcome(

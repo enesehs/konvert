@@ -1255,3 +1255,59 @@ fn v061_watch_sigint_during_active_conversion_cancels_child_and_exits() {
         "cancelled active conversion must not commit partial output"
     );
 }
+
+/// In the isolated child: converts broken inputs and checks the `error` of the history entry.
+fn assert_history_error_names(names: &[&str]) {
+    let root = PathBuf::from(std::env::var_os("KONVERT_V061_ROOT").expect("root env"));
+    let files: Vec<PathBuf> = names
+        .iter()
+        .map(|name| root.join("work").join(name))
+        .collect();
+    for file in &files {
+        fs::write(file, b"not an image").unwrap();
+    }
+
+    let opts = base_options("png");
+    let notifier = Notifier::new(false);
+    // Both fail by design; only what they record is under test.
+    let _ = match files.as_slice() {
+        [file] => crate::dispatcher::run_single_conversion(file, &opts, 12, "PNG", &notifier),
+        _ => crate::dispatcher::run_batch_conversion(&files, &opts, 24, "PNG", &notifier),
+    };
+
+    let history = crate::history::load_history();
+    let error = history[0].error.clone().unwrap_or_default();
+    for name in names {
+        assert!(error.contains(name), "error was: {error:?}");
+    }
+}
+
+#[test]
+fn history_keeps_error_of_failed_conversion() {
+    if std::env::var_os("KONVERT_V061_CHILD").is_none() {
+        let guard = TempDirGuard::new("hist_err_single");
+        let xdg = IsolatedXdg::create(guard.path());
+        run_isolated_child_test(
+            "history_keeps_error_of_failed_conversion",
+            guard.path(),
+            &xdg,
+        );
+        return;
+    }
+    assert_history_error_names(&["broken.avif"]);
+}
+
+#[test]
+fn history_keeps_errors_of_failed_batch_items() {
+    if std::env::var_os("KONVERT_V061_CHILD").is_none() {
+        let guard = TempDirGuard::new("hist_err_batch");
+        let xdg = IsolatedXdg::create(guard.path());
+        run_isolated_child_test(
+            "history_keeps_errors_of_failed_batch_items",
+            guard.path(),
+            &xdg,
+        );
+        return;
+    }
+    assert_history_error_names(&["one.avif", "two.avif"]);
+}

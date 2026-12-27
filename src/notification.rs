@@ -668,11 +668,11 @@ impl Notifier {
             return;
         }
         if let Some(mut session) = handle.take() {
+            // Plasma never shows a job that fails within a fraction of a second, so the
+            // error is always sent as a regular notification, like success is.
             if let Some(ref mut job) = session.kde_job {
-                job.terminate(body);
-                return;
-            }
-            if let Some(h) = session.fallback.take() {
+                job.terminate("");
+            } else if let Some(h) = session.fallback.take() {
                 h.close();
             }
         }

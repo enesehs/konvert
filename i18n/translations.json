@@ -4084,6 +4084,50 @@
         "zh": "在文件管理器中显示",
         "ja": "ファイルマネージャーで表示"
       },
+      "dlg_error_details_title": {
+        "en": "Error details",
+        "tr": "Hata ayrıntıları",
+        "de": "Fehlerdetails",
+        "fr": "Détails de l'erreur",
+        "es": "Detalles del error",
+        "ru": "Текст ошибки",
+        "it": "Dettagli errore",
+        "zh": "错误详情",
+        "ja": "エラーの詳細"
+      },
+      "tooltip_error_details": {
+        "en": "Click to see the full error",
+        "tr": "Hatanın tamamını görmek için tıklayın",
+        "de": "Klicken, um den vollständigen Fehler anzuzeigen",
+        "fr": "Cliquez pour voir l'erreur complète",
+        "es": "Haga clic para ver el error completo",
+        "ru": "Нажмите, чтобы увидеть полный текст ошибки",
+        "it": "Fai clic per vedere l'errore completo",
+        "zh": "点击查看完整错误",
+        "ja": "クリックしてエラー全文を表示"
+      },
+      "btn_copy": {
+        "en": "Copy",
+        "tr": "Kopyala",
+        "de": "Kopieren",
+        "fr": "Copier",
+        "es": "Copiar",
+        "ru": "Копировать",
+        "it": "Copia",
+        "zh": "复制",
+        "ja": "コピー"
+      },
+      "btn_close": {
+        "en": "Close",
+        "tr": "Kapat",
+        "de": "Schließen",
+        "fr": "Fermer",
+        "es": "Cerrar",
+        "ru": "Закрыть",
+        "it": "Chiudi",
+        "zh": "关闭",
+        "ja": "閉じる"
+      },
       "dlg_clear_history_title": {
         "en": "Clear history",
         "tr": "Geçmişi temizle",

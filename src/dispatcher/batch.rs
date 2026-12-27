@@ -145,6 +145,7 @@ pub fn run_batch_conversion(
             .succeeded
             .first()
             .map(|p| p.to_string_lossy().to_string()),
+        error: history::format_failures(&batch_result.failed),
     });
 
     notify_batch_outcome(

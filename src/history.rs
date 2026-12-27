@@ -16,6 +16,21 @@ pub struct HistoryEntry {
     pub status: String,
     #[serde(default)]
     pub output_path: Option<String>,
+    /// Full error text of failed items, shown in the settings app for bug reports.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Joins per-file failures of a batch into one history error text.
+pub fn format_failures(failed: &[(PathBuf, String)]) -> Option<String> {
+    if failed.is_empty() {
+        return None;
+    }
+    let lines: Vec<String> = failed
+        .iter()
+        .map(|(file, err)| format!("{}:\n{}", file.display(), err))
+        .collect();
+    Some(lines.join("\n\n"))
 }
 
 pub fn get_history_path() -> Option<PathBuf> {
@@ -233,6 +248,7 @@ mod tests {
                     savings_percent: 50.0,
                     status: "Success".to_string(),
                     output_path: None,
+                    error: None,
                 },
             )
             .unwrap();

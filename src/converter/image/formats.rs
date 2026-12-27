@@ -81,6 +81,16 @@ pub fn parse_image_format(target: &str) -> Option<ImageFormat> {
     }
 }
 
+/// Error for a failed external decoder, keeping what the tool printed for bug reports.
+fn decode_failure(key: &str, input_path: &Path, stderr: &[u8]) -> anyhow::Error {
+    anyhow::anyhow!(
+        "{}: {}\n{}",
+        crate::i18n::t(key),
+        input_path.display(),
+        String::from_utf8_lossy(stderr).trim()
+    )
+}
+
 /// Unified image loader supporting JXL, SVG, HEIC/AVIF, and standard formats.
 pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
     let ext = input_path
@@ -105,11 +115,7 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
         })?;
 
         if !output.status.success() {
-            bail!(
-                "{}: {}",
-                crate::i18n::t("err_jxl_decode"),
-                input_path.display()
-            );
+            return Err(decode_failure("err_jxl_decode", input_path, &output.stderr));
         }
 
         image::load_from_memory(&output.stdout).with_context(|| crate::i18n::t("err_djxl_read"))
@@ -143,11 +149,11 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
         };
 
         if !output.status.success() {
-            bail!(
-                "{}: {}",
-                crate::i18n::t("err_svg_rasterize"),
-                input_path.display()
-            );
+            return Err(decode_failure(
+                "err_svg_rasterize",
+                input_path,
+                &output.stderr,
+            ));
         }
 
         image::load_from_memory(&output.stdout)
@@ -173,11 +179,11 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
         };
 
         if !output.status.success() {
-            bail!(
-                "{}: {}",
-                crate::i18n::t("err_heic_decode"),
-                input_path.display()
-            );
+            return Err(decode_failure(
+                "err_heic_decode",
+                input_path,
+                &output.stderr,
+            ));
         }
 
         image::load_from_memory(&output.stdout).with_context(|| crate::i18n::t("err_heif_read"))
