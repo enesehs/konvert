@@ -5,6 +5,16 @@ All notable changes to **Konvert** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-27
+
+### Added
+- **Full Error Details in History:** Added an optional `error` field to conversion history entries (single, batch, mixed, and merge-PDF) and a clickable `ⓘ` icon with a copyable monospace error-details dialog in Settings → History (#10, thanks @cheack).
+- **External Image Decoder Diagnostics:** Preserved trimmed `stderr` output from external decoders on JXL, SVG, and HEIC/AVIF failures (#10, thanks @cheack).
+
+### Fixed
+- **Failure Notifications on KDE Plasma:** Always send a regular desktop notification on conversion failure alongside Plasma job termination so instant failures remain visible (#10, thanks @cheack).
+- **Security (`RUSTSEC-2026-0724`):** Upgraded `zbus` from `6.2.1` to `6.9.0` to fix D-Bus disconnects triggered by unknown header fields.
+
 ## [0.6.1] - 2026-12-14
 
 ### Added

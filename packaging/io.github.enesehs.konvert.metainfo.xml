@@ -65,6 +65,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.6.2" date="2026-12-27">
+      <description>
+        <p>Patch release 0.6.2 recording full error details in conversion history with a copyable error-details dialog in Settings, sending regular desktop notifications on immediate KDE Plasma failures, and upgrading zbus to 6.9.0 to resolve RUSTSEC-2026-0724.</p>
+      </description>
+    </release>
     <release version="0.6.1" date="2026-12-14">
       <description>
         <p>Hardening and quality-of-life release 0.6.1 adding FFmpeg/ImageMagick/LibreOffice/Nautilus path and protocol sanitization, atomic 2nd-pass Ghostscript and symlink/Trash data-integrity fixes, unified FileLock and signal/watch lifecycle hardening, configurable Discord target sizing, automatic metadata stripping (--auto-strip-metadata), interactive larger-output policy prompts, full 9-language localization across CLI, Qt6 GUI, Dolphin KF6 plugin, and all file managers, DE-independent FileManager1 D-Bus navigation, and unified format schema codegen.</p>

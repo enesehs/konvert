@@ -1,6 +1,6 @@
 [package]
 name = "konvert"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2024"
 authors = ["enesehs <enesehs@protonmail.com>"]
 description = "Fast, lightweight, privacy-focused native right-click file converter and optimizer for Linux and all major desktop file managers (Dolphin, Nautilus, Nemo, Thunar)."
@@ -20,7 +20,7 @@ serde_json = "1.0"
 libc = "0.2"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap_complete = "4.6"
-zbus = { version = "6", default-features = false, features = ["default-rt"] }
+zbus = { version = "6.9", default-features = false, features = ["default-rt"] }
 rqrr = "0.8"
 
 [[bin]]
