@@ -9,7 +9,7 @@ import { Reveal } from "./reveal";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-type QuickDistro = "arch" | "debian" | "fedora" | "script";
+type QuickDistro = "script" | "arch";
 
 function highlightManagers(text: string) {
   const parts = text.split(/(Dolphin|Nautilus|Nemo|Thunar)/g);
@@ -35,8 +35,6 @@ export function Hero() {
 
   const distroTabs: Array<{ id: QuickDistro; label: string; cmd: string }> = [
     { id: "arch", label: "Arch / AUR", cmd: "yay -S konvert-bin" },
-    { id: "debian", label: "Debian / Ubuntu", cmd: "sudo apt install ./konvert_*.deb" },
-    { id: "fedora", label: "Fedora / RPM", cmd: "sudo dnf install ./konvert-*.rpm" },
     { id: "script", label: "SHA-256 Script", cmd: t.hero.oneLinerCommand },
   ];
 
@@ -70,11 +68,11 @@ export function Hero() {
   };
 
   return (
-    <section className="relative overflow-hidden border-b border-border bg-background pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24">
+    <section className="relative overflow-x-clip border-b border-border bg-background pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24">
       <div className="dot-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
 
       <Container className="relative">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.15fr)] lg:gap-12">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.2fr)] lg:gap-12">
           <div>
             <Reveal>
               <div className="inline-flex items-center gap-2 rounded-[3px] border border-border bg-muted/70 px-3 py-1 font-mono text-[11px] text-foreground">
@@ -126,7 +124,7 @@ export function Hero() {
                           setCopied(false);
                         }}
                         className={cn(
-                          "rounded-[3px] px-2 py-0.5 font-mono text-[10.5px] font-medium transition-colors cursor-pointer",
+                          "rounded-[3px] px-2.5 py-0.5 font-mono text-[10.5px] font-medium transition-colors cursor-pointer",
                           distro === tab.id
                             ? "bg-brand text-white shadow-2xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -135,6 +133,15 @@ export function Hero() {
                         {tab.label}
                       </button>
                     ))}
+                    <a
+                      href="https://github.com/enesehs/konvert/releases/latest"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      <span>.deb / .rpm</span>
+                      <ExternalLink className="h-2.5 w-2.5 opacity-70" aria-hidden="true" />
+                    </a>
                   </div>
                 </div>
 

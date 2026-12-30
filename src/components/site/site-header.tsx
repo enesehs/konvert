@@ -185,10 +185,10 @@ export function SiteHeader() {
           : "border-b border-border/60 bg-background/90"
       )}
     >
-      <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between px-5 sm:px-8">
+      <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-8">
         <Link
           href="/#main"
-          className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
+          className="flex shrink-0 items-center gap-2.5 transition-opacity hover:opacity-90"
           aria-label="Konvert"
         >
           <LogoMark className="h-7 w-7 sm:h-8 sm:w-8 shrink-0" />
@@ -218,7 +218,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <div className="hidden sm:block">
             <LanguageToggle />
           </div>
