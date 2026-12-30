@@ -5,9 +5,14 @@ import { ArrowRight, ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
 import { Container, Section } from "./section";
 import { Reveal } from "./reveal";
 import { useI18n } from "@/lib/i18n";
+import { useKonvertVersion } from "@/lib/version";
 
 export function WhatsNew() {
   const { t } = useI18n();
+  const { version } = useKonvertVersion();
+  const shippedLabel = t.whatsNew.shippedBadge.replace(/v\d+\.\d+\.\d+/, version);
+  const perfLabel = t.whatsNew.hardeningBadge.replace(/v\d+\.\d+\.\d+/, version);
+  const badgeLabel = t.whatsNew.badge.replace(/v\d+\.\d+\.\d+/, version);
 
   return (
     <Section id="yenilikler" className="relative border-b border-border bg-transparent">
@@ -16,7 +21,7 @@ export function WhatsNew() {
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="max-w-[720px]">
               <p className="font-mono text-[11px] font-semibold tracking-widest text-brand-strong uppercase">
-                04 / {t.whatsNew.badge}
+                04 / {badgeLabel}
               </p>
               <h2 className="mt-3 font-heading font-heading-expanded text-[1.95rem] font-bold tracking-tight text-foreground sm:text-[2.35rem]">
                 {t.whatsNew.title}
@@ -58,7 +63,7 @@ export function WhatsNew() {
                   </h3>
                 </div>
                 <span className="shrink-0 rounded-[3px] border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400">
-                  {t.whatsNew.shippedBadge}
+                  {shippedLabel}
                 </span>
               </div>
               <p className="mt-3 font-sans text-[13.5px] leading-relaxed text-muted-foreground">
@@ -98,7 +103,7 @@ export function WhatsNew() {
                   </h3>
                 </div>
                 <span className="shrink-0 rounded-[3px] border border-brand/40 bg-brand/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-brand-strong">
-                  {t.whatsNew.hardeningBadge}
+                  {perfLabel}
                 </span>
               </div>
               <p className="mt-3 font-sans text-[13.5px] leading-relaxed text-muted-foreground">

@@ -60,7 +60,7 @@ interface ActionSpec {
   time: string;
   outName: string;
   outSize: string;
-  savedPct: number;
+  deltaPct: number;
   engine: string;
 }
 
@@ -98,8 +98,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "AVIF",
       time: "77ms",
       outName: "image_compressed.avif",
-      outSize: "380 KiB",
-      savedPct: 84,
+      outSize: "1.6 MiB",
+      deltaPct: -33,
       engine: "avifenc",
     },
     {
@@ -107,8 +107,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "JXL",
       time: "64ms",
       outName: "image_compressed.jxl",
-      outSize: "520 KiB",
-      savedPct: 78,
+      outSize: "1.8 MiB",
+      deltaPct: -25,
       engine: "cjxl",
     },
     {
@@ -116,8 +116,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "JPG",
       time: "43ms",
       outName: "image_compressed.jpg",
-      outSize: "740 KiB",
-      savedPct: 69,
+      outSize: "2.1 MiB",
+      deltaPct: -12,
       engine: "image-rs",
     },
     {
@@ -125,8 +125,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "PNG",
       time: "12ms",
       outName: "image_compressed.png",
-      outSize: "1.6 MiB",
-      savedPct: 33,
+      outSize: "3.8 MiB",
+      deltaPct: 58,
       engine: "image-rs",
     },
     {
@@ -134,8 +134,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "ICO",
       time: "22ms",
       outName: "image_compressed.ico",
-      outSize: "96 KiB",
-      savedPct: 96,
+      outSize: "1.1 MiB",
+      deltaPct: -54,
       engine: "image-rs",
     },
   ],
@@ -145,8 +145,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "WebM (VP9)",
       time: "1.8s",
       outName: "beach_sunset.webm",
-      outSize: "14.2 MiB",
-      savedPct: 67,
+      outSize: "31.4 MiB",
+      deltaPct: -27,
       engine: "ffmpeg",
     },
     {
@@ -154,8 +154,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "GIF",
       time: "620ms",
       outName: "beach_sunset.gif",
-      outSize: "4.8 MiB",
-      savedPct: 89,
+      outSize: "18.6 MiB",
+      deltaPct: -57,
       engine: "ffmpeg",
     },
     {
@@ -163,8 +163,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "MP3 (Audio)",
       time: "79ms",
       outName: "beach_sunset.mp3",
-      outSize: "1.9 MiB",
-      savedPct: 95,
+      outSize: "3.4 MiB",
+      deltaPct: -92,
       engine: "ffmpeg",
     },
   ],
@@ -174,8 +174,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "Batch → AVIF (8×)",
       time: "257ms",
       outName: "8 files → .avif",
-      outSize: "3.1 MiB total",
-      savedPct: 84,
+      outSize: "11.8 MiB total",
+      deltaPct: -39,
       engine: "rayon · avifenc",
     },
     {
@@ -183,8 +183,8 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       label: "Batch → WebP (8×)",
       time: "189ms",
       outName: "8 files → .webp",
-      outSize: "3.9 MiB total",
-      savedPct: 80,
+      outSize: "13.2 MiB total",
+      deltaPct: -31,
       engine: "rayon · libwebp",
     },
     {
@@ -193,7 +193,7 @@ const CONVERT_ACTIONS: Record<ItemId, ActionSpec[]> = {
       time: "41ms",
       outName: "8 files → .bmp",
       outSize: "47.4 MiB total",
-      savedPct: 0,
+      deltaPct: 147,
       engine: "rayon · image-rs",
     },
   ],
@@ -529,8 +529,19 @@ export function ConvertDemo() {
                       {lastAction.outName}
                     </p>
                     <p className="mt-0.5 font-mono text-[10.5px] text-[#b8c1ce]">
-                      {lastAction.outSize}
-                      {lastAction.savedPct > 0 ? ` · -${lastAction.savedPct}%` : ""} · 0 MB idle RAM
+                      {selectedItem.sizeLabel} → {lastAction.outSize} (
+                      <span
+                        className={
+                          lastAction.deltaPct <= 0
+                            ? "text-emerald-400 font-semibold"
+                            : "text-amber-300 font-semibold"
+                        }
+                      >
+                        {lastAction.deltaPct > 0
+                          ? `+${lastAction.deltaPct}%`
+                          : `${lastAction.deltaPct}%`}
+                      </span>
+                      )
                     </p>
                     <button
                       type="button"

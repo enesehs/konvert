@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { I18nProvider } from "@/lib/i18n";
+import { VersionProvider } from "@/lib/version";
 import { en } from "@/lib/i18n/en";
 
 const monaSans = localFont({
@@ -268,7 +269,9 @@ export default function RootLayout({
           Skip to content
         </a>
         <ThemeProvider>
-          <I18nProvider>{children}</I18nProvider>
+          <VersionProvider>
+            <I18nProvider>{children}</I18nProvider>
+          </VersionProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -4,9 +4,11 @@ import { Cpu, ShieldCheck, Code2, Github, ArrowUpRight, CheckCircle2, Minus, XCi
 import { Container, Section } from "./section";
 import { Reveal } from "./reveal";
 import { useI18n } from "@/lib/i18n";
+import { useKonvertVersion } from "@/lib/version";
 
 export function TrustMetrics() {
   const { t } = useI18n();
+  const { version } = useKonvertVersion();
 
   const cardIcons = [Cpu, ShieldCheck, Code2];
   const technicalSpecs = t.trustMetrics.specs;
@@ -97,7 +99,7 @@ export function TrustMetrics() {
                 </p>
               </div>
               <span className="w-fit rounded-[3px] border border-brand/35 bg-brand/10 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-brand-strong uppercase">
-                v0.6.3
+                {version}
               </span>
             </div>
 
@@ -107,7 +109,7 @@ export function TrustMetrics() {
                   <tr className="border-b border-border bg-muted/20 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="px-5 py-3 font-semibold">{cmp.colFeature}</th>
                     <th className="px-5 py-3 font-semibold text-brand-strong bg-brand/[0.06]">
-                      {cmp.colKonvert}
+                      Konvert ({version})
                     </th>
                     <th className="px-5 py-3 font-semibold">{cmp.colOnline}</th>
                     <th className="px-5 py-3 font-semibold">{cmp.colCli}</th>

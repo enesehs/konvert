@@ -7,6 +7,7 @@ import { Container } from "./section";
 import { ConvertDemo } from "./convert-demo";
 import { Reveal } from "./reveal";
 import { useI18n } from "@/lib/i18n";
+import { useKonvertVersion } from "@/lib/version";
 import { cn } from "@/lib/utils";
 
 type QuickDistro = "script" | "arch";
@@ -30,6 +31,7 @@ function highlightManagers(text: string) {
 
 export function Hero() {
   const { t } = useI18n();
+  const { version } = useKonvertVersion();
   const [copied, setCopied] = React.useState(false);
   const [distro, setDistro] = React.useState<QuickDistro>("arch");
 
@@ -198,7 +200,7 @@ export function Hero() {
               <div className="mt-8 max-w-[520px] border-t border-border pt-4">
                 <div className="flex items-center justify-between font-mono text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">
                   <span>{t.hero.supportedManagersTitle}</span>
-                  <span>v0.6.3 · GPL-3.0</span>
+                  <span>{version} · GPL-3.0</span>
                 </div>
 
                 <div className="mt-2.5 grid grid-cols-2 gap-2 font-sans text-[12.5px]">

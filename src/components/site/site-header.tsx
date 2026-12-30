@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { LogoMark } from "./logo-mark";
 import { cn } from "@/lib/utils";
 import { useI18n, LOCALES } from "@/lib/i18n";
+import { useKonvertVersion } from "@/lib/version";
 
 function LanguageToggle() {
   const { t, locale, setLocale } = useI18n();
@@ -72,33 +73,6 @@ function ThemeToggle() {
   );
 }
 
-function useKonvertVersion() {
-  const [version, setVersion] = React.useState("v0.6.3");
-
-  React.useEffect(() => {
-    let active = true;
-    fetch("https://raw.githubusercontent.com/enesehs/konvert/main/VERSION")
-      .then((res) => {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.text();
-      })
-      .then((text) => {
-        const trimmed = text.trim();
-        if (active && trimmed && !trimmed.includes("404") && !trimmed.includes("<html")) {
-          setVersion(trimmed.startsWith("v") ? trimmed : `v${trimmed}`);
-        }
-      })
-      .catch(() => {
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return version;
-}
-
 function useGitHubStars() {
   const [stars, setStars] = React.useState<number | null>(null);
 
@@ -155,7 +129,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = React.useState(false);
   const [open, setOpen] = React.useState(false);
-  const version = useKonvertVersion();
+  const { version } = useKonvertVersion();
   const stars = useGitHubStars();
 
   React.useEffect(() => {
