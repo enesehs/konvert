@@ -627,6 +627,69 @@ fn test_subtitle_parser_edge_cases() {
 }
 
 #[test]
+fn test_subtitle_issue11_literal_braces_preserved() {
+    let dir = std::env::temp_dir().join(format!(
+        "konvert_sub_issue11_{}_{}",
+        std::process::id(),
+        chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Direct strip_subtitle_markup edge-case matrix
+    assert_eq!(
+        strip_subtitle_markup("Use {value} here."),
+        "Use {value} here."
+    );
+    assert_eq!(
+        strip_subtitle_markup("{\\an8}<i>Second line</i>"),
+        "Second line"
+    );
+    assert_eq!(strip_subtitle_markup("{\\pos(10,20)}{value}"), "{value}");
+    assert_eq!(strip_subtitle_markup("{\\b1\\i1}bold{\\r}"), "bold");
+    assert_eq!(strip_subtitle_markup("{}"), "{}");
+    assert_eq!(strip_subtitle_markup("{\\}"), "{\\}");
+    assert_eq!(strip_subtitle_markup("{i}"), "{i}");
+    assert_eq!(strip_subtitle_markup("{foo\\bar}"), "{foo\\bar}");
+    assert_eq!(strip_subtitle_markup("unclosed {\\"), "unclosed {\\");
+    assert_eq!(strip_subtitle_markup("{outer {inner}}"), "{outer {inner}}");
+    assert_eq!(
+        strip_subtitle_markup("{outer {\\an8}inner}"),
+        "{outer inner}"
+    );
+    assert_eq!(
+        strip_subtitle_markup("<c.yellow>Use {value}</c>"),
+        "Use {value}"
+    );
+    assert_eq!(strip_subtitle_markup("{a} {\\an8} {b}"), "{a}  {b}");
+
+    let srt_in = dir.join("issue11.srt");
+    std::fs::write(
+        &srt_in,
+        "1\n00:00:01,000 --> 00:00:02,000\nUse {value} here.\n\n2\n00:00:03,000 --> 00:00:04,000\n{\\an8}<i>Second line</i>\n",
+    )
+    .unwrap();
+    let srt_txt = convert_subtitle(&srt_in, "txt", Some(&dir)).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&srt_txt).unwrap(),
+        "Use {value} here.\n\nSecond line\n"
+    );
+
+    let vtt_in = dir.join("issue11.vtt");
+    std::fs::write(
+        &vtt_in,
+        "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nUse {value} here.\n\n00:00:03.000 --> 00:00:04.000\n{\\an8}<i>Second line</i>\n\n00:00:05.000 --> 00:00:06.000\n<c.cyan>{foo\\bar}</c> and {i}\n",
+    )
+    .unwrap();
+    let vtt_txt = convert_subtitle(&vtt_in, "txt", Some(&dir)).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&vtt_txt).unwrap(),
+        "Use {value} here.\n\nSecond line\n\n{foo\\bar} and {i}\n"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn test_pdf_split_and_images_percent_dir_and_atomic_backup_swap() {
     let dir = std::env::temp_dir().join(format!(
         "konvert_pct_dir_{}_{}",

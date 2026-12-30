@@ -130,7 +130,9 @@ pub(super) fn strip_subtitle_markup(line: &str) -> String {
             out.push('<');
             i += 1;
         } else if let Some(after) = rest.strip_prefix('{') {
-            if let Some(end) = after.find(['}', '{'])
+            if after.starts_with('\\')
+                && let Some(end) = after.find(['}', '{'])
+                && end > 1
                 && after.as_bytes()[end] == b'}'
             {
                 i += 1 + end + 1;
