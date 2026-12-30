@@ -48,6 +48,12 @@ target_link_libraries(konvertfileitemaction PRIVATE
     KF6::KIOWidgets
 )
 
+include(CheckIPOSupported)
+check_ipo_supported(RESULT konvert_dolphin_ipo_ok OUTPUT konvert_dolphin_ipo_err)
+if(konvert_dolphin_ipo_ok)
+    set_property(TARGET konvertfileitemaction PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+endif()
+
 install(TARGETS konvertfileitemaction
     LIBRARY DESTINATION "${KONVERT_PLUGIN_INSTALL_DIR}"
 )

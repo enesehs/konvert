@@ -266,16 +266,34 @@ where
     I: IntoIterator<Item = S> + Clone,
     S: AsRef<std::ffi::OsStr>,
 {
-    let mut magick_cmd = Command::new("magick");
-    magick_cmd.args(args.clone());
-    let output = match crate::process::run_tracked_output(&mut magick_cmd) {
+    let threads = crate::converter::ffmpeg_threads().to_string();
+    let preferred_bin = if crate::deps::command_exists("magick") {
+        "magick"
+    } else if crate::deps::command_exists("convert") {
+        "convert"
+    } else {
+        "magick"
+    };
+
+    let mut primary_cmd = Command::new(preferred_bin);
+    primary_cmd
+        .env("MAGICK_THREAD_LIMIT", &threads)
+        .env("OMP_NUM_THREADS", &threads)
+        .args(args.clone());
+    let output = match crate::process::run_tracked_output(&mut primary_cmd) {
         Ok(out) => out,
         Err(err) => {
             if crate::process::is_cancelled_error(&err) {
                 return Err(err);
             }
+            if preferred_bin == "convert" {
+                return Err(err).with_context(|| crate::i18n::t("err_magick_spawn"));
+            }
             let mut convert_cmd = Command::new("convert");
-            convert_cmd.args(args);
+            convert_cmd
+                .env("MAGICK_THREAD_LIMIT", &threads)
+                .env("OMP_NUM_THREADS", &threads)
+                .args(args);
             crate::process::run_tracked_output(&mut convert_cmd)
                 .with_context(|| crate::i18n::t("err_magick_spawn"))?
         }

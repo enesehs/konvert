@@ -56,21 +56,23 @@ pub type VideoProgressFn<'a> = &'a mut (dyn FnMut(i32, &str) + 'a);
 fn spawn_stderr_collector(mut stderr: ChildStderr) -> std::thread::JoinHandle<String> {
     std::thread::spawn(move || {
         const MAX_STDERR_BYTES: usize = 4096;
-        let mut ring: Vec<u8> = Vec::with_capacity(MAX_STDERR_BYTES);
+        let mut ring: std::collections::VecDeque<u8> =
+            std::collections::VecDeque::with_capacity(MAX_STDERR_BYTES);
         let mut chunk = [0u8; 1024];
         while let Ok(n) = stderr.read(&mut chunk) {
             if n == 0 {
                 break;
             }
-            let overflow = (ring.len() + n).saturating_sub(MAX_STDERR_BYTES);
-            if overflow > 0 {
-                let drain_len = overflow.min(ring.len());
-                ring.drain(..drain_len);
-            }
             let take_from = n.saturating_sub(MAX_STDERR_BYTES);
-            ring.extend_from_slice(&chunk[take_from..n]);
+            let slice = &chunk[take_from..n];
+            let overflow = (ring.len() + slice.len()).saturating_sub(MAX_STDERR_BYTES);
+            for _ in 0..overflow {
+                ring.pop_front();
+            }
+            ring.extend(slice);
         }
-        String::from_utf8_lossy(&ring).into_owned()
+        let contiguous = ring.make_contiguous();
+        String::from_utf8_lossy(contiguous).into_owned()
     })
 }
 
@@ -119,11 +121,12 @@ where
         let stderr_handle = child.stderr.take().map(spawn_stderr_collector);
 
         if let Some(stdout) = child.stdout.take() {
-            let reader = std::io::BufReader::new(stdout);
+            let mut reader = std::io::BufReader::new(stdout);
             let mut last_emit = std::time::Instant::now();
             let mut current_speed = 1.0f64;
+            let mut line = String::with_capacity(128);
 
-            for line in reader.lines().map_while(Result::ok) {
+            while reader.read_line(&mut line).unwrap_or(0) > 0 {
                 if let Some((k, v)) = line.split_once('=') {
                     let k = k.trim();
                     let v = v.trim();
@@ -137,6 +140,7 @@ where
                         && let Ok(us) = v.parse::<i64>()
                     {
                         if us < 0 {
+                            line.clear();
                             continue;
                         }
                         let cur_secs = (us as f64) / 1_000_000.0;
@@ -159,6 +163,7 @@ where
                         }
                     }
                 }
+                line.clear();
             }
         }
 

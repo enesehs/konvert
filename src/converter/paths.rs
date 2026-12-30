@@ -436,15 +436,28 @@ pub fn set_job_count(jobs: usize) {
     JOB_COUNT.store(jobs.max(1), Ordering::Relaxed);
 }
 
-/// Number of threads allocated to a single ffmpeg process.
+/// Cached logical CPU core count so hot paths avoid repeated OS queries.
+fn available_cores() -> usize {
+    static CORES: OnceLock<usize> = OnceLock::new();
+    *CORES.get_or_init(|| {
+        std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4)
+    })
+}
+
+/// Number of worker threads allocated to a single external tool process
+/// (`ffmpeg`, `magick`, `cjxl`, `oxipng`, `avifenc`).
 /// Higher parallel job counts use fewer cores per process so N concurrent
-/// video encodes do not oversubscribe the CPU.
-pub fn ffmpeg_threads() -> usize {
+/// conversions do not oversubscribe the CPU.
+pub fn per_job_threads() -> usize {
     let jobs = JOB_COUNT.load(Ordering::Relaxed).max(1);
-    let cores = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4);
-    ffmpeg_threads_for(cores, jobs)
+    ffmpeg_threads_for(available_cores(), jobs)
+}
+
+/// Number of threads allocated to a single ffmpeg process.
+pub fn ffmpeg_threads() -> usize {
+    per_job_threads()
 }
 
 /// Pure testable helper for computing the per-process thread budget.

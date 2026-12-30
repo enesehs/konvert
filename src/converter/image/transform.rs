@@ -8,7 +8,7 @@ use super::{
     ensure_parent_dir,
     formats::{
         convert_to_jxl, encode_avif_with_quality, flatten_to_rgb8, image_needs_orientation_bake,
-        open_dynamic_image, parse_image_format,
+        open_dynamic_image, parse_image_format, save_fast_png_to_path,
     },
     optimize_png_with_oxipng, write_atomic_with_post_with_policy,
 };
@@ -155,14 +155,17 @@ where
                 ));
                 let guard = TempFileGuard::new(temp_png.clone());
                 let img = open_dynamic_image(input_path)?;
-                img.save_with_format(&temp_png, ImageFormat::Png)?;
+                save_fast_png_to_path(&img, &temp_png)?;
                 (Some(guard), temp_png)
             } else {
                 (None, crate::converter::sanitize_cli_path(input_path))
             };
         let mut cmd = Command::new("cwebp");
-        cmd.args(["-q", &q_str, "-metadata", "none", "-mt"])
-            .arg(&cwebp_input)
+        cmd.args(["-q", &q_str, "-metadata", "none"]);
+        if crate::converter::per_job_threads() > 1 {
+            cmd.arg("-mt");
+        }
+        cmd.arg(&cwebp_input)
             .arg("-o")
             .arg(pending.path())
             .stdout(Stdio::null())

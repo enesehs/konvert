@@ -24,16 +24,178 @@ pub(crate) fn flatten_to_rgb8(img: &DynamicImage) -> RgbImage {
     }
     let rgba = img.to_rgba8();
     let (w, h) = rgba.dimensions();
-    let mut rgb = RgbImage::new(w, h);
-    for (x, y, px) in rgba.enumerate_pixels() {
-        let a = px[3] as u16;
-        let inv_a = 255 - a;
-        let r = ((px[0] as u16 * a + 255 * inv_a + 127) / 255) as u8;
-        let g = ((px[1] as u16 * a + 255 * inv_a + 127) / 255) as u8;
-        let b = ((px[2] as u16 * a + 255 * inv_a + 127) / 255) as u8;
-        rgb.put_pixel(x, y, image::Rgb([r, g, b]));
+    let src = rgba.as_raw();
+    let pixel_bytes = (w as usize).saturating_mul(h as usize).saturating_mul(3);
+    let mut out = Vec::with_capacity(pixel_bytes);
+    for &[r, g, b, a_raw] in src.as_chunks::<4>().0 {
+        let a = u32::from(a_raw);
+        if a == 255 {
+            out.extend_from_slice(&[r, g, b]);
+        } else if a == 0 {
+            out.extend_from_slice(&[255, 255, 255]);
+        } else {
+            let inv_a = 255 - a;
+            let white_term = 255 * inv_a + 127;
+            out.push(((u32::from(r) * a + white_term) / 255) as u8);
+            out.push(((u32::from(g) * a + white_term) / 255) as u8);
+            out.push(((u32::from(b) * a + white_term) / 255) as u8);
+        }
     }
-    rgb
+    RgbImage::from_raw(w, h, out).unwrap_or_else(|| RgbImage::new(w, h))
+}
+
+pub(super) fn write_fast_png<W: std::io::Write>(img: &DynamicImage, writer: W) -> Result<()> {
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    let encoder = PngEncoder::new_with_quality(writer, CompressionType::Fast, FilterType::Sub);
+    img.write_with_encoder(encoder)
+        .context(crate::i18n::t("err_image_save"))
+}
+
+pub(super) fn save_fast_png_to_path(img: &DynamicImage, path: &Path) -> Result<()> {
+    use std::io::Write;
+    let file = File::create(path)
+        .with_context(|| format!("{}: {}", crate::i18n::t("err_file_create"), path.display()))?;
+    let mut writer = std::io::BufWriter::with_capacity(64 * 1024, file);
+    write_fast_png(img, &mut writer)?;
+    writer.flush().context(crate::i18n::t("err_flush_buffer"))?;
+    Ok(())
+}
+
+fn is_direct_image_rs_input(input_path: &Path) -> bool {
+    input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "bmp" | "qoi" | "tif" | "tiff" | "ico"
+            )
+        })
+}
+
+fn try_encode_webp_cwebp(
+    input_path: &Path,
+    pending_path: &Path,
+    quality: u8,
+    strip_metadata: bool,
+) -> Result<bool> {
+    if !crate::deps::command_exists("cwebp") {
+        return Ok(false);
+    }
+    let ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !matches!(
+        ext.as_str(),
+        "png" | "jpg" | "jpeg" | "tif" | "tiff" | "webp"
+    ) {
+        return Ok(false);
+    }
+
+    let (_guard, cwebp_input): (Option<TempFileGuard>, PathBuf) =
+        if image_needs_orientation_bake(input_path) {
+            static CWEBP_FAST_COUNTER: std::sync::atomic::AtomicUsize =
+                std::sync::atomic::AtomicUsize::new(0);
+            let cnt = CWEBP_FAST_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let temp_png = std::env::temp_dir().join(format!(
+                "konvert_cwebp_fast_{}_{}.png",
+                std::process::id(),
+                cnt
+            ));
+            let guard = TempFileGuard::new(temp_png.clone());
+            let img = open_dynamic_image(input_path)?;
+            save_fast_png_to_path(&img, &temp_png)?;
+            (Some(guard), temp_png)
+        } else {
+            (None, crate::converter::sanitize_cli_path(input_path))
+        };
+
+    let q_str = quality.clamp(1, 100).to_string();
+    let mut cmd = Command::new("cwebp");
+    cmd.args(["-q", &q_str]);
+    if strip_metadata {
+        cmd.args(["-metadata", "none"]);
+    } else {
+        cmd.args(["-metadata", "all"]);
+    }
+    if crate::converter::per_job_threads() > 1 {
+        cmd.arg("-mt");
+    }
+    cmd.arg(&cwebp_input)
+        .arg("-o")
+        .arg(pending_path)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    match crate::process::run_tracked_status(&mut cmd) {
+        Ok(st) if st.success() && pending_path.exists() => Ok(true),
+        Err(err) if crate::process::is_cancelled_error(&err) => Err(err),
+        _ => Ok(false),
+    }
+}
+
+fn try_encode_avif_native(
+    input_path: &Path,
+    pending_path: &Path,
+    quality: u8,
+    strip_metadata: bool,
+) -> Result<bool> {
+    let q = quality.clamp(1, 100);
+    let q_str = q.to_string();
+    let ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    if crate::deps::command_exists("avifenc")
+        && matches!(ext.as_str(), "png" | "jpg" | "jpeg")
+        && !image_needs_orientation_bake(input_path)
+    {
+        let threads = crate::converter::per_job_threads().to_string();
+        let safe_input = crate::converter::sanitize_cli_path(input_path);
+        let mut cmd = Command::new("avifenc");
+        cmd.args(["-q", &q_str, "-s", "6", "-j", &threads]);
+        if strip_metadata {
+            cmd.args(["--ignore-exif", "--ignore-xmp"]);
+        }
+        cmd.arg(&safe_input)
+            .arg(pending_path)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        match crate::process::run_tracked_status(&mut cmd) {
+            Ok(st) if st.success() && pending_path.exists() => return Ok(true),
+            Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
+            _ => {
+                let _ = fs::remove_file(pending_path);
+            }
+        }
+    }
+
+    if crate::deps::imagemagick_available() {
+        let im_input = imagemagick_first_frame_arg(input_path);
+        let mut im_args: Vec<&std::ffi::OsStr> =
+            vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
+        if strip_metadata {
+            im_args.push(std::ffi::OsStr::new("-strip"));
+        }
+        im_args.extend([
+            std::ffi::OsStr::new("-quality"),
+            std::ffi::OsStr::new(&q_str),
+            pending_path.as_os_str(),
+        ]);
+        match crate::converter::run_imagemagick(&im_args) {
+            Ok(()) if pending_path.exists() => return Ok(true),
+            Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
+            _ => {
+                let _ = fs::remove_file(pending_path);
+            }
+        }
+    }
+
+    Ok(false)
 }
 
 pub(super) fn encode_avif_with_quality<W: std::io::Write>(
@@ -195,13 +357,15 @@ pub fn open_dynamic_image(input_path: &Path) -> Result<DynamicImage> {
                 input_path.display()
             )
         })?;
-        decode_with_orientation(std::io::BufReader::new(file)).with_context(|| {
-            format!(
-                "{}: {}",
-                crate::i18n::t("err_image_open"),
-                input_path.display()
-            )
-        })
+        decode_with_orientation(std::io::BufReader::with_capacity(64 * 1024, file)).with_context(
+            || {
+                format!(
+                    "{}: {}",
+                    crate::i18n::t("err_image_open"),
+                    input_path.display()
+                )
+            },
+        )
     }
 }
 
@@ -474,7 +638,11 @@ pub fn convert_image_with_policy_and_strip(
         ImageFormat::WebP => {
             if !lossless {
                 let pending = crate::converter::PendingOutput::new(&output_path);
-                let q_str = quality.unwrap_or(82).to_string();
+                let q = quality.unwrap_or(82).clamp(1, 100);
+                if try_encode_webp_cwebp(input_path, pending.path(), q, strip_metadata)? {
+                    return pending.commit_with_policy(policy);
+                }
+                let q_str = q.to_string();
                 let im_input = crate::converter::im_input_arg(input_path);
                 let mut im_args: Vec<&std::ffi::OsStr> =
                     vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
@@ -510,24 +678,52 @@ pub fn convert_image_with_policy_and_strip(
         }
         ImageFormat::Png => {
             let img = open_dynamic_image(input_path)?;
+            let will_oxipng = crate::deps::command_exists("oxipng");
             return write_atomic_with_post_with_policy(
                 &output_path,
                 true,
                 policy,
                 crate::process::global_job_control(),
                 |writer| {
-                    img.write_to(writer, ImageFormat::Png).with_context(|| {
-                        format!(
-                            "{}: {}",
-                            crate::i18n::t("err_image_save"),
-                            output_path.display()
-                        )
-                    })?;
-                    Ok(())
+                    if will_oxipng {
+                        write_fast_png(&img, writer)
+                    } else {
+                        img.write_to(writer, ImageFormat::Png).with_context(|| {
+                            format!(
+                                "{}: {}",
+                                crate::i18n::t("err_image_save"),
+                                output_path.display()
+                            )
+                        })
+                    }
                 },
             );
         }
         ImageFormat::Ico => {
+            if is_direct_image_rs_input(input_path)
+                && let Ok(img) = open_dynamic_image(input_path)
+            {
+                let resized = if img.width() > 256 || img.height() > 256 {
+                    img.resize(256, 256, image::imageops::FilterType::CatmullRom)
+                } else {
+                    img
+                };
+                return crate::converter::write_file_atomic_with_policy(
+                    &output_path,
+                    policy,
+                    |writer| {
+                        image::DynamicImage::ImageRgba8(resized.to_rgba8())
+                            .write_to(writer, ImageFormat::Ico)
+                            .with_context(|| {
+                                format!(
+                                    "{}: {}",
+                                    crate::i18n::t("err_image_save"),
+                                    output_path.display()
+                                )
+                            })
+                    },
+                );
+            }
             let pending = crate::converter::PendingOutput::new(&output_path);
             let im_input = imagemagick_first_frame_arg(input_path);
             let mut im_args: Vec<&std::ffi::OsStr> =
@@ -548,7 +744,7 @@ pub fn convert_image_with_policy_and_strip(
             }
             let img = open_dynamic_image(input_path)?;
             let resized = if img.width() > 256 || img.height() > 256 {
-                img.resize(256, 256, image::imageops::FilterType::Lanczos3)
+                img.resize(256, 256, image::imageops::FilterType::CatmullRom)
             } else {
                 img
             };
@@ -566,6 +762,23 @@ pub fn convert_image_with_policy_and_strip(
             })?;
         }
         ImageFormat::Bmp => {
+            if is_direct_image_rs_input(input_path)
+                && let Ok(img) = open_dynamic_image(input_path)
+            {
+                return crate::converter::write_file_atomic_with_policy(
+                    &output_path,
+                    policy,
+                    |writer| {
+                        img.write_to(writer, ImageFormat::Bmp).with_context(|| {
+                            format!(
+                                "{}: {}",
+                                crate::i18n::t("err_image_save"),
+                                output_path.display()
+                            )
+                        })
+                    },
+                );
+            }
             let pending = crate::converter::PendingOutput::new(&output_path);
             let im_input = imagemagick_first_frame_arg(input_path);
             let mut im_args: Vec<&std::ffi::OsStr> =
@@ -609,8 +822,13 @@ pub fn convert_image_with_policy_and_strip(
             })?;
         }
         ImageFormat::Avif => {
-            let img = open_dynamic_image(input_path)?;
             let q = quality.unwrap_or(80).clamp(1, 100);
+            let pending = crate::converter::PendingOutput::new(&output_path);
+            if try_encode_avif_native(input_path, pending.path(), q, strip_metadata)? {
+                return pending.commit_with_policy(policy);
+            }
+            drop(pending);
+            let img = open_dynamic_image(input_path)?;
             crate::converter::write_file_atomic_with_policy(&output_path, policy, |writer| {
                 encode_avif_with_quality(&img, q, writer)
             })?;
@@ -676,13 +894,16 @@ pub(super) fn convert_to_jxl(
             std::env::temp_dir().join(format!("konvert_jxl_in_{}_{}.png", std::process::id(), cnt));
         let guard = TempFileGuard::new(temp_png.clone());
         let img = open_dynamic_image(input_path)?;
-        img.save_with_format(&temp_png, ImageFormat::Png)?;
+        save_fast_png_to_path(&img, &temp_png)?;
         (Some(guard), temp_png)
     };
 
     let pending = crate::converter::PendingOutput::new(output_path);
     let mut cmd = Command::new("cjxl");
-    cmd.arg(&cjxl_input).arg(pending.path());
+    cmd.arg(&cjxl_input).arg(pending.path()).arg(format!(
+        "--num_threads={}",
+        crate::converter::per_job_threads()
+    ));
 
     if lossless {
         cmd.arg("-d").arg("0");

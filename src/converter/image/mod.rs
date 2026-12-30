@@ -79,8 +79,9 @@ pub(super) fn optimize_png_with_oxipng_with(
         return Ok(());
     }
     let safe_path = crate::converter::sanitize_cli_path(path);
+    let threads = crate::converter::ffmpeg_threads().to_string();
     let mut cmd = Command::new("oxipng");
-    cmd.args(["-o", "2", "--strip", "safe", "--quiet"])
+    cmd.args(["-o", "2", "--strip", "safe", "--quiet", "-t", &threads])
         .arg(&safe_path)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
