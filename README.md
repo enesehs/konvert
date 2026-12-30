@@ -44,6 +44,9 @@
 
 ---
 
+> [!TIP]
+> **v0.6.3 Performance Jump (vs. v0.6.2):** **26.9× faster** 1080p PNG → AVIF (`2075 ms → 77 ms` via hybrid `avifenc`), **1.65× faster** 8-file batch BMP (`67 ms → 41 ms`), **1.44× faster** 1080p BMP (`29 ms → 20 ms`), and **1.26× faster** 1080p ICO (`28 ms → 22 ms`) via direct in-memory `image-rs` encoders, PATH lookup caching, and per-job thread budgeting. See [Benchmarks](#benchmarks) for details.
+
 ## Konvert Promo!
 
 https://github.com/user-attachments/assets/13458754-f370-4913-8db4-10b4dd90179d
@@ -314,8 +317,24 @@ Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/qa/benchma
 | **JPEG (`.jpg`)** | `-q 90` | 2.2 MiB | **82.3%** | 194 ms (`magick`) | **187 ms** (`image-rs`) | **1.52 s** (~6.2× vs serial) |
 | **Unix Pipe (`-`)** | Stdin -> Stdout (1080p) | Stream | — | — | **152 ms** latency | — |
 
-- **Native In-Memory & Subprocess Execution:** JPEG encoding runs in-memory via Rust's `image-rs` (`JpegEncoder`). WebP, JXL, video, audio, and documents invoke native tools (`magick`, `cjxl`, `ffmpeg`, `gs`) via POSIX `exec` argument arrays without shell wrappers. Across 50 4K PNGs (`12.7 MiB` `3840x2160`), Rayon (`-j 8`) delivers ~6.2–6.5× throughput on single-threaded encoders (`cjxl` already parallelizes internally).
+- **Native In-Memory & Subprocess Execution:** JPEG, BMP, and ICO encoding run in-memory via Rust's `image-rs` (`JpegEncoder`, BMP/ICO encoders). AVIF prefers native threaded `avifenc` (`-j`) before ImageMagick `libheif` and pure-Rust `rav1e`; WebP uses `cwebp -mt` when installed; JXL, video, audio, and documents invoke native tools (`magick`, `cjxl`, `ffmpeg`, `gs`) via POSIX `exec` argument arrays with a PATH-aware lookup cache and per-job thread budgeting (`per_job_threads()`). Across 50 4K PNGs (`12.7 MiB` `3840x2160`), Rayon (`-j 8`) delivers ~6.2–6.5× throughput on single-threaded encoders (`cjxl` already parallelizes internally).
 - **Low Footprint:** ~24–28 MiB base RSS for the Rust core (zero Electron/JVM). Peak memory during 4K video transcoding or heavy PDF jobs is governed by FFmpeg and Ghostscript subprocesses.
+
+#### v0.6.2 → v0.6.3 Speedup Comparison (1080p, headless isolated config, 16 threads)
+
+| Case | v0.6.2 (ms) | v0.6.3 (ms) | Speedup | Change |
+|---|---:|---:|---:|---:|
+| **PNG → AVIF (1080p)** | 2,074.72 | **77.09** | **26.91×** | **-96.3%** |
+| **Batch 8× BMP (`-j 4`)** | 67.44 | **40.86** | **1.65×** | **-39.4%** |
+| **PNG → BMP (1080p)** | 29.14 | **20.21** | **1.44×** | **-30.6%** |
+| **PNG → ICO (1080p)** | 27.80 | **22.07** | **1.26×** | **-20.6%** |
+| **Batch 8× WebP (`-j 4`)** | 194.05 | **188.51** | **1.03×** | **-2.9%** |
+| **RGBA PNG → JPG (1080p)** | 43.83 | **43.37** | **1.01×** | **-1.0%** |
+| **Batch 8× RGBA JPG (`-j 4`)** | 84.63 | **84.08** | **1.01×** | **-0.6%** |
+| **Batch 8× JXL (`-j 4`, 4×4 cap)** | 486.76 | 512.11 *(med)* | 0.95× | +5.2% |
+| **Batch 8× AVIF (`-j 4`)** | ~5,000+ est. | **257.40** *(med)* | ~20× | ~32 ms/img |
+
+*Note: `cwebp` and `oxipng` were not installed on the test host, so WebP numbers reflect `libwebp` via `image-rs`/`magick`. On systems with `cwebp`, lossy WebP additionally uses `cwebp -mt`.*
 
 *Reproduce throughput measurements locally anytime with `python3 scripts/qa/benchmark.py`.*
 

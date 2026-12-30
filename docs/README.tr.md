@@ -44,6 +44,9 @@
 
 ---
 
+> [!TIP]
+> **v0.6.3 Hız Sıçraması (v0.6.2'ye göre):** Hibrit `avifenc` ile 1080p PNG → AVIF dönüşümünde **26.9× hızlanma** (`2075 ms → 77 ms`), doğrudan bellek içi `image-rs` kodlayıcıları ile 8'li toplu BMP'de **1.65×** (`67 ms → 41 ms`), tekil 1080p BMP'de **1.44×** (`29 ms → 20 ms`) ve 1080p ICO'da **1.26×** (`28 ms → 22 ms`). Detaylar için [Performans ve Kıyaslama](#performans-ve-kıyaslama) bölümüne bakın.
+
 ## Konvert Tanıtım Videosu
 
 https://github.com/user-attachments/assets/70c54778-4b5c-4352-922e-a185d6808902
@@ -314,8 +317,24 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/qa/
 | **JPEG (`.jpg`)** | `-q 90` | 2.2 MiB | **%82.3** | 194 ms (`magick`) | **187 ms** (`image-rs`) | **1.52 sn** (Seriye göre ~6.2×) |
 | **Unix Boru Hattı (`-`)** | Stdin -> Stdout (1080p) | Akış | — | — | **152 ms** gecikme | — |
 
-- **Bellek İçi ve Alt Süreç Orkestrasyonu:** JPEG çıktıları harici süreç açmadan bellekte Rust `image-rs` (`JpegEncoder`) ile işlenir. WebP, JXL, video, ses ve belgelerde kabuk sarmalayıcı olmadan POSIX `exec` argüman dizileriyle yerel araçlar (`magick`, `cjxl`, `ffmpeg`, `gs`) çağrılır. 50 adet 4K PNG (`12.7 MiB`, `3840x2160`) üzerinde Rayon (`-j 8`), tek iş parçacıklı kodlayıcılarda ~6.2–6.5× hızlanma sağlar (`cjxl` dahili çoklu iş parçacığı kullanır).
+- **Bellek İçi ve Alt Süreç Orkestrasyonu:** JPEG, BMP ve ICO çıktıları harici süreç açmadan bellekte Rust `image-rs` (`JpegEncoder`, BMP/ICO kodlayıcıları) ile işlenir. AVIF, `magick`/`libheif` ve saf Rust `rav1e` öncesinde çoklu iş parçacıklı `avifenc` (`-j`) aracını tercih eder; WebP kuruluysa `cwebp -mt` kullanır; JXL, video, ses ve belgelerde kabuk sarmalayıcı olmadan PATH arama önbelleği ve iş başına çekirdek bütçesi (`per_job_threads()`) ile yerel araçlar (`magick`, `cjxl`, `ffmpeg`, `gs`) çağrılır. 50 adet 4K PNG (`12.7 MiB`, `3840x2160`) üzerinde Rayon (`-j 8`), tek iş parçacıklı kodlayıcılarda ~6.2–6.5× hızlanma sağlar (`cjxl` dahili çoklu iş parçacığı kullanır).
 - **Düşük Bellek İzi:** Rust çekirdek süreci için ~24–28 MiB taban RSS (Electron/JVM yok). 4K video veya büyük PDF işlemlerindeki tepe bellek kullanımını FFmpeg ve Ghostscript alt süreçleri belirler.
+
+#### v0.6.2 → v0.6.3 Hız Karşılaştırması (1080p, izole headless yapılandırma, 16 iş parçacığı)
+
+| Senaryo | v0.6.2 (ms) | v0.6.3 (ms) | Hızlanma | Değişim |
+|---|---:|---:|---:|---:|
+| **PNG → AVIF (1080p)** | 2,074.72 | **77.09** | **26.91×** | **-96.3%** |
+| **8× Toplu BMP (`-j 4`)** | 67.44 | **40.86** | **1.65×** | **-39.4%** |
+| **PNG → BMP (1080p)** | 29.14 | **20.21** | **1.44×** | **-30.6%** |
+| **PNG → ICO (1080p)** | 27.80 | **22.07** | **1.26×** | **-20.6%** |
+| **8× Toplu WebP (`-j 4`)** | 194.05 | **188.51** | **1.03×** | **-2.9%** |
+| **RGBA PNG → JPG (1080p)** | 43.83 | **43.37** | **1.01×** | **-1.0%** |
+| **8× Toplu RGBA JPG (`-j 4`)** | 84.63 | **84.08** | **1.01×** | **-0.6%** |
+| **8× Toplu JXL (`-j 4`, 4×4 sınır)** | 486.76 | 512.11 *(med)* | 0.95× | +5.2% |
+| **8× Toplu AVIF (`-j 4`)** | ~5,000+ tahmini | **257.40** *(med)* | ~20× | ~32 ms/görsel |
+
+*Not: Test makinesinde `cwebp` ve `oxipng` kurulu olmadığı için WebP değerleri `image-rs`/`magick` üzerinden `libwebp` yolunu yansıtır. `cwebp` kurulu sistemlerde kayıplı WebP ek olarak `cwebp -mt` hızlı yolunu kullanır.*
 
 *Hız ölçümlerini yerel ortamınızda dilediğiniz an `python3 scripts/qa/benchmark.py` ile tekrarlayabilirsiniz.*
 
