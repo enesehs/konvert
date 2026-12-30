@@ -719,3 +719,70 @@ fn test_config_v070_fields_defaults_validation_and_roundtrip() {
     assert!(reloaded.general.auto_strip_metadata);
     assert_eq!(reloaded.general.larger_convert_policy, "keep");
 }
+
+#[test]
+fn test_save_to_path_preserves_comments_ordering_and_clears_removed_options() {
+    let dir = std::env::temp_dir().join(format!("konvert_cfg_comments_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let cfg_path = dir.join("config.toml");
+
+    let initial = r#"# User top-level comment
+[custom_user_section]
+note = "keep me untouched"
+
+# General settings header comment
+[general]
+notification_enabled = true # inline user note
+language = "tr"
+output_directory = "/tmp/old-out"
+
+[image]
+# Preferred quality for photos
+quality = 85
+lossless = false
+
+[profiles.cinema]
+# Cinema preset comment
+crf = 16
+preset = "slow"
+"#;
+    fs::write(&cfg_path, initial).unwrap();
+
+    let mut cfg = Config::load_from_path(&cfg_path);
+    cfg.image.quality = 92;
+    cfg.general.language = None;
+    cfg.general.output_directory = None;
+    cfg.profiles.insert(
+        "fastweb".to_string(),
+        ProfileConfig {
+            quality: Some(78),
+            ..Default::default()
+        },
+    );
+    cfg.save_to_path(&cfg_path).unwrap();
+
+    let saved = fs::read_to_string(&cfg_path).unwrap();
+    assert!(saved.contains("# User top-level comment"));
+    assert!(saved.contains("# General settings header comment"));
+    assert!(saved.contains("# inline user note"));
+    assert!(saved.contains("# Preferred quality for photos"));
+    assert!(saved.contains("# Cinema preset comment"));
+    assert!(saved.contains("[custom_user_section]"));
+    assert!(saved.contains("note = \"keep me untouched\""));
+    assert!(!saved.contains("output_directory"));
+    assert!(!saved.contains("language = \"tr\""));
+    assert!(
+        saved.find("[custom_user_section]").unwrap() < saved.find("[general]").unwrap(),
+        "custom section order must be preserved"
+    );
+
+    let reloaded = Config::load_readonly_from_path(&cfg_path);
+    assert_eq!(reloaded.image.quality, 92);
+    assert_eq!(reloaded.general.language, None);
+    assert_eq!(reloaded.general.output_directory, None);
+    assert_eq!(reloaded.profiles["cinema"].crf, Some(16));
+    assert_eq!(reloaded.profiles["fastweb"].quality, Some(78));
+
+    let _ = fs::remove_dir_all(&dir);
+}

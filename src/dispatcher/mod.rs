@@ -1,5 +1,6 @@
 mod batch;
 mod integrations;
+mod management;
 mod mixed;
 mod single;
 mod stdin;
@@ -9,6 +10,7 @@ mod tests;
 
 pub use batch::run_batch_conversion;
 pub use integrations::handle_desktop_integrations;
+pub use management::{format_profiles_listing, try_handle_management_commands};
 pub use mixed::{MixedTargets, run_mixed_or_filtered_conversion};
 pub use single::{run_dry_run, run_merge_pdf, run_single_conversion};
 pub use stdin::run_stdin_conversion;

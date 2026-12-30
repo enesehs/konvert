@@ -33,7 +33,9 @@ add_executable(konvert-settings
     src/quickconvertdialog.cpp
     src/quickconvertdialog.h
     src/configmanager.cpp
+    src/configmanager_toml.cpp
     src/configmanager.h
+    src/configmanager_snapshot.h
     src/translator.h
     resources.qrc
 )

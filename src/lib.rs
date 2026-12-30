@@ -18,4 +18,4 @@ pub mod update;
 pub mod watch;
 
 #[cfg(test)]
-mod v061_regressions;
+mod regressions;

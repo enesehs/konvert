@@ -141,7 +141,9 @@ pub(super) fn strip_subtitle_markup(line: &str) -> String {
             out.push('{');
             i += 1;
         } else {
-            let ch = rest.chars().next().expect("non-empty slice");
+            let Some(ch) = rest.chars().next() else {
+                break;
+            };
             out.push(ch);
             i += ch.len_utf8();
         }

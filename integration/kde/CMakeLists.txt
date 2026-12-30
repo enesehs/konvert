@@ -22,6 +22,8 @@ set(KONVERT_PLUGIN_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/qt6/plugins/kf6/kfileite
 add_library(konvertfileitemaction MODULE
     konvertfileitemaction.cpp
     konvertfileitemaction.h
+    config_reader.cpp
+    config_reader.h
     actions_data.h
 )
 

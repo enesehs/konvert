@@ -117,7 +117,7 @@ jobs:
           fi
           clang-tidy -p integration/kde/build "${CT_ARGS[@]}" \
             --checks='-*,clang-analyzer-core.*,clang-analyzer-security.*,clang-analyzer-unix.*' \
-            integration/kde/konvertfileitemaction.cpp
+            integration/kde/*.cpp
 
       - name: Upload Dolphin KF6 Plugin Artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

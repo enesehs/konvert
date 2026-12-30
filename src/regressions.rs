@@ -1164,7 +1164,7 @@ fn v061_watch_sigint_during_active_conversion_cancels_child_and_exits() {
             .env("KONVERT_V061_WATCH_DIR", &watch_dir)
             .args([
                 "--exact",
-                "v061_regressions::v061_watch_sigint_during_active_conversion_cancels_child_and_exits",
+                "regressions::v061_watch_sigint_during_active_conversion_cancels_child_and_exits",
                 "--nocapture",
             ])
             .stdout(Stdio::piped())
