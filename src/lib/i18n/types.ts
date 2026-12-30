@@ -195,6 +195,19 @@ export interface Translations {
     viewRoadmap: string;
     viewReleases: string;
   };
+  popularConversions: {
+    badge: string;
+    title: string;
+    subtitle: string;
+    copyHint: string;
+    footnote: string;
+    categories: {
+      images: string;
+      video: string;
+      audio: string;
+      docs: string;
+    };
+  };
   roadmap: {
     badge: string;
     title: string;
