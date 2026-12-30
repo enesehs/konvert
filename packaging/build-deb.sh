@@ -48,9 +48,9 @@ chmod 755 "${BUILD_DIR}/usr/bin/konvert"
 chmod 755 "${BUILD_DIR}/usr/bin/konvert-settings"
 
 # 2. Desktop, AppStream ve Dolphin ServiceMenu dosyaları
-cp "${ROOT_DIR}/io.github.enesehs.konvert.desktop" "${BUILD_DIR}/usr/share/applications/"
-cp "${ROOT_DIR}/packaging/io.github.enesehs.konvert.metainfo.xml" "${BUILD_DIR}/usr/share/metainfo/"
-gzip -9n -c "${ROOT_DIR}/docs/konvert.1" > "${BUILD_DIR}/usr/share/man/man1/konvert.1.gz"
+cp "${ROOT_DIR}/data/desktop/io.github.enesehs.konvert.desktop" "${BUILD_DIR}/usr/share/applications/"
+cp "${ROOT_DIR}/data/metainfo/io.github.enesehs.konvert.metainfo.xml" "${BUILD_DIR}/usr/share/metainfo/"
+gzip -9n -c "${ROOT_DIR}/data/man/konvert.1" > "${BUILD_DIR}/usr/share/man/man1/konvert.1.gz"
 chmod 644 "${BUILD_DIR}/usr/share/man/man1/konvert.1.gz"
 chmod 644 "${BUILD_DIR}/usr/share/applications/io.github.enesehs.konvert.desktop"
 chmod 644 "${BUILD_DIR}/usr/share/metainfo/io.github.enesehs.konvert.metainfo.xml"
@@ -86,24 +86,24 @@ chmod 644 "${BUILD_DIR}/usr/share/zsh/site-functions/_konvert"
 chmod 644 "${BUILD_DIR}/usr/share/fish/vendor_completions.d/konvert.fish"
 
 # 3. Simgeleri yerleştir
-cp "${ROOT_DIR}/assets/logo.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
-cp "${ROOT_DIR}/assets/logo.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
 chmod 644 "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
-if [ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ]; then
-    cp "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+if [ -f "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" ]; then
+    cp "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
     chmod 644 "${BUILD_DIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
 fi
 
 # MIME veritabanı tanımı (örn. *.udf için application/x-udf)
 mkdir -p "${BUILD_DIR}/usr/share/mime/packages"
-if [ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ]; then
-    cp "${ROOT_DIR}/packaging/konvert-mime.xml" "${BUILD_DIR}/usr/share/mime/packages/konvert-mime.xml"
+if [ -f "${ROOT_DIR}/data/mime/konvert-mime.xml" ]; then
+    cp "${ROOT_DIR}/data/mime/konvert-mime.xml" "${BUILD_DIR}/usr/share/mime/packages/konvert-mime.xml"
     chmod 644 "${BUILD_DIR}/usr/share/mime/packages/konvert-mime.xml"
 fi
 
 mkdir -p "${BUILD_DIR}/usr/share/icons/hicolor/scalable/actions"
-if [ -d "${ROOT_DIR}/assets/icons" ]; then
-    cp -f "${ROOT_DIR}/assets/icons/"*.svg "${BUILD_DIR}/usr/share/icons/hicolor/scalable/actions/"
+if [ -d "${ROOT_DIR}/data/icons/actions" ]; then
+    cp -f "${ROOT_DIR}/data/icons/actions/"*.svg "${BUILD_DIR}/usr/share/icons/hicolor/scalable/actions/"
     chmod 644 "${BUILD_DIR}/usr/share/icons/hicolor/scalable/actions/"*.svg
 fi
 
@@ -111,9 +111,9 @@ for SIZE in 16 24 32 48 64 128 256; do
     DIR="${BUILD_DIR}/usr/share/icons/hicolor/${SIZE}x${SIZE}/apps"
     mkdir -p "${DIR}"
     if command -v rsvg-convert >/dev/null 2>&1; then
-        rsvg-convert -w "${SIZE}" -h "${SIZE}" "${ROOT_DIR}/assets/logo.svg" -o "${DIR}/konvert.png"
+        rsvg-convert -w "${SIZE}" -h "${SIZE}" "${ROOT_DIR}/data/icons/logo.svg" -o "${DIR}/konvert.png"
     elif command -v magick >/dev/null 2>&1; then
-        magick -background none -density 300 "${ROOT_DIR}/assets/logo.svg" -resize "${SIZE}x${SIZE}" "${DIR}/konvert.png"
+        magick -background none -density 300 "${ROOT_DIR}/data/icons/logo.svg" -resize "${SIZE}x${SIZE}" "${DIR}/konvert.png"
     fi
     if [ -f "${DIR}/konvert.png" ]; then
         cp "${DIR}/konvert.png" "${DIR}/io.github.enesehs.konvert.png"

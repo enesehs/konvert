@@ -29,7 +29,7 @@ jobs:
       - name: Validate Flatpak Manifest & Script Permissions
         run: |
           python3 -m json.tool packaging/io.github.enesehs.konvert.json > /dev/null
-          chmod +x packaging/build-deb.sh packaging/build-rpm.sh packaging/build-appimage.sh packaging/update-checksums.sh scripts/*.sh
+          chmod +x packaging/build-deb.sh packaging/build-rpm.sh packaging/build-appimage.sh packaging/update-checksums.sh scripts/*.sh scripts/qa/*.sh
 
       - name: Install Lint & Validation Dependencies
         run: |
@@ -64,17 +64,17 @@ jobs:
 
       - name: Validate Metadata, Codegen & Script Parity
         run: |
-          desktop-file-validate io.github.enesehs.konvert.desktop
-          appstreamcli validate --no-net packaging/io.github.enesehs.konvert.metainfo.xml
-          python3 scripts/gen-i18n.py --check
-          python3 scripts/gen-formats.py --check
-          python3 scripts/gen-dolphin-actions.py --check
-          bash scripts/sync-public-scripts.sh --check
+          desktop-file-validate data/desktop/io.github.enesehs.konvert.desktop
+          appstreamcli validate --no-net data/metainfo/io.github.enesehs.konvert.metainfo.xml
+          python3 scripts/codegen/gen-i18n.py --check
+          python3 scripts/codegen/gen-formats.py --check
+          python3 scripts/codegen/gen-dolphin-actions.py --check
+          bash scripts/qa/check-parity.sh --check
           shellcheck -S warning \
             scripts/install.sh \
             scripts/web-install.sh \
             scripts/uninstall.sh \
-            scripts/sync-public-scripts.sh \
+            scripts/qa/check-parity.sh \
             packaging/build-deb.sh \
             packaging/build-rpm.sh \
             packaging/build-appimage.sh \
@@ -146,7 +146,7 @@ jobs:
 
       - name: Set Script Permissions
         run: |
-          chmod +x packaging/build-deb.sh packaging/build-rpm.sh packaging/build-appimage.sh packaging/update-checksums.sh scripts/*.sh
+          chmod +x packaging/build-deb.sh packaging/build-rpm.sh packaging/build-appimage.sh packaging/update-checksums.sh scripts/*.sh scripts/qa/*.sh
 
       - name: Install System Dependencies
         run: |
@@ -207,7 +207,7 @@ jobs:
           path: integration/kde/build
 
       - name: Run End-to-End Verification Suite
-        run: python3 scripts/verify-e2e.py
+        run: python3 scripts/qa/verify-e2e.py
 
       - name: Build Debian (.deb) Package
         run: |
@@ -268,7 +268,7 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             PKG_NAME="konvert-${{ github.ref_name }}-linux-${ARCH}"
           fi
-          mkdir -p "${PKG_NAME}/assets" "${PKG_NAME}/packaging" "${PKG_NAME}/docs"
+          mkdir -p "${PKG_NAME}/data/desktop" "${PKG_NAME}/data/metainfo" "${PKG_NAME}/data/mime" "${PKG_NAME}/data/man" "${PKG_NAME}/data/icons"
           cp target/release/konvert "${PKG_NAME}/"
           cp gui/build/konvert-settings "${PKG_NAME}/"
           if [ "${ARCH}" = "x86_64" ] && [ -f integration/kde/build/konvertfileitemaction.so ]; then
@@ -277,12 +277,12 @@ jobs:
           cp scripts/install.sh "${PKG_NAME}/"
           cp scripts/uninstall.sh "${PKG_NAME}/"
           chmod +x "${PKG_NAME}/install.sh" "${PKG_NAME}/uninstall.sh" 2>/dev/null || true
-          cp io.github.enesehs.konvert.desktop "${PKG_NAME}/"
-          cp assets/logo.svg "${PKG_NAME}/assets/"
-          cp -r assets/icons "${PKG_NAME}/assets/"
-          cp packaging/io.github.enesehs.konvert.metainfo.xml "${PKG_NAME}/packaging/"
-          cp packaging/konvert-mime.xml "${PKG_NAME}/packaging/"
-          cp docs/konvert.1 "${PKG_NAME}/docs/"
+          cp data/desktop/io.github.enesehs.konvert.desktop "${PKG_NAME}/data/desktop/"
+          cp data/icons/logo.svg "${PKG_NAME}/data/icons/"
+          cp -r data/icons/actions "${PKG_NAME}/data/icons/"
+          cp data/metainfo/io.github.enesehs.konvert.metainfo.xml "${PKG_NAME}/data/metainfo/"
+          cp data/mime/konvert-mime.xml "${PKG_NAME}/data/mime/"
+          cp data/man/konvert.1 "${PKG_NAME}/data/man/"
           cp README.md "${PKG_NAME}/"
           if [ -f LICENSE ]; then cp LICENSE "${PKG_NAME}/"; fi
 

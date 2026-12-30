@@ -1,7 +1,7 @@
 # Charm VHS tape for Konvert CLI demo
-# Record locally with: vhs assets/demo.tape
+# Record locally with: vhs docs/media/demo.tape
 
-Output assets/cli_demo.webp
+Output docs/media/cli_demo.webp
 
 Require konvert
 

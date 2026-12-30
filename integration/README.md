@@ -11,11 +11,11 @@ Konvert ships native context-menu integrations and templates for four Linux desk
 
 ## Regenerating KDE Headers
 
-After editing `schema/formats.json` or `src/desktop/dolphin/actions.rs`, regenerate the headers under `integration/kde/`:
+After editing `data/schema/formats.json` or `src/desktop/dolphin/actions.rs`, regenerate the headers under `integration/kde/`:
 
 ```bash
-python3 scripts/gen-formats.py
-python3 scripts/gen-dolphin-actions.py
+python3 scripts/codegen/gen-formats.py
+python3 scripts/codegen/gen-dolphin-actions.py
 ```
 
 ## Building the Native KDE Plugin

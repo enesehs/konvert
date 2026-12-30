@@ -1,7 +1,7 @@
 <div align="center">
 
   <a href="https://enesehs.dev/konvert">
-    <img src="assets/hero.webp" alt="Konvert Banner" width="100%" />
+    <img src="docs/media/hero.webp" alt="Konvert Banner" width="100%" />
   </a>
 
   <h1>Konvert</h1>
@@ -21,7 +21,7 @@
 
   <br>
 
-  **English** • [Türkçe](readme/README_tr.md)
+  **English** • [Türkçe](docs/README.tr.md)
 
   <p align="center">
     <a href="#quick-start">Quick Start</a> •
@@ -74,27 +74,27 @@ konvert
 
 <p align="center">
   <sub><b>Desktop Right-Click Context Menu Integration</b></sub><br>
-  <a href="assets/screenshots/screenshot_context_menu_compressed.webp">
-    <img src="assets/screenshots/screenshot_context_menu_compressed.webp" alt="Desktop Context Menu Integration" width="90%" />
+  <a href="docs/media/screenshots/screenshot_context_menu_compressed.webp">
+    <img src="docs/media/screenshots/screenshot_context_menu_compressed.webp" alt="Desktop Context Menu Integration" width="90%" />
   </a>
 </p>
 
 <p align="center">
-  <a href="assets/screenshots/screenshot_conver_image_compressed.webp" title="Image Conversion & Profiles">
-    <img src="assets/screenshots/screenshot_conver_image_compressed.webp" alt="Image Conversion & Profiles" width="280" />
+  <a href="docs/media/screenshots/screenshot_conver_image_compressed.webp" title="Image Conversion & Profiles">
+    <img src="docs/media/screenshots/screenshot_conver_image_compressed.webp" alt="Image Conversion & Profiles" width="280" />
   </a>
-  <a href="assets/screenshots/screenshot_convert_video_compressed.webp" title="Video Conversion & Presets">
-    <img src="assets/screenshots/screenshot_convert_video_compressed.webp" alt="Video Conversion & Presets" width="280" />
+  <a href="docs/media/screenshots/screenshot_convert_video_compressed.webp" title="Video Conversion & Presets">
+    <img src="docs/media/screenshots/screenshot_convert_video_compressed.webp" alt="Video Conversion & Presets" width="280" />
   </a>
-  <a href="assets/screenshots/screenshot_settings_compressed.webp" title="Qt6 & Breeze Settings">
-    <img src="assets/screenshots/screenshot_settings_compressed.webp" alt="Qt6 & Breeze Settings" width="280" />
+  <a href="docs/media/screenshots/screenshot_settings_compressed.webp" title="Qt6 & Breeze Settings">
+    <img src="docs/media/screenshots/screenshot_settings_compressed.webp" alt="Qt6 & Breeze Settings" width="280" />
   </a>
   <br>
-  <a href="assets/screenshots/screenshot_history_compressed.webp" title="Conversion History & Disk Savings">
-    <img src="assets/screenshots/screenshot_history_compressed.webp" alt="Conversion History & Disk Savings" width="280" />
+  <a href="docs/media/screenshots/screenshot_history_compressed.webp" title="Conversion History & Disk Savings">
+    <img src="docs/media/screenshots/screenshot_history_compressed.webp" alt="Conversion History & Disk Savings" width="280" />
   </a>
-  <a href="assets/screenshots/screenshot_about_compressed.webp" title="KDE Developer About Dialog">
-    <img src="assets/screenshots/screenshot_about_compressed.webp" alt="KDE Developer About Dialog" width="280" />
+  <a href="docs/media/screenshots/screenshot_about_compressed.webp" title="KDE Developer About Dialog">
+    <img src="docs/media/screenshots/screenshot_about_compressed.webp" alt="KDE Developer About Dialog" width="280" />
   </a>
 </p>
 
@@ -108,13 +108,13 @@ konvert
 
 Built for Linux users who want one consistent right-click and CLI workflow instead of juggling online converters, single-purpose Dolphin service menus, GUI-only batch tools like Converseen, or ad-hoc `ffmpeg`/`magick` shell scripts:
 
-* <img src="assets/icons_readme/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Offline & Zero Telemetry:** Conversions run 100% locally with zero telemetry (network access occurs only if you explicitly run `--check-update`).
-* <img src="assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Four File Managers, One Config:** Consistent right-click integration for **KDE Dolphin** (including an optional native KF6 plugin), **Cinnamon Nemo**, **XFCE Thunar**, and **GNOME Nautilus**.
-* <img src="assets/icons_readme/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Parallel & Atomic by Default:** Rust + Rayon batch execution (`--jobs`), temporary `.part` atomic commits, collision avoidance (`_2`, `_3`), Trash-only `--delete-original`, and zero idle background daemon.
-* <img src="assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Size-Aware Target Compression:** Two-pass H.264/AAC `.mp4` and image compression for upload limits (`discord` configurable in `config.toml`, default `10MB` with upload headroom; `email_25mb` at 25 MiB; or custom `--target-size`). `--skip-if-larger` is enabled by default, automatically discarding larger compression outputs while following `general.larger_convert_policy` (`ask`/`keep`/`skip`) on format conversions.
-* <img src="assets/icons_readme/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Desktop-Native UX:** Live D-Bus progress notifications, visual conversion history with disk-savings tracking, and a lightweight Qt6 & Breeze settings panel (plus a one-shot `--quick-convert` dialog).
+* <img src="docs/media/icons_readme/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Offline & Zero Telemetry:** Conversions run 100% locally with zero telemetry (network access occurs only if you explicitly run `--check-update`).
+* <img src="docs/media/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Four File Managers, One Config:** Consistent right-click integration for **KDE Dolphin** (including an optional native KF6 plugin), **Cinnamon Nemo**, **XFCE Thunar**, and **GNOME Nautilus**.
+* <img src="docs/media/icons_readme/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Parallel & Atomic by Default:** Rust + Rayon batch execution (`--jobs`), temporary `.part` atomic commits, collision avoidance (`_2`, `_3`), Trash-only `--delete-original`, and zero idle background daemon.
+* <img src="docs/media/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Size-Aware Target Compression:** Two-pass H.264/AAC `.mp4` and image compression for upload limits (`discord` configurable in `config.toml`, default `10MB` with upload headroom; `email_25mb` at 25 MiB; or custom `--target-size`). `--skip-if-larger` is enabled by default, automatically discarding larger compression outputs while following `general.larger_convert_policy` (`ask`/`keep`/`skip`) on format conversions.
+* <img src="docs/media/icons_readme/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Desktop-Native UX:** Live D-Bus progress notifications, visual conversion history with disk-savings tracking, and a lightweight Qt6 & Breeze settings panel (plus a one-shot `--quick-convert` dialog).
 
-<img src="assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Explore full interactive comparison and feature deep-dives at [enesehs.dev/konvert](https://enesehs.dev/konvert).*
+<img src="docs/media/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Explore full interactive comparison and feature deep-dives at [enesehs.dev/konvert](https://enesehs.dev/konvert).*
 
 ---
 
@@ -122,11 +122,11 @@ Built for Linux users who want one consistent right-click and CLI workflow inste
 
 | Feature | Description |
 |---|---|
-| <img src="assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Preset Profiles & Auto-Strip** | Built-in presets (`web`, `balanced`, `archive`, `lossless`) plus custom profile creation (`--save-profile <name>`) in `config.toml`, alongside `--auto-strip-metadata` (`general.auto_strip_metadata`) to strip EXIF, GPS, and container tags automatically. |
-| <img src="assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Pipeline (`-`)** | Stdin/stdout pipeline support with automatic magic-byte format identification (buffered up to 512 MiB in private `0600` temporary files for shell pipelines). |
-| <img src="assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Cross-Directory Queue & Watch Mode** | Persistent `flock`-safe batch queue (`--batch-add`, `--batch-remove`, `--batch-open`) and opt-in foreground `--watch <DIR>` folder automation. |
-| <img src="assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Native UDF (UYAP) & Document Tools** | Native Linux support for Turkish UYAP `.udf` and `.docx` files: pure-Rust text/table/HTML extraction, LibreOffice `.pdf` export, Ghostscript compression, and PDF merge, split, and reorder (`--merge-pdf`, `--split-pdf`, `--pdf-pages`). |
-| <img src="assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, core engine errors, Qt6 Settings GUI, and desktop context menus localized in **9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA)**. |
+| <img src="docs/media/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Preset Profiles & Auto-Strip** | Built-in presets (`web`, `balanced`, `archive`, `lossless`) plus custom profile creation (`--save-profile <name>`) in `config.toml`, alongside `--auto-strip-metadata` (`general.auto_strip_metadata`) to strip EXIF, GPS, and container tags automatically. |
+| <img src="docs/media/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Pipeline (`-`)** | Stdin/stdout pipeline support with automatic magic-byte format identification (buffered up to 512 MiB in private `0600` temporary files for shell pipelines). |
+| <img src="docs/media/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Cross-Directory Queue & Watch Mode** | Persistent `flock`-safe batch queue (`--batch-add`, `--batch-remove`, `--batch-open`) and opt-in foreground `--watch <DIR>` folder automation. |
+| <img src="docs/media/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Native UDF (UYAP) & Document Tools** | Native Linux support for Turkish UYAP `.udf` and `.docx` files: pure-Rust text/table/HTML extraction, LibreOffice `.pdf` export, Ghostscript compression, and PDF merge, split, and reorder (`--merge-pdf`, `--split-pdf`, `--pdf-pages`). |
+| <img src="docs/media/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Multi-Language (i18n)** | CLI, `--doctor`, core engine errors, Qt6 Settings GUI, and desktop context menus localized in **9 languages (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA)**. |
 
 ---
 
@@ -134,21 +134,21 @@ Built for Linux users who want one consistent right-click and CLI workflow inste
 
 | Category | Input Formats | Target Formats | Engine Capabilities |
 |---|---|---|---|
-| <img src="assets/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Photos** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Auto-Orientation, EXIF Stripping (`--strip-metadata` / `--auto-strip-metadata`), Rotate (90°/180°/270°) & Flip, 50% & 1080p Resizing, Multi-Image PDF Merge, Potrace SVG Vector Tracing, Offline QR Code Decode |
-| <img src="assets/icons_readme/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videos** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1 (SVT-AV1), 3GP, GIF | Discord (configurable, default `10MB`), Email 25 MiB, Custom Target Sizing, Lossless Metadata Stripping, Lossless Video Mute (`remove-audio`), Frame & Audio Extraction, Two-Pass GIF |
-| <img src="assets/icons_readme/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Audio** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Configurable Bitrates (`128k` to `320k`), EBU R128 (`-16 LUFS`) Normalization, Lossless Metadata Stripping, Waveform Video (MP4) Generation |
-| <img src="assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Documents** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Multi-DPI Page Rendering (36-1200 DPI), Ghostscript Optimization, PDF Split & Page Reorder (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Table, Text & HTML Extraction |
-| <img src="assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Subtitles** | SRT, VTT | TXT, SRT, VTT | Pure-Rust Subtitle Format Conversion and Clean Plain-Text Extraction (Cue, Timestamp & Tag Stripping) |
+| <img src="docs/media/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Photos** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Auto-Orientation, EXIF Stripping (`--strip-metadata` / `--auto-strip-metadata`), Rotate (90°/180°/270°) & Flip, 50% & 1080p Resizing, Multi-Image PDF Merge, Potrace SVG Vector Tracing, Offline QR Code Decode |
+| <img src="docs/media/icons_readme/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videos** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1 (SVT-AV1), 3GP, GIF | Discord (configurable, default `10MB`), Email 25 MiB, Custom Target Sizing, Lossless Metadata Stripping, Lossless Video Mute (`remove-audio`), Frame & Audio Extraction, Two-Pass GIF |
+| <img src="docs/media/icons_readme/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Audio** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Configurable Bitrates (`128k` to `320k`), EBU R128 (`-16 LUFS`) Normalization, Lossless Metadata Stripping, Waveform Video (MP4) Generation |
+| <img src="docs/media/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Documents** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Multi-DPI Page Rendering (36-1200 DPI), Ghostscript Optimization, PDF Split & Page Reorder (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Table, Text & HTML Extraction |
+| <img src="docs/media/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Subtitles** | SRT, VTT | TXT, SRT, VTT | Pure-Rust Subtitle Format Conversion and Clean Plain-Text Extraction (Cue, Timestamp & Tag Stripping) |
 
 ---
 
 ## CLI Usage
 
 <p align="center">
-  <img src="assets/cli_demo.webp" alt="Konvert CLI Demo" width="85%" />
+  <img src="docs/media/cli_demo.webp" alt="Konvert CLI Demo" width="85%" />
 </p>
 
-Common examples (run `konvert --help` or `man konvert` for the complete flag reference; tape source in [`assets/demo.tape`](assets/demo.tape)):
+Common examples (run `konvert --help` or `man konvert` for the complete flag reference; tape source in [`docs/media/demo.tape`](docs/media/demo.tape)):
 
 ```bash
 konvert -t webp -q 85 photo.png                      # Convert image with explicit quality
@@ -305,7 +305,7 @@ Konvert handles JPEG encoding (`image-rs`), `.srt`/`.vtt` subtitles, `.udf`/`.do
 
 ## Benchmarks
 
-Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.py`](scripts/benchmark.py) (batch column passes `-j 8` explicitly; default `--jobs` is `4`).
+Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/qa/benchmark.py`](scripts/qa/benchmark.py) (batch column passes `-j 8` explicitly; default `--jobs` is `4`).
 
 | Operation | Mode | Output Size | Disk Saved | Bare Tool (Single) | Konvert (Single) | Konvert (Rayon `-j 8` ×50) |
 |---|---|---|---|---|---|---|
@@ -317,7 +317,7 @@ Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.
 - **Native In-Memory & Subprocess Execution:** JPEG encoding runs in-memory via Rust's `image-rs` (`JpegEncoder`). WebP, JXL, video, audio, and documents invoke native tools (`magick`, `cjxl`, `ffmpeg`, `gs`) via POSIX `exec` argument arrays without shell wrappers. Across 50 4K PNGs (`12.7 MiB` `3840x2160`), Rayon (`-j 8`) delivers ~6.2–6.5× throughput on single-threaded encoders (`cjxl` already parallelizes internally).
 - **Low Footprint:** ~24–28 MiB base RSS for the Rust core (zero Electron/JVM). Peak memory during 4K video transcoding or heavy PDF jobs is governed by FFmpeg and Ghostscript subprocesses.
 
-*Reproduce throughput measurements locally anytime with `python3 scripts/benchmark.py`.*
+*Reproduce throughput measurements locally anytime with `python3 scripts/qa/benchmark.py`.*
 
 ---
 
@@ -662,7 +662,7 @@ This project is licensed under the **GNU General Public License v3.0 or later (G
 
 <div align="center">
   <a href="https://enesehs.dev/konvert">
-    <img src="assets/sign.webp" alt="Konvert" width="160" />
+    <img src="docs/media/sign.webp" alt="Konvert" width="160" />
   </a>
   <br><br>
   <b>Developer:</b> <a href="https://github.com/enesehs">enesehs</a> &bull;

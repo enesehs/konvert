@@ -1,5 +1,5 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <qresource prefix="/">
-    <file>logo.svg</file>
+    <file alias="logo.svg">../data/icons/logo.svg</file>
 </qresource>
 </RCC>

@@ -58,9 +58,9 @@ cp "${ROOT_DIR}/gui/build/konvert-settings" "${STAGE}/usr/bin/"
 chmod 755 "${STAGE}/usr/bin/konvert" "${STAGE}/usr/bin/konvert-settings"
 
 # 2. Desktop entry, AppStream metainfo, man page, license
-cp "${ROOT_DIR}/io.github.enesehs.konvert.desktop" "${STAGE}/usr/share/applications/"
-cp "${ROOT_DIR}/packaging/io.github.enesehs.konvert.metainfo.xml" "${STAGE}/usr/share/metainfo/"
-gzip -9n -c "${ROOT_DIR}/docs/konvert.1" > "${STAGE}/usr/share/man/man1/konvert.1.gz"
+cp "${ROOT_DIR}/data/desktop/io.github.enesehs.konvert.desktop" "${STAGE}/usr/share/applications/"
+cp "${ROOT_DIR}/data/metainfo/io.github.enesehs.konvert.metainfo.xml" "${STAGE}/usr/share/metainfo/"
+gzip -9n -c "${ROOT_DIR}/data/man/konvert.1" > "${STAGE}/usr/share/man/man1/konvert.1.gz"
 LICENSE_LINE=""
 if [ -f "${ROOT_DIR}/LICENSE" ]; then
     cp "${ROOT_DIR}/LICENSE" "${RPM_TOPDIR}/BUILD/LICENSE"
@@ -86,20 +86,20 @@ chmod 644 \
     "${STAGE}/usr/share/fish/vendor_completions.d/konvert.fish"
 
 # 5. MIME definitions & icons
-if [ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ]; then
-    cp "${ROOT_DIR}/packaging/konvert-mime.xml" "${STAGE}/usr/share/mime/packages/konvert-mime.xml"
+if [ -f "${ROOT_DIR}/data/mime/konvert-mime.xml" ]; then
+    cp "${ROOT_DIR}/data/mime/konvert-mime.xml" "${STAGE}/usr/share/mime/packages/konvert-mime.xml"
     chmod 644 "${STAGE}/usr/share/mime/packages/konvert-mime.xml"
 fi
-cp "${ROOT_DIR}/assets/logo.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
-cp "${ROOT_DIR}/assets/logo.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
 chmod 644 "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
-if [ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ]; then
-    cp "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+if [ -f "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" ]; then
+    cp "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
     chmod 644 "${STAGE}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
 fi
 
-if [ -d "${ROOT_DIR}/assets/icons" ]; then
-    cp -f "${ROOT_DIR}/assets/icons/"*.svg "${STAGE}/usr/share/icons/hicolor/scalable/actions/"
+if [ -d "${ROOT_DIR}/data/icons/actions" ]; then
+    cp -f "${ROOT_DIR}/data/icons/actions/"*.svg "${STAGE}/usr/share/icons/hicolor/scalable/actions/"
     chmod 644 "${STAGE}/usr/share/icons/hicolor/scalable/actions/"*.svg
 fi
 
@@ -107,9 +107,9 @@ for SIZE in 16 24 32 48 64 128 256; do
     DIR="${STAGE}/usr/share/icons/hicolor/${SIZE}x${SIZE}/apps"
     mkdir -p "${DIR}"
     if command -v rsvg-convert >/dev/null 2>&1; then
-        rsvg-convert -w "${SIZE}" -h "${SIZE}" "${ROOT_DIR}/assets/logo.svg" -o "${DIR}/konvert.png"
+        rsvg-convert -w "${SIZE}" -h "${SIZE}" "${ROOT_DIR}/data/icons/logo.svg" -o "${DIR}/konvert.png"
     elif command -v magick >/dev/null 2>&1; then
-        magick -background none -density 300 "${ROOT_DIR}/assets/logo.svg" -resize "${SIZE}x${SIZE}" "${DIR}/konvert.png"
+        magick -background none -density 300 "${ROOT_DIR}/data/icons/logo.svg" -resize "${SIZE}x${SIZE}" "${DIR}/konvert.png"
     fi
     if [ -f "${DIR}/konvert.png" ]; then
         cp "${DIR}/konvert.png" "${DIR}/io.github.enesehs.konvert.png"

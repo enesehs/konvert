@@ -17,7 +17,7 @@ Thank you for your interest in contributing to **Konvert**. Please follow these 
 3. **Atomic file I/O:** Write outputs to temporary `.part` files and commit atomically, respecting collision avoidance and `--backup` semantics.
 4. **Offline & zero telemetry:** Konvert must remain 100% offline. Network requests are only allowed in explicit update-check commands (`--check-update`).
 5. **Cross-distro Qt6 compatibility:** Keep `CMAKE_POSITION_INDEPENDENT_CODE ON` in `gui/CMakeLists.txt` and avoid relying on unreleased Qt6 APIs.
-6. **Public script & version parity:** `scripts/install.sh` is the local source and release-tarball installer, whereas `scripts/web-install.sh` is the standalone web installer fetched directly from `raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh` and verified via `scripts/web-install.sh.sha256`. Whenever you modify `scripts/web-install.sh`, run `./scripts/sync-public-scripts.sh` to regenerate `scripts/web-install.sh.sha256`, and verify everything (including 5-file version parity on `main`) with `./scripts/sync-public-scripts.sh --check`. (The marketing website lives on the separate orphan `website` branch.)
+6. **Public script & version parity:** `scripts/install.sh` is the local source and release-tarball installer, whereas `scripts/web-install.sh` is the standalone web installer fetched directly from `raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh` and verified via `scripts/web-install.sh.sha256`. Whenever you modify `scripts/web-install.sh`, run `./scripts/qa/check-parity.sh` to regenerate `scripts/web-install.sh.sha256`, and verify everything (including 5-file version parity on `main`) with `./scripts/qa/check-parity.sh --check`. (The marketing website lives on the separate orphan `website` branch.)
 7. **No emojis:** Keep all source code, CLI output, GUI strings, commit messages, and documentation (including Markdown tables and status badges — use plain text like `Yes`/`No`, never Unicode emojis or `:shortcode:` syntax) completely free of emojis.
 
 ## Required Checks Before Opening a PR
@@ -28,9 +28,10 @@ Run all checks locally and ensure they pass with zero warnings:
 cargo fmt -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test --locked
-python3 scripts/gen-i18n.py --check
-python3 scripts/gen-dolphin-actions.py --check
-./scripts/sync-public-scripts.sh --check
+python3 scripts/codegen/gen-i18n.py --check
+python3 scripts/codegen/gen-formats.py --check
+python3 scripts/codegen/gen-dolphin-actions.py --check
+./scripts/qa/check-parity.sh --check
 ```
 
 If you modified the Qt6 Settings GUI (`gui/`):
@@ -51,7 +52,7 @@ Run the isolated end-to-end verification suite (requires built `target/release/k
 
 ```bash
 cargo build --release --locked
-python3 scripts/verify-e2e.py
+python3 scripts/qa/verify-e2e.py
 ```
 
 ### Packaging Pre-Build Requirement (`.deb` / `.rpm`)

@@ -2548,9 +2548,9 @@ class VerifyHarness:
         sec = "hygiene"
 
         def t_gen_i18n_check() -> str:
-            script = self.repo_root / "scripts" / "gen-i18n.py"
+            script = self.repo_root / "scripts" / "codegen" / "gen-i18n.py"
             if not script.is_file():
-                raise SkipTest("scripts/gen-i18n.py not found")
+                raise SkipTest("scripts/codegen/gen-i18n.py not found")
             proc = subprocess.run(
                 [sys.executable, str(script), "--check"],
                 cwd=str(self.repo_root),
@@ -2561,10 +2561,24 @@ class VerifyHarness:
             self.assert_ok(proc, "gen-i18n.py --check")
             return "i18n generated files in sync"
 
-        def t_gen_dolphin_actions_check() -> str:
-            script = self.repo_root / "scripts" / "gen-dolphin-actions.py"
+        def t_gen_formats_check() -> str:
+            script = self.repo_root / "scripts" / "codegen" / "gen-formats.py"
             if not script.is_file():
-                raise SkipTest("scripts/gen-dolphin-actions.py not present yet")
+                raise SkipTest("scripts/codegen/gen-formats.py not found")
+            proc = subprocess.run(
+                [sys.executable, str(script), "--check"],
+                cwd=str(self.repo_root),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assert_ok(proc, "gen-formats.py --check")
+            return "format schema generated files in sync"
+
+        def t_gen_dolphin_actions_check() -> str:
+            script = self.repo_root / "scripts" / "codegen" / "gen-dolphin-actions.py"
+            if not script.is_file():
+                raise SkipTest("scripts/codegen/gen-dolphin-actions.py not present yet")
             proc = subprocess.run(
                 [sys.executable, str(script), "--check"],
                 cwd=str(self.repo_root),
@@ -2576,9 +2590,9 @@ class VerifyHarness:
             return "dolphin plugin actions_data.h in sync"
 
         def t_sync_public_scripts_check() -> str:
-            script = self.repo_root / "scripts" / "sync-public-scripts.sh"
+            script = self.repo_root / "scripts" / "qa" / "check-parity.sh"
             if not script.is_file():
-                raise SkipTest("scripts/sync-public-scripts.sh not found")
+                raise SkipTest("scripts/qa/check-parity.sh not found")
             proc = subprocess.run(
                 ["bash", str(script), "--check"],
                 cwd=str(self.repo_root),
@@ -2586,7 +2600,7 @@ class VerifyHarness:
                 text=True,
                 check=False,
             )
-            self.assert_ok(proc, "sync-public-scripts.sh --check")
+            self.assert_ok(proc, "check-parity.sh --check")
             return "scripts/web-install.sh checksum & version parity in sync"
 
         def t_integration_templates_check() -> str:
@@ -2620,7 +2634,7 @@ class VerifyHarness:
 
         def t_bash_syntax_check() -> str:
             sh_files: list[Path] = []
-            for pattern in ("scripts/*.sh", "packaging/*.sh"):
+            for pattern in ("scripts/*.sh", "scripts/qa/*.sh", "packaging/*.sh"):
                 sh_files.extend(sorted(self.repo_root.glob(pattern)))
             if not sh_files:
                 raise SkipTest("no shell scripts found")
@@ -2637,22 +2651,22 @@ class VerifyHarness:
         def t_desktop_file_validate_app() -> str:
             if not shutil.which("desktop-file-validate"):
                 raise SkipTest("desktop-file-validate not found in PATH")
-            desktop = self.repo_root / "io.github.enesehs.konvert.desktop"
-            assert desktop.is_file(), "io.github.enesehs.konvert.desktop missing"
+            desktop = self.repo_root / "data" / "desktop" / "io.github.enesehs.konvert.desktop"
+            assert desktop.is_file(), "data/desktop/io.github.enesehs.konvert.desktop missing"
             proc = subprocess.run(
                 ["desktop-file-validate", str(desktop)],
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            self.assert_ok(proc, "desktop-file-validate io.github.enesehs.konvert.desktop")
+            self.assert_ok(proc, "desktop-file-validate data/desktop/io.github.enesehs.konvert.desktop")
             return "valid FreeDesktop Application entry"
 
         def t_appstream_validate() -> str:
             if not shutil.which("appstreamcli"):
                 raise SkipTest("appstreamcli not found in PATH")
-            meta = self.repo_root / "packaging" / "io.github.enesehs.konvert.metainfo.xml"
-            assert meta.is_file(), "metainfo.xml missing"
+            meta = self.repo_root / "data" / "metainfo" / "io.github.enesehs.konvert.metainfo.xml"
+            assert meta.is_file(), "data/metainfo/io.github.enesehs.konvert.metainfo.xml missing"
             proc = subprocess.run(
                 ["appstreamcli", "validate", "--no-net", str(meta)],
                 capture_output=True,
@@ -2678,6 +2692,7 @@ class VerifyHarness:
             return "git ls-files tests/ is empty"
 
         self.run_test(sec, "gen_i18n_check", t_gen_i18n_check)
+        self.run_test(sec, "gen_formats_check", t_gen_formats_check)
         self.run_test(sec, "gen_dolphin_actions_check", t_gen_dolphin_actions_check)
         self.run_test(sec, "sync_public_scripts_check", t_sync_public_scripts_check)
         self.run_test(sec, "integration_templates_check", t_integration_templates_check)
@@ -2879,7 +2894,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    repo_root = Path(__file__).resolve().parent.parent
+    repo_root = Path(__file__).resolve().parents[2]
     real_home = Path.home()
 
     konvert_bin = detect_konvert_binary(args.bin_path, repo_root, real_home)

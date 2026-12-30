@@ -53,7 +53,7 @@ def find_konvert_binary(explicit: str | None) -> str:
             return which_explicit
         raise SystemExit(f"Error: konvert binary not executable or not found: {explicit}")
 
-    repo_root = Path(__file__).resolve().parent.parent
+    repo_root = Path(__file__).resolve().parents[2]
     for candidate in (
         repo_root / "target" / "release" / "konvert",
         repo_root / "target" / "debug" / "konvert",

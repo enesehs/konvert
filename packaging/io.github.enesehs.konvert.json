@@ -45,13 +45,13 @@
         "cmake -B gui/build -S gui -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app",
         "ninja -C gui/build",
         "install -Dm755 gui/build/konvert-settings /app/bin/konvert-settings",
-        "install -Dm644 io.github.enesehs.konvert.desktop /app/share/applications/io.github.enesehs.konvert.desktop",
+        "install -Dm644 data/desktop/io.github.enesehs.konvert.desktop /app/share/applications/io.github.enesehs.konvert.desktop",
         "sed -i 's/^Icon=konvert$/Icon=io.github.enesehs.konvert/' /app/share/applications/io.github.enesehs.konvert.desktop",
-        "install -Dm644 packaging/io.github.enesehs.konvert.metainfo.xml /app/share/metainfo/io.github.enesehs.konvert.metainfo.xml",
-        "install -Dm644 assets/logo.svg /app/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg",
-        "install -Dm644 assets/icons/konvert-symbolic.svg /app/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert-symbolic.svg",
-        "install -Dm644 assets/icons/*.svg -t /app/share/icons/hicolor/scalable/actions/",
-        "install -Dm644 packaging/konvert-mime.xml /app/share/mime/packages/konvert-mime.xml"
+        "install -Dm644 data/metainfo/io.github.enesehs.konvert.metainfo.xml /app/share/metainfo/io.github.enesehs.konvert.metainfo.xml",
+        "install -Dm644 data/icons/logo.svg /app/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg",
+        "install -Dm644 data/icons/actions/konvert-symbolic.svg /app/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert-symbolic.svg",
+        "install -Dm644 data/icons/actions/*.svg -t /app/share/icons/hicolor/scalable/actions/",
+        "install -Dm644 data/mime/konvert-mime.xml /app/share/mime/packages/konvert-mime.xml"
       ],
       "sources": [
         {

@@ -33,24 +33,24 @@ cp "${ROOT_DIR}/gui/build/konvert-settings" "${APPDIR}/usr/bin/"
 chmod 755 "${APPDIR}/usr/bin/konvert" "${APPDIR}/usr/bin/konvert-settings"
 
 # Icon, MIME, metainfo & desktop files (reuse canonical desktop entry)
-cp "${ROOT_DIR}/assets/logo.svg" "${APPDIR}/konvert.svg"
-cp "${ROOT_DIR}/assets/logo.svg" "${APPDIR}/io.github.enesehs.konvert.svg"
-cp "${ROOT_DIR}/assets/logo.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
-cp "${ROOT_DIR}/assets/logo.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
-if [ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ]; then
-    cp "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${APPDIR}/konvert.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${APPDIR}/io.github.enesehs.konvert.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/konvert.svg"
+cp "${ROOT_DIR}/data/icons/logo.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/io.github.enesehs.konvert.svg"
+if [ -f "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" ]; then
+    cp "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/konvert-symbolic.svg"
 fi
-cp -f "${ROOT_DIR}/assets/icons/"*.svg "${APPDIR}/usr/share/icons/hicolor/scalable/actions/"
-cp "${ROOT_DIR}/packaging/konvert-mime.xml" "${APPDIR}/usr/share/mime/packages/"
-cp "${ROOT_DIR}/packaging/io.github.enesehs.konvert.metainfo.xml" "${APPDIR}/usr/share/metainfo/io.github.enesehs.konvert.metainfo.xml"
+cp -f "${ROOT_DIR}/data/icons/actions/"*.svg "${APPDIR}/usr/share/icons/hicolor/scalable/actions/"
+cp "${ROOT_DIR}/data/mime/konvert-mime.xml" "${APPDIR}/usr/share/mime/packages/"
+cp "${ROOT_DIR}/data/metainfo/io.github.enesehs.konvert.metainfo.xml" "${APPDIR}/usr/share/metainfo/io.github.enesehs.konvert.metainfo.xml"
 
 for SIZE in 16 24 32 48 64 128 256; do
     ICON_SIZE_DIR="${APPDIR}/usr/share/icons/hicolor/${SIZE}x${SIZE}/apps"
     mkdir -p "${ICON_SIZE_DIR}"
     if command -v rsvg-convert >/dev/null 2>&1; then
-        rsvg-convert -w "${SIZE}" -h "${SIZE}" "${ROOT_DIR}/assets/logo.svg" -o "${ICON_SIZE_DIR}/konvert.png"
+        rsvg-convert -w "${SIZE}" -h "${SIZE}" "${ROOT_DIR}/data/icons/logo.svg" -o "${ICON_SIZE_DIR}/konvert.png"
     elif command -v magick >/dev/null 2>&1; then
-        magick -background none -density 300 "${ROOT_DIR}/assets/logo.svg" -resize "${SIZE}x${SIZE}" "${ICON_SIZE_DIR}/konvert.png"
+        magick -background none -density 300 "${ROOT_DIR}/data/icons/logo.svg" -resize "${SIZE}x${SIZE}" "${ICON_SIZE_DIR}/konvert.png"
     fi
     if [ -f "${ICON_SIZE_DIR}/konvert.png" ]; then
         cp "${ICON_SIZE_DIR}/konvert.png" "${ICON_SIZE_DIR}/io.github.enesehs.konvert.png"
@@ -60,11 +60,11 @@ done
 if [ -f "${APPDIR}/usr/share/icons/hicolor/256x256/apps/konvert.png" ]; then
     cp "${APPDIR}/usr/share/icons/hicolor/256x256/apps/konvert.png" "${APPDIR}/.DirIcon"
 else
-    cp "${ROOT_DIR}/assets/logo.svg" "${APPDIR}/.DirIcon"
+    cp "${ROOT_DIR}/data/icons/logo.svg" "${APPDIR}/.DirIcon"
 fi
 
-cp "${ROOT_DIR}/io.github.enesehs.konvert.desktop" "${APPDIR}/io.github.enesehs.konvert.desktop"
-cp "${ROOT_DIR}/io.github.enesehs.konvert.desktop" "${APPDIR}/usr/share/applications/io.github.enesehs.konvert.desktop"
+cp "${ROOT_DIR}/data/desktop/io.github.enesehs.konvert.desktop" "${APPDIR}/io.github.enesehs.konvert.desktop"
+cp "${ROOT_DIR}/data/desktop/io.github.enesehs.konvert.desktop" "${APPDIR}/usr/share/applications/io.github.enesehs.konvert.desktop"
 
 # AppRun entrypoint (GUI with no args or file/%F drop, CLI when flags start with '-')
 cat << 'EOF' > "${APPDIR}/AppRun"

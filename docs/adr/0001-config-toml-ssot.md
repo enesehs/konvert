@@ -20,7 +20,7 @@ Maintaining four independent TOML parsers creates risk of schema drift, inconsis
 1. **Designate `src/config/` (Rust CLI: `schema.rs` & `io.rs`) as the Single Source of Truth (SSoT)** for configuration schema, defaults, validation, legacy migrations, file locking (`flock`), and canonical writes.
 2. **Standardize GUI read/write integration on the CLI JSON contract (`--dump-config-json` and `--save-config-json -`)**:
    - `konvert-settings` delegates normal reads and all normal writes to the `konvert` CLI, which validates payloads (`Config::update_from_json`), writes atomically under `flock`, and triggers `--sync-menu` (`src/main.rs`).
-   - The C++ fallback parser/writer in `gui/src/configmanager.cpp` is retained strictly as an offline/missing-binary safeguard and must mirror Rust defaults (verified by `scripts/verify-e2e.py`).
+   - The C++ fallback parser/writer in `gui/src/configmanager.cpp` is retained strictly as an offline/missing-binary safeguard and must mirror Rust defaults (verified by `scripts/qa/verify-e2e.py`).
 3. **Keep lightweight in-process read-only TOML parsing in file manager plugins** (`integration/kde` and `konvert_nautilus.py`) scoped strictly to menu visibility/layout/language keys (`[context_menu]` and `[general].language`), avoiding subprocess spawn latency on every right-click.
 4. **Adopt `toml_edit` incrementally inside `src/config/io.rs` for comment-preserving writes**:
    - Currently `Config::to_toml_string()` (`src/config/io.rs`) serializes via `toml::to_string_pretty`, which preserves unknown keys (`extra`) but strips user `#` comments and custom ordering.
@@ -59,5 +59,5 @@ Continue rewriting `config.toml` from `serde` structs via `toml = "0.8"`.
 - Adding new `[context_menu]` keys or action migrations requires updating the C++/Python menu readers alongside `src/config/schema.rs`.
 
 ### Risks
-- **Schema/default drift** between Rust `Config::default()` and C++ `ConfigManager::resetDefaults()` or plugin defaults. *Mitigation*: `scripts/verify-e2e.py` (`defaults` section) verifies Rust vs. Qt6 `resetDefaults()` parity and config upgrade safety in CI.
+- **Schema/default drift** between Rust `Config::default()` and C++ `ConfigManager::resetDefaults()` or plugin defaults. *Mitigation*: `scripts/qa/verify-e2e.py` (`defaults` section) verifies Rust vs. Qt6 `resetDefaults()` parity and config upgrade safety in CI.
 - **TOML edge cases** (e.g., multiline basic/literal strings `"""` / `'''` or dotted keys like `general.language = "tr"`) in hand-written C++ fallback parsers. *Mitigation*: GUI prefers `--dump-config-json` (`toml` crate) whenever `konvert` is present; C++ parsers enforce bracket-depth tracking and size caps (`kMaxConfigBytes = 1 MiB` in `integration/kde`).

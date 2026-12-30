@@ -231,7 +231,7 @@ find "${TEMP_DIR}" -type f -name "logo.svg" -exec cp -f {} "${ICON_DIR}/scalable
 [ -f "${ICON_DIR}/scalable/apps/konvert.svg" ] && cp -f "${ICON_DIR}/scalable/apps/konvert.svg" "${ICON_DIR}/scalable/actions/konvert.svg" 2>/dev/null || true
 find "${TEMP_DIR}" -type f -name "konvert-symbolic.svg" -exec cp -f {} "${ICON_DIR}/scalable/apps/konvert-symbolic.svg" \; 2>/dev/null || true
 [ -f "${ICON_DIR}/scalable/apps/konvert-symbolic.svg" ] && cp -f "${ICON_DIR}/scalable/apps/konvert-symbolic.svg" "${ICON_DIR}/scalable/actions/konvert-symbolic.svg" 2>/dev/null || true
-find "${TEMP_DIR}" -type f -path "*/icons/*.svg" -exec cp -f {} "${ICON_DIR}/scalable/actions/" \; 2>/dev/null || true
+find "${TEMP_DIR}" -type f \( -path "*/icons/actions/*.svg" -o -path "*/icons/*.svg" \) ! -name "logo.svg" -exec cp -f {} "${ICON_DIR}/scalable/actions/" \; 2>/dev/null || true
 if [ -f "${ICON_DIR}/scalable/apps/konvert.svg" ]; then
     for size in 16 24 32 48 64 128 256 512; do
         mkdir -p "${ICON_DIR}/${size}x${size}/apps"

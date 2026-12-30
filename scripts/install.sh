@@ -185,22 +185,22 @@ echo "==> Installing system icons (KDE & Hicolor) & Lucide action icons..."
 mkdir -p "${ICON_DIR}/scalable/apps"
 mkdir -p "${ICON_DIR}/scalable/actions"
 
-cp -f "${ROOT_DIR}/assets/logo.svg" "${ICON_DIR}/scalable/apps/konvert.svg"
-cp -f "${ROOT_DIR}/assets/logo.svg" "${ICON_DIR}/scalable/apps/io.github.enesehs.konvert.svg"
-cp -f "${ROOT_DIR}/assets/logo.svg" "${ICON_DIR}/scalable/actions/konvert.svg"
-[ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ] && cp -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${ICON_DIR}/scalable/apps/konvert-symbolic.svg"
-[ -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" ] && cp -f "${ROOT_DIR}/assets/icons/konvert-symbolic.svg" "${ICON_DIR}/scalable/actions/konvert-symbolic.svg"
+cp -f "${ROOT_DIR}/data/icons/logo.svg" "${ICON_DIR}/scalable/apps/konvert.svg"
+cp -f "${ROOT_DIR}/data/icons/logo.svg" "${ICON_DIR}/scalable/apps/io.github.enesehs.konvert.svg"
+cp -f "${ROOT_DIR}/data/icons/logo.svg" "${ICON_DIR}/scalable/actions/konvert.svg"
+[ -f "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" ] && cp -f "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" "${ICON_DIR}/scalable/apps/konvert-symbolic.svg"
+[ -f "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" ] && cp -f "${ROOT_DIR}/data/icons/actions/konvert-symbolic.svg" "${ICON_DIR}/scalable/actions/konvert-symbolic.svg"
 
 # Copy Lucide action icons for right-click context menu
-if [ -d "${ROOT_DIR}/assets/icons" ]; then
-  cp -f "${ROOT_DIR}/assets/icons/"*.svg "${ICON_DIR}/scalable/actions/" 2>/dev/null || true
+if [ -d "${ROOT_DIR}/data/icons/actions" ]; then
+  cp -f "${ROOT_DIR}/data/icons/actions/"*.svg "${ICON_DIR}/scalable/actions/" 2>/dev/null || true
 fi
 
 # Install custom MIME types (e.g. application/x-udf for *.udf)
 MIME_DIR="${REAL_HOME}/.local/share/mime/packages"
 mkdir -p "${MIME_DIR}"
-if [ -f "${ROOT_DIR}/packaging/konvert-mime.xml" ]; then
-  cp -f "${ROOT_DIR}/packaging/konvert-mime.xml" "${MIME_DIR}/konvert-mime.xml"
+if [ -f "${ROOT_DIR}/data/mime/konvert-mime.xml" ]; then
+  cp -f "${ROOT_DIR}/data/mime/konvert-mime.xml" "${MIME_DIR}/konvert-mime.xml"
   chmod 644 "${MIME_DIR}/konvert-mime.xml" 2>/dev/null || true
   if command -v update-mime-database >/dev/null 2>&1; then
     run_as_real_user update-mime-database "${REAL_HOME}/.local/share/mime" 2>/dev/null || true
@@ -210,9 +210,9 @@ fi
 for size in 16 24 32 48 64 128 256 512; do
   mkdir -p "${ICON_DIR}/${size}x${size}/apps"
   if command -v rsvg-convert >/dev/null 2>&1; then
-    rsvg-convert -w $size -h $size "${ROOT_DIR}/assets/logo.svg" -o "${ICON_DIR}/${size}x${size}/apps/konvert.png" 2>/dev/null || true
+    rsvg-convert -w $size -h $size "${ROOT_DIR}/data/icons/logo.svg" -o "${ICON_DIR}/${size}x${size}/apps/konvert.png" 2>/dev/null || true
   elif command -v magick >/dev/null 2>&1; then
-    magick -background none "${ROOT_DIR}/assets/logo.svg" -resize ${size}x${size} "${ICON_DIR}/${size}x${size}/apps/konvert.png" 2>/dev/null || true
+    magick -background none "${ROOT_DIR}/data/icons/logo.svg" -resize ${size}x${size} "${ICON_DIR}/${size}x${size}/apps/konvert.png" 2>/dev/null || true
   fi
   if [ -f "${ICON_DIR}/${size}x${size}/apps/konvert.png" ]; then
     cp -f "${ICON_DIR}/${size}x${size}/apps/konvert.png" "${ICON_DIR}/${size}x${size}/apps/io.github.enesehs.konvert.png" 2>/dev/null || true
@@ -228,11 +228,11 @@ if command -v kbuildsycoca6 >/dev/null 2>&1; then
 fi
 
 echo "==> Installing desktop launcher and AppStream metainfo..."
-cp -f io.github.enesehs.konvert.desktop "${DESKTOP_DIR}/"
+cp -f "${ROOT_DIR}/data/desktop/io.github.enesehs.konvert.desktop" "${DESKTOP_DIR}/"
 if [ "${INSTALL_DIR}" != "/usr/bin" ] && [ -f "${INSTALL_DIR}/konvert-settings" ]; then
   sed -i "s|^Exec=.*|Exec=${INSTALL_DIR}/konvert-settings|" "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop"
 fi
-cp -f packaging/io.github.enesehs.konvert.metainfo.xml "${METAINFO_DIR}/"
+cp -f "${ROOT_DIR}/data/metainfo/io.github.enesehs.konvert.metainfo.xml" "${METAINFO_DIR}/"
 chmod 644 "${DESKTOP_DIR}/io.github.enesehs.konvert.desktop" "${METAINFO_DIR}/io.github.enesehs.konvert.metainfo.xml" 2>/dev/null || true
 if command -v update-desktop-database >/dev/null 2>&1; then
   run_as_real_user update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
@@ -313,7 +313,7 @@ BASH_COMP_DIR="${REAL_HOME}/.local/share/bash-completion/completions"
 FISH_COMP_DIR="${REAL_HOME}/.config/fish/completions"
 ZSH_COMP_DIR="${REAL_HOME}/.local/share/zsh/site-functions"
 mkdir -p "${MAN_DIR}" "${BASH_COMP_DIR}" "${FISH_COMP_DIR}" "${ZSH_COMP_DIR}" 2>/dev/null || true
-[ -f "${ROOT_DIR}/docs/konvert.1" ] && cp -f "${ROOT_DIR}/docs/konvert.1" "${MAN_DIR}/konvert.1" 2>/dev/null || true
+[ -f "${ROOT_DIR}/data/man/konvert.1" ] && cp -f "${ROOT_DIR}/data/man/konvert.1" "${MAN_DIR}/konvert.1" 2>/dev/null || true
 chmod 644 "${MAN_DIR}/konvert.1" 2>/dev/null || true
 run_as_real_user "${INSTALL_DIR}/konvert" --completions bash > "${BASH_COMP_DIR}/konvert" 2>/dev/null || true
 run_as_real_user "${INSTALL_DIR}/konvert" --completions fish > "${FISH_COMP_DIR}/konvert.fish" 2>/dev/null || true

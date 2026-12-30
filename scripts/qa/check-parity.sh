@@ -2,11 +2,11 @@
 # Checksum maintenance for the hosted raw GitHub installer script
 # and repository-wide version parity verification.
 # Usage:
-#   ./scripts/sync-public-scripts.sh          # regenerate scripts/web-install.sh.sha256
-#   ./scripts/sync-public-scripts.sh --check  # verify checksum and version parity (for CI)
+#   ./scripts/qa/check-parity.sh          # regenerate scripts/web-install.sh.sha256
+#   ./scripts/qa/check-parity.sh --check  # verify checksum and version parity (for CI)
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="${ROOT_DIR}/scripts"
 
 check_version_parity() {
@@ -66,13 +66,13 @@ if flatpak_tag is None:
     )
 versions["packaging/io.github.enesehs.konvert.json"] = norm_ver(flatpak_tag)
 
-man_text = read_text("docs/konvert.1")
+man_text = read_text("data/man/konvert.1")
 m_man = re.search(
     r'(?m)^\.TH\s+KONVERT\s+\d+\s+"[^"]*"\s+"konvert\s+([^"]+)"', man_text
 )
 if not m_man:
-    raise RuntimeError("Could not parse .TH header version in docs/konvert.1")
-versions["docs/konvert.1"] = norm_ver(m_man.group(1))
+    raise RuntimeError("Could not parse .TH header version in data/man/konvert.1")
+versions["data/man/konvert.1"] = norm_ver(m_man.group(1))
 
 canonical = versions["VERSION"]
 if not canonical:

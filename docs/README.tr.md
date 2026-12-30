@@ -1,7 +1,7 @@
 <div align="center">
 
   <a href="https://enesehs.dev/konvert">
-    <img src="../assets/hero.webp" alt="Konvert Banner" width="100%" />
+    <img src="media/hero.webp" alt="Konvert Banner" width="100%" />
   </a>
 
   <h1>Konvert</h1>
@@ -74,27 +74,27 @@ konvert
 
 <p align="center">
   <sub><b>Masaüstü Sağ Tık Bağlam Menüsü Entegrasyonu</b></sub><br>
-  <a href="../assets/screenshots/screenshot_context_menu_compressed.webp">
-    <img src="../assets/screenshots/screenshot_context_menu_compressed.webp" alt="Masaüstü Sağ Tık Bağlam Menüsü Entegrasyonu" width="90%" />
+  <a href="media/screenshots/screenshot_context_menu_compressed.webp">
+    <img src="media/screenshots/screenshot_context_menu_compressed.webp" alt="Masaüstü Sağ Tık Bağlam Menüsü Entegrasyonu" width="90%" />
   </a>
 </p>
 
 <p align="center">
-  <a href="../assets/screenshots/screenshot_conver_image_compressed.webp" title="Görsel Dönüştürme ve Profiller">
-    <img src="../assets/screenshots/screenshot_conver_image_compressed.webp" alt="Görsel Dönüştürme ve Profiller" width="280" />
+  <a href="media/screenshots/screenshot_conver_image_compressed.webp" title="Görsel Dönüştürme ve Profiller">
+    <img src="media/screenshots/screenshot_conver_image_compressed.webp" alt="Görsel Dönüştürme ve Profiller" width="280" />
   </a>
-  <a href="../assets/screenshots/screenshot_convert_video_compressed.webp" title="Video Dönüştürme ve Hazır Ayarlar">
-    <img src="../assets/screenshots/screenshot_convert_video_compressed.webp" alt="Video Dönüştürme ve Hazır Ayarlar" width="280" />
+  <a href="media/screenshots/screenshot_convert_video_compressed.webp" title="Video Dönüştürme ve Hazır Ayarlar">
+    <img src="media/screenshots/screenshot_convert_video_compressed.webp" alt="Video Dönüştürme ve Hazır Ayarlar" width="280" />
   </a>
-  <a href="../assets/screenshots/screenshot_settings_compressed.webp" title="Qt6 & Breeze Ayarlar">
-    <img src="../assets/screenshots/screenshot_settings_compressed.webp" alt="Qt6 & Breeze Ayarlar" width="280" />
+  <a href="media/screenshots/screenshot_settings_compressed.webp" title="Qt6 & Breeze Ayarlar">
+    <img src="media/screenshots/screenshot_settings_compressed.webp" alt="Qt6 & Breeze Ayarlar" width="280" />
   </a>
   <br>
-  <a href="../assets/screenshots/screenshot_history_compressed.webp" title="Dönüşüm Geçmişi ve Tasarruf Paneli">
-    <img src="../assets/screenshots/screenshot_history_compressed.webp" alt="Dönüşüm Geçmişi ve Tasarruf Paneli" width="280" />
+  <a href="media/screenshots/screenshot_history_compressed.webp" title="Dönüşüm Geçmişi ve Tasarruf Paneli">
+    <img src="media/screenshots/screenshot_history_compressed.webp" alt="Dönüşüm Geçmişi ve Tasarruf Paneli" width="280" />
   </a>
-  <a href="../assets/screenshots/screenshot_about_compressed.webp" title="KDE Geliştirici Hakkında Penceresi">
-    <img src="../assets/screenshots/screenshot_about_compressed.webp" alt="KDE Geliştirici Hakkında Penceresi" width="280" />
+  <a href="media/screenshots/screenshot_about_compressed.webp" title="KDE Geliştirici Hakkında Penceresi">
+    <img src="media/screenshots/screenshot_about_compressed.webp" alt="KDE Geliştirici Hakkında Penceresi" width="280" />
   </a>
 </p>
 
@@ -108,13 +108,13 @@ konvert
 
 Çevrimiçi dönüştürücüler, tek amaçlı Dolphin servis menüleri, yalnızca arayüz odaklı Converseen gibi araçlar veya kişisel `ffmpeg`/`magick` kabuk betikleri arasında bölünmek yerine tek bir tutarlı sağ tık ve CLI akışı isteyen Linux kullanıcıları için tasarlandı:
 
-* <img src="../assets/icons_readme/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Çevrimdışı ve Sıfır Telemetri:** Tüm dönüşümler %100 yerel donanımınızda çalışır; ağ erişimi yalnızca açıkça `--check-update` çalıştırdığınızda gerçekleşir.
-* <img src="../assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dört Dosya Yöneticisi, Tek Yapılandırma:** **KDE Dolphin** (isteğe bağlı yerel KF6 eklentisi dahil), **Cinnamon Nemo**, **XFCE Thunar** ve **GNOME Nautilus** için ortak sağ tık entegrasyonu.
-* <img src="../assets/icons_readme/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Varsayılan Olarak Paralel ve Atomik:** Rust + Rayon toplu işleme (`--jobs`), geçici `.part` atomik yazma, çakışma koruması (`_2`, `_3`), yalnızca Çöp Kutusu'na taşıyan `--delete-original` ve boşta sıfır arka plan servisi.
-* <img src="../assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Boyut Duyarlı Hedef Sıkıştırma:** İki geçişli H.264/AAC `.mp4` ve görsel sıkıştırma (`config.toml` üzerinden yapılandırılabilen `discord` profili — varsayılan `10MB` ve yükleme payı; 25 MiB `email_25mb` veya özel `--target-size`). `--skip-if-larger` varsayılan olarak açıktır: sıkıştırmalarda büyüyen çıktıları otomatik atlar, format dönüşümlerinde ise `general.larger_convert_policy` (`ask`/`keep`/`skip`) ilkesini uygular.
-* <img src="../assets/icons_readme/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Masaüstüne Yerel Deneyim:** Canlı D-Bus ilerleme bildirimleri, disk tasarrufu takibine sahip görsel geçmiş ve hafif Qt6 & Breeze ayarlar paneli (tek seferlik `--quick-convert` penceresi dahil).
+* <img src="media/icons_readme/konvert-shield.svg" width="16" height="16" align="absmiddle" /> **Çevrimdışı ve Sıfır Telemetri:** Tüm dönüşümler %100 yerel donanımınızda çalışır; ağ erişimi yalnızca açıkça `--check-update` çalıştırdığınızda gerçekleşir.
+* <img src="media/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dört Dosya Yöneticisi, Tek Yapılandırma:** **KDE Dolphin** (isteğe bağlı yerel KF6 eklentisi dahil), **Cinnamon Nemo**, **XFCE Thunar** ve **GNOME Nautilus** için ortak sağ tık entegrasyonu.
+* <img src="media/icons_readme/konvert-zap.svg" width="16" height="16" align="absmiddle" /> **Varsayılan Olarak Paralel ve Atomik:** Rust + Rayon toplu işleme (`--jobs`), geçici `.part` atomik yazma, çakışma koruması (`_2`, `_3`), yalnızca Çöp Kutusu'na taşıyan `--delete-original` ve boşta sıfır arka plan servisi.
+* <img src="media/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Boyut Duyarlı Hedef Sıkıştırma:** İki geçişli H.264/AAC `.mp4` ve görsel sıkıştırma (`config.toml` üzerinden yapılandırılabilen `discord` profili — varsayılan `10MB` ve yükleme payı; 25 MiB `email_25mb` veya özel `--target-size`). `--skip-if-larger` varsayılan olarak açıktır: sıkıştırmalarda büyüyen çıktıları otomatik atlar, format dönüşümlerinde ise `general.larger_convert_policy` (`ask`/`keep`/`skip`) ilkesini uygular.
+* <img src="media/icons_readme/konvert-monitor.svg" width="16" height="16" align="absmiddle" /> **Masaüstüne Yerel Deneyim:** Canlı D-Bus ilerleme bildirimleri, disk tasarrufu takibine sahip görsel geçmiş ve hafif Qt6 & Breeze ayarlar paneli (tek seferlik `--quick-convert` penceresi dahil).
 
-<img src="../assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Kapsamlı etkileşimli karşılaştırma ve detaylar için: [enesehs.dev/konvert](https://enesehs.dev/konvert).*
+<img src="media/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> *Kapsamlı etkileşimli karşılaştırma ve detaylar için: [enesehs.dev/konvert](https://enesehs.dev/konvert).*
 
 ---
 
@@ -122,11 +122,11 @@ konvert
 
 | Özellik | Açıklama |
 |---|---|
-| <img src="../assets/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Hazır Profiller ve Otomatik Metadata Temizleme** | Yerleşik profiller (`web`, `balanced`, `archive`, `lossless`) ve `config.toml` dosyasına kaydedilen özel profil yönetimi (`--save-profile <isim>`), ayrıca dönüşüm sırasında EXIF/GPS/kapsayıcı etiketlerini otomatik temizleyen `--auto-strip-metadata` (`general.auto_strip_metadata`). |
-| <img src="../assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Boru Hattı (`-`)** | Kabuk boru hatları (pipeline) için otomatik sihirli bayt format tespitiyle stdin/stdout akış desteği (özel `0600` geçici dosyada 512 MiB sınırına kadar arabellekleme). |
-| <img src="../assets/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dizinler Arası Kuyruk ve İzleme Modu** | Kalıcı `flock` korumalı toplu kuyruk (`--batch-add`, `--batch-remove`, `--batch-open`) ve isteğe bağlı ön plan klasör otomasyonu (`--watch <DİZİN>`). |
-| <img src="../assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Yerel UDF (UYAP) ve Belge Araçları** | Linux'ta UYAP `.udf` ve `.docx` dosyaları için yerel destek (saf Rust ile metin/tablo/HTML çıkarımı, LibreOffice ile `.pdf` dışa aktarımı), Ghostscript sıkıştırma ve PDF birleştirme/bölme/sıralama (`--merge-pdf`, `--split-pdf`, `--pdf-pages`). |
-| <img src="../assets/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Çok Dilli (i18n) Destek** | Komut satırı, `--doctor`, çekirdek hata mesajları, Qt6 Ayarlar arayüzü ve masaüstü sağ tık menüleri **9 dilde yerelleştirilmiştir (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA)**. |
+| <img src="media/icons_readme/konvert-compress.svg" width="16" height="16" align="absmiddle" /> **Hazır Profiller ve Otomatik Metadata Temizleme** | Yerleşik profiller (`web`, `balanced`, `archive`, `lossless`) ve `config.toml` dosyasına kaydedilen özel profil yönetimi (`--save-profile <isim>`), ayrıca dönüşüm sırasında EXIF/GPS/kapsayıcı etiketlerini otomatik temizleyen `--auto-strip-metadata` (`general.auto_strip_metadata`). |
+| <img src="media/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Unix Boru Hattı (`-`)** | Kabuk boru hatları (pipeline) için otomatik sihirli bayt format tespitiyle stdin/stdout akış desteği (özel `0600` geçici dosyada 512 MiB sınırına kadar arabellekleme). |
+| <img src="media/icons_readme/konvert-layers.svg" width="16" height="16" align="absmiddle" /> **Dizinler Arası Kuyruk ve İzleme Modu** | Kalıcı `flock` korumalı toplu kuyruk (`--batch-add`, `--batch-remove`, `--batch-open`) ve isteğe bağlı ön plan klasör otomasyonu (`--watch <DİZİN>`). |
+| <img src="media/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Yerel UDF (UYAP) ve Belge Araçları** | Linux'ta UYAP `.udf` ve `.docx` dosyaları için yerel destek (saf Rust ile metin/tablo/HTML çıkarımı, LibreOffice ile `.pdf` dışa aktarımı), Ghostscript sıkıştırma ve PDF birleştirme/bölme/sıralama (`--merge-pdf`, `--split-pdf`, `--pdf-pages`). |
+| <img src="media/icons_readme/konvert-globe.svg" width="16" height="16" align="absmiddle" /> **Çok Dilli (i18n) Destek** | Komut satırı, `--doctor`, çekirdek hata mesajları, Qt6 Ayarlar arayüzü ve masaüstü sağ tık menüleri **9 dilde yerelleştirilmiştir (`--lang <code>`: EN, TR, DE, FR, ES, IT, RU, ZH, JA)**. |
 
 ---
 
@@ -134,21 +134,21 @@ konvert
 
 | Kategori | Girdi Formatları | Hedef Formatlar | Motor Yetenekleri |
 |---|---|---|---|
-| <img src="../assets/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Fotoğraflar** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Otomatik Yönlendirme, EXIF Temizleme (`--strip-metadata` / `--auto-strip-metadata`), Döndürme (90°/180°/270°) & Çevirme, %50 ve 1080p Yeniden Boyutlandırma, Çoklu Görselden PDF, Potrace SVG Vektörleme, Çevrimdışı QR Kod Çözme |
-| <img src="../assets/icons_readme/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videolar** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1 (SVT-AV1), 3GP, GIF | Discord (yapılandırılabilir, varsayılan `10MB`), E-posta 25 MiB, Özel Hedef Boyutlandırma, Kayıpsız Metadata Temizleme, Kayıpsız Ses Kaldırma (`remove-audio`), Kare/Ses Ayıklama, İki Geçişli GIF |
-| <img src="../assets/icons_readme/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Müzik / Ses** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Yapılandırılabilir Bit Hızı (`128k` - `320k`), EBU R128 (`-16 LUFS`) Normalleştirme, Kayıpsız Metadata Temizleme, Dalga Formu Videoları (MP4) Üretimi |
-| <img src="../assets/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Belgeler** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Çoklu DPI Sayfa Çizimi (36-1200 DPI), Ghostscript Optimizasyonu, PDF Sayfa Bölme ve Sıralama (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Tablo, Metin ve HTML Çıkarımı |
-| <img src="../assets/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Altyazılar** | SRT, VTT | TXT, SRT, VTT | Saf Rust ile Altyazı Format Dönüşümü ve Temiz Düz Metin Çıkarımı (Sıra Numarası, Zaman Damgası ve Etiket Temizleme) |
+| <img src="media/icons_readme/konvert-image.svg" width="16" height="16" align="absmiddle" /> **Fotoğraflar** | PNG, JPG, JPEG, WebP, AVIF, JXL, SVG, BMP, ICO, TIFF, QOI, HEIC, HEIF, GIF | WebP, PNG, JPG, SVG, ICO, HEIC, BMP, AVIF, JXL, TIFF, QOI | EXIF Otomatik Yönlendirme, EXIF Temizleme (`--strip-metadata` / `--auto-strip-metadata`), Döndürme (90°/180°/270°) & Çevirme, %50 ve 1080p Yeniden Boyutlandırma, Çoklu Görselden PDF, Potrace SVG Vektörleme, Çevrimdışı QR Kod Çözme |
+| <img src="media/icons_readme/konvert-video.svg" width="16" height="16" align="absmiddle" /> **Videolar** | MP4, MKV, WebM, AVI, MOV, FLV, TS, WMV, M4V, 3GP, 3G2 | MP4, MKV, WebM, AV1 (SVT-AV1), 3GP, GIF | Discord (yapılandırılabilir, varsayılan `10MB`), E-posta 25 MiB, Özel Hedef Boyutlandırma, Kayıpsız Metadata Temizleme, Kayıpsız Ses Kaldırma (`remove-audio`), Kare/Ses Ayıklama, İki Geçişli GIF |
+| <img src="media/icons_readme/konvert-audio.svg" width="16" height="16" align="absmiddle" /> **Müzik / Ses** | MP3, WAV, FLAC, OGG, Opus, AAC, M4A, WMA, AIFF | MP3, WAV, FLAC, OGG, Opus, AAC, M4A | Yapılandırılabilir Bit Hızı (`128k` - `320k`), EBU R128 (`-16 LUFS`) Normalleştirme, Kayıpsız Metadata Temizleme, Dalga Formu Videoları (MP4) Üretimi |
+| <img src="media/icons_readme/konvert-document.svg" width="16" height="16" align="absmiddle" /> **Belgeler** | UDF (UYAP), DOCX, PDF | PDF, PNG, JPG, TXT, HTML | Çoklu DPI Sayfa Çizimi (36-1200 DPI), Ghostscript Optimizasyonu, PDF Sayfa Bölme ve Sıralama (`qpdf`/`pdfseparate`/`gs`), DOCX/UDF Tablo, Metin ve HTML Çıkarımı |
+| <img src="media/icons_readme/konvert-terminal.svg" width="16" height="16" align="absmiddle" /> **Altyazılar** | SRT, VTT | TXT, SRT, VTT | Saf Rust ile Altyazı Format Dönüşümü ve Temiz Düz Metin Çıkarımı (Sıra Numarası, Zaman Damgası ve Etiket Temizleme) |
 
 ---
 
 ## CLI Kullanımı
 
 <p align="center">
-  <img src="../assets/cli_demo.webp" alt="Konvert CLI Demosu" width="85%" />
+  <img src="media/cli_demo.webp" alt="Konvert CLI Demosu" width="85%" />
 </p>
 
-Temel örnekler (tüm bayraklar için `konvert --help` veya `man konvert` çalıştırın; kayıt betiği [`assets/demo.tape`](../assets/demo.tape)):
+Temel örnekler (tüm bayraklar için `konvert --help` veya `man konvert` çalıştırın; kayıt betiği [`docs/media/demo.tape`](media/demo.tape)):
 
 ```bash
 konvert -t webp -q 85 foto.png                       # Belirli kaliteyle görsel dönüştür
@@ -305,7 +305,7 @@ Konvert; JPEG kodlamayı (`image-rs`), `.srt`/`.vtt` altyazılarını, `.udf`/`.
 
 ## Performans ve Kıyaslama
 
-AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/benchmark.py`](../scripts/benchmark.py) ile ölçülmüştür (toplu sütunda `-j 8` açıkça verilmiştir; varsayılan `--jobs` değeri `4`'tür).
+AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/qa/benchmark.py`](../scripts/qa/benchmark.py) ile ölçülmüştür (toplu sütunda `-j 8` açıkça verilmiştir; varsayılan `--jobs` değeri `4`'tür).
 
 | İşlem | Kip / Ayar | Çıktı Boyutu | Disk Tasarrufu | Yalın Araç (Tek Dosya) | Konvert (Tek Dosya) | Konvert (Rayon `-j 8` ×50) |
 |---|---|---|---|---|---|---|
@@ -317,7 +317,7 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/ben
 - **Bellek İçi ve Alt Süreç Orkestrasyonu:** JPEG çıktıları harici süreç açmadan bellekte Rust `image-rs` (`JpegEncoder`) ile işlenir. WebP, JXL, video, ses ve belgelerde kabuk sarmalayıcı olmadan POSIX `exec` argüman dizileriyle yerel araçlar (`magick`, `cjxl`, `ffmpeg`, `gs`) çağrılır. 50 adet 4K PNG (`12.7 MiB`, `3840x2160`) üzerinde Rayon (`-j 8`), tek iş parçacıklı kodlayıcılarda ~6.2–6.5× hızlanma sağlar (`cjxl` dahili çoklu iş parçacığı kullanır).
 - **Düşük Bellek İzi:** Rust çekirdek süreci için ~24–28 MiB taban RSS (Electron/JVM yok). 4K video veya büyük PDF işlemlerindeki tepe bellek kullanımını FFmpeg ve Ghostscript alt süreçleri belirler.
 
-*Hız ölçümlerini yerel ortamınızda dilediğiniz an `python3 scripts/benchmark.py` ile tekrarlayabilirsiniz.*
+*Hız ölçümlerini yerel ortamınızda dilediğiniz an `python3 scripts/qa/benchmark.py` ile tekrarlayabilirsiniz.*
 
 ---
 
@@ -662,7 +662,7 @@ Bu proje **GNU Genel Kamu Lisansı v3.0 veya üstü (GPL-3.0-or-later)** ile lis
 
 <div align="center">
   <a href="https://enesehs.dev/konvert">
-    <img src="../assets/sign.webp" alt="Konvert" width="160" />
+    <img src="media/sign.webp" alt="Konvert" width="160" />
   </a>
   <br><br>
   <b>Geliştirici:</b> <a href="https://github.com/enesehs">enesehs</a> &bull;
