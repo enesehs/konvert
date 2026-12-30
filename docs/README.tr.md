@@ -613,13 +613,15 @@ Konvert, sıfır telemetri ve %100 çevrimdışı çalışma prensibiyle tasarla
 
 ## Yol Haritası
 
-Tamamlanan sürümler ve ayrıntılı sürüm notları (FFmpeg/ImageMagick girdi sertleştirmesi, `auto_strip_metadata`, etkileşimli `larger_convert_policy`, yapılandırılabilir `discord` hedefi, `--doctor` `libheif` kontrolü ve CI'da paketlenen `konvertfileitemaction.so` dahil) [`CHANGELOG.md`](../CHANGELOG.md) dosyasında tutulmaktadır.
+Tamamlanan sürümler ve ayrıntılı sürüm notları (`v0.6.3` dahil — FFmpeg/ImageMagick girdi sertleştirmesi, 9 dilde tam GUI paritesi, hibrit `avifenc` ve bellek içi BMP/ICO hızlı yolları, `toml_edit` yorum koruyan kayıt ve birleşik `integration/` masaüstü eklentileri) [`CHANGELOG.md`](../CHANGELOG.md) dosyasında tutulmaktadır.
 
 ### Planlanan (v0.7.0 ve Ekosistem)
-- [ ] **Tam GUI Yerelleştirmesi:** Qt6 Ayarlar arayüzü için `it`, `zh` ve `ja` çevirilerinin tamamlanması (tamamlanana kadar seçicide CLI-only olarak işaretlenmesi).
-- [ ] **Toplu Hazırlık ve Profil Düzenleyici:** `konvert-settings` içinde isteğe bağlı sürükle-bırak toplu hazırlık sekmesi ve özel profil düzenleyici (ayrıca `auto_strip_metadata`, `discord_target_size` ve `larger_convert_policy` GUI kontrolleri).
-- [ ] **PDF ve Donanım Kodlayıcı Geliştirmeleri:** Kayıpsız PDF sayfa döndürme/filigran araçları ve donanım hızlandırmalı `AV1` / `HEVC` profil iyileştirmeleri.
-- [ ] **Harici Mağaza Dağıtımı:** KDE Store (`store.kde.org`) ve Flathub yayınları.
+- [ ] **Zincirlenebilir Özel Profiller ve Profil Düzenleyici (`Presets 2.0`):** Çok adımlı iş akışlarını (ör. EXIF sil -> boyutlandır -> WebP -> orijinali Çöp Kutusu'na taşı) tek tıkla sağ-tık eylemi olarak çalıştırma, ayrıca `konvert-settings` içinde görsel profil düzenleyici ve sürükle-bırak toplu hazırlık sekmesi.
+- [ ] **Pano Dönüştürme ve Tiling-WM Drop Zone:** Wayland/X11 panosundaki ekran görüntülerini doğrudan sıkıştırma/dönüştürme veya QR çözme (`--from-clipboard`), ayrıca Hyprland, Sway ve Niri kullanıcıları için isteğe bağlı mini sürükle-bırak penceresi (`--drop-zone`) ve başlatıcı eklentileri (KRunner / Walker / Rofi).
+- [ ] **Kayıpsız Kırpma ve Genişletilmiş PDF Araçları:** Yeniden kodlamadan FFmpeg video/ses kesimi (`--trim baslangic..bitis`), `qpdf` ile PDF şifreleme/şifre çözme, kayıpsız PDF sayfa döndürme/filigran ve taranmış PDF'ler için isteğe bağlı çevrimdışı OCR (`ocrmypdf` / `tesseract`).
+- [ ] **NDJSON İlerleme Akışı ve Kural Tabanlı İzleme Modu:** Betikler ve harici arayüzler için makine okunabilir `--json` NDJSON ilerleme akışı ile alt klasör destekli (`--watch --recursive`) uzantı bazlı otomatik yönlendirme kuralları.
+- [ ] **GPU Oturum Havuzu ve Hızlı Önizleme:** Yüksek `-j` toplu işlerinde NVENC/VA-API eşzamanlı oturum sınırını gözeten otomatik havuz ve CPU yedeği, donanım `AV1` / `HEVC` profil iyileştirmeleri ve Hızlı Dönüştür penceresinde canlı boyut tahmini.
+- [ ] **Mağaza, Dağıtım Paketleri ve CI Kıyaslama Kapısı:** Flathub ve KDE Store (`store.kde.org`) yayını, NixOS Flake (`flake.nix`), Fedora COPR/OBS paketlemesi ve CI üzerinde otomatik performans regresyon kıyaslamaları ile `cargo-audit` / `cargo-deny` güvenlik kontrolleri.
 
 ---
 

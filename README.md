@@ -613,13 +613,15 @@ Konvert is engineered around a zero-telemetry, 100% offline security posture. Be
 
 ## Roadmap
 
-Completed releases and detailed release notes (including v0.6.1 hardening — FFmpeg/ImageMagick input sanitization, `auto_strip_metadata`, interactive `larger_convert_policy`, configurable `discord` target, `--doctor` `libheif` checks, and CI-bundled `konvertfileitemaction.so`) are tracked in [`CHANGELOG.md`](CHANGELOG.md).
+Completed releases and detailed release notes (through `v0.6.3` — including FFmpeg/ImageMagick input sanitization, 9-language GUI parity, hybrid `avifenc` / in-memory BMP & ICO fast paths, `toml_edit` comment-preserving saves, and unified `integration/` desktop plugins) are tracked in [`CHANGELOG.md`](CHANGELOG.md).
 
 ### Planned (v0.7.0 & Ecosystem)
-- [ ] **Complete GUI Localization:** Finish Qt6 Settings GUI translations for `it`, `zh`, and `ja` (and clearly label CLI-only selector options until complete).
-- [ ] **Batch Staging & Preset Editor:** Optional drag-and-drop batch staging tab and custom preset editor in `konvert-settings` (plus GUI controls for `auto_strip_metadata`, `discord_target_size`, and `larger_convert_policy`).
-- [ ] **PDF & Hardware Codec Enhancements:** Additional lossless PDF page rotation/watermark utilities and hardware-accelerated `AV1` / `HEVC` preset tuning.
-- [ ] **External Store Distribution:** Publish to KDE Store (`store.kde.org`) and Flathub.
+- [ ] **Chainable Custom Profiles & Preset Editor (`Presets 2.0`):** Multi-step pipelines (e.g. strip EXIF -> resize -> WebP -> Trash original) exposed as one-click context menu actions, plus a visual preset editor and drag-and-drop batch staging tab in `konvert-settings`.
+- [ ] **Clipboard Conversion & Tiling-WM Drop Zone:** Convert/compress screenshots or decode QR codes directly from the Wayland/X11 clipboard (`--from-clipboard`), plus an optional floating drop-zone widget (`--drop-zone`) and launcher integrations (KRunner / Walker / Rofi) for Hyprland, Sway, and Niri workflows.
+- [ ] **Lossless Trimming & Expanded PDF Tools:** Zero-reencode FFmpeg video/audio trimming (`--trim start..end`), PDF encryption/decryption (`qpdf`), lossless PDF page rotation/watermarking, and optional offline OCR (`ocrmypdf` / `tesseract`) for scanned PDFs.
+- [ ] **NDJSON Progress Stream & Rule-Based Watch Mode:** Machine-readable `--json` NDJSON progress/event output for scripts and external UIs, plus recursive folder watching (`--watch --recursive`) with per-extension routing rules.
+- [ ] **GPU Session-Aware Scheduling & Quick Preview:** Automatic NVENC/VA-API concurrent session pooling with CPU fallback under high `-j` batch loads, hardware `AV1` / `HEVC` preset tuning, and live before/after size estimation in Quick Convert.
+- [ ] **Store & Distro Distribution + CI Benchmarks:** Official Flathub and KDE Store (`store.kde.org`) publishing, NixOS Flake (`flake.nix`), Fedora COPR/OBS packaging, and automated CI performance regression benchmarks with `cargo-audit` / `cargo-deny` gates.
 
 ---
 
