@@ -134,6 +134,20 @@ export interface Translations {
       tag: string;
     }>;
     specs: [string, string, string];
+    comparisonTable: {
+      title: string;
+      subtitle: string;
+      colFeature: string;
+      colKonvert: string;
+      colOnline: string;
+      colCli: string;
+      rows: Array<{
+        feature: string;
+        konvert: string;
+        online: string;
+        cli: string;
+      }>;
+    };
   };
   formats: {
     badge: string;
@@ -200,6 +214,8 @@ export interface Translations {
     title: string;
     subtitle: string;
     copyHint: string;
+    searchPlaceholder: string;
+    noResults: string;
     footnote: string;
     categories: {
       images: string;

@@ -19,12 +19,12 @@ export function Faq() {
         <Reveal>
           <div className="max-w-[720px]">
             <p className="font-mono text-[11px] font-semibold tracking-widest text-brand-strong uppercase">
-              06 / {t.faq.badge}
+              07 / {t.faq.badge}
             </p>
             <h2 className="mt-3 font-heading font-heading-expanded text-[1.95rem] font-bold tracking-tight text-foreground sm:text-[2.35rem]">
               {t.faq.title}
             </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground sm:text-base">
+            <p className="mt-3 font-sans text-[15.5px] leading-relaxed text-muted-foreground">
               {t.faq.subtitle}
             </p>
           </div>
@@ -41,15 +41,15 @@ export function Faq() {
                 value={`faq-${i}`}
                 className="border-b border-border"
               >
-                <AccordionTrigger className="py-4 text-left font-mono text-[14px] font-semibold text-foreground hover:text-brand-strong transition-colors hover:no-underline [&>svg]:text-muted-foreground">
+                <AccordionTrigger className="py-4 text-left font-sans text-[15px] font-semibold text-foreground hover:text-brand-strong transition-colors hover:no-underline [&>svg]:text-muted-foreground">
                   <span className="flex items-baseline gap-3">
-                    <span className="font-mono text-[11px] font-normal text-brand-strong">
+                    <span className="font-mono text-[11.5px] font-medium text-brand-strong">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span>{item.q}</span>
                   </span>
                 </AccordionTrigger>
-                <AccordionContent className="pb-4 pl-7 text-[13.5px] leading-relaxed text-muted-foreground font-sans">
+                <AccordionContent className="pb-4 pl-8 text-[14.5px] leading-[1.7] text-muted-foreground font-sans">
                   {item.a}
                 </AccordionContent>
               </AccordionItem>

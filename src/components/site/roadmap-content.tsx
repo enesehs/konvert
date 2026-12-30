@@ -129,18 +129,18 @@ export function RoadmapContent() {
                     {milestone.items.map((item) => (
                       <div
                         key={item.title}
-                        className="flex flex-col justify-between rounded-[2px] border border-border bg-background/60 p-4"
+                        className="flex flex-col justify-between rounded-[5px] border border-border bg-background/70 p-4"
                       >
                         <div>
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-mono text-[12.5px] font-semibold text-foreground">
+                            <h3 className="font-sans text-[14px] font-semibold text-foreground">
                               {item.title}
                             </h3>
-                            <span className="shrink-0 rounded-[2px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-brand-strong">
+                            <span className="shrink-0 rounded-[3px] border border-border bg-muted px-2 py-0.5 font-mono text-[10.5px] text-brand-strong">
                               {item.tag}
                             </span>
                           </div>
-                          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+                          <p className="mt-2 font-sans text-[13.5px] leading-relaxed text-muted-foreground">
                             {item.desc}
                           </p>
                         </div>

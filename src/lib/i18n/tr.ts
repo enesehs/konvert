@@ -181,6 +181,52 @@ export const tr: Translations = {
       "ÇEVRİMDIŞI DÖNÜŞÜM · SIFIR TELEMETRİ · AIR-GAP UYUMLU",
       "GPL-3.0-or-later · BAĞIMSIZ DENETLENEBİLİR DERLEME",
     ],
+    comparisonTable: {
+      title: "Konvert vs. CloudConvert / Convertio vs. Manuel CLI",
+      subtitle: "Reklam dolu web dönüştürücülerini ve tekrarlayan terminal komutlarını tek yerel Linux iş akışıyla değiştirir.",
+      colFeature: "Özellik",
+      colKonvert: "Konvert (v0.6.3)",
+      colOnline: "Web Dönüştürücüler",
+      colCli: "Manuel FFmpeg / Magick",
+      rows: [
+        {
+          feature: "Gizlilik ve Çevrimdışı Çalışma",
+          konvert: "%100 yerel, sıfır yükleme, sıfır telemetri",
+          online: "Dosyalar uzak sunuculara yüklenir",
+          cli: "%100 yerel",
+        },
+        {
+          feature: "Sağ Tık Masaüstü Menüleri",
+          konvert: "Dolphin (KF6), Nautilus, Nemo, Thunar",
+          online: "Yok (tarayıcı sekmesi gerekir)",
+          cli: "Yok (yalnızca terminal)",
+        },
+        {
+          feature: "Dosya Boyutu ve Günlük Sınır",
+          konvert: "Sınırsız (yalnızca yerel disk)",
+          online: "50 MB kota, sıra ve ödeme duvarı",
+          cli: "Sınırsız",
+        },
+        {
+          feature: "Discord / E-posta 2-Pass Boyutlama",
+          konvert: "Yerleşik tek tık (10 MB / 25 MB / özel)",
+          online: "Elle ayar veya ücretli plan",
+          cli: "Elle 2-pass betik yazımı",
+        },
+        {
+          feature: "Çok Çekirdek Toplu İş & AVIF Hızı",
+          konvert: "Rayon çekirdek bütçesi · 77ms 1080p AVIF",
+          online: "Paylaşımlı sunucu kuyruğu",
+          cli: "Manuel xargs / GNU parallel",
+        },
+        {
+          feature: "Boşta Sistem Kaynağı",
+          konvert: "0 MB RAM (yalnızca işlem anında çalışır)",
+          online: "Tarayıcı sekmesi + reklam yükü",
+          cli: "0 MB RAM",
+        },
+      ],
+    },
   },
   formats: {
     badge: "DESTEKLENEN FORMATLAR VE MOTORLAR",
@@ -372,6 +418,8 @@ export const tr: Translations = {
     subtitle:
       "Komutu kopyalamak için herhangi bir dönüşüm çiftine tıklayın — veya aynı işlemi doğrudan Dolphin, Nautilus, Nemo ya da Thunar sağ tık menüsünden çalıştırın.",
     copyHint: "Komutu kopyalamak için tıkla",
+    searchPlaceholder: "Dönüşüm ara (heic, udf, discord, mkv, pdf)…",
+    noResults: "Eşleşen dönüşüm bulunamadı — avif, webp, mp4, flac veya udf gibi başka bir format deneyin.",
     footnote:
       "CloudConvert, Convertio ve Smallpdf için gizlilik odaklı çevrimdışı alternatif — sıfır yükleme, sıfır boyut sınırı.",
     categories: {

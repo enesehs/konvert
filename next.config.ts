@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   reactStrictMode: true,
+  agentRules: false,
   allowedDevOrigins: ["localhost", "127.0.0.1", "192.168.128.12", "192.168.*"],
 };
 

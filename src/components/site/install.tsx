@@ -60,12 +60,12 @@ export function Install() {
         <Reveal>
           <div className="max-w-[720px]">
             <p className="font-mono text-[11px] font-semibold tracking-widest text-brand-strong uppercase">
-              05 / {t.install.badge}
+              06 / {t.install.badge}
             </p>
             <h2 className="mt-3 font-heading font-heading-expanded text-[1.95rem] font-bold tracking-tight text-foreground sm:text-[2.35rem]">
               {t.install.title}
             </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground sm:text-base">
+            <p className="mt-3 font-sans text-[15.5px] leading-relaxed text-muted-foreground">
               {t.install.subtitle}
             </p>
           </div>
@@ -73,12 +73,12 @@ export function Install() {
         <div className="mt-10">
           <Tabs defaultValue="script" className="w-full">
             <Reveal delay={0.05}>
-              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-[2px] border border-border bg-muted/40 p-1">
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-[5px] border border-border bg-muted/50 p-1">
                 {tabs.map((tab) => (
                   <TabsTrigger
                     key={tab.key}
                     value={tab.key}
-                    className="flex items-center gap-1.5 rounded-[2px] px-3.5 py-1.5 font-mono text-[12px] font-medium transition-colors data-[state=active]:bg-brand data-[state=active]:text-primary-foreground"
+                    className="flex items-center gap-1.5 rounded-[4px] px-3.5 py-1.5 font-sans text-[13px] font-medium transition-colors data-[state=active]:bg-brand data-[state=active]:text-white"
                   >
                     <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{tab.label}</span>
@@ -127,8 +127,8 @@ export function Install() {
                       </pre>
                     </div>
                     {caption && (
-                      <div className="flex items-center gap-2 border-t border-border bg-slate-200/40 dark:bg-black/20 px-3.5 py-2 font-mono text-[11px] text-slate-600 dark:text-muted-foreground">
-                        <ShieldCheck className="h-3.5 w-3.5 text-brand shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-2 border-t border-border bg-slate-200/40 dark:bg-black/25 px-4 py-2.5 font-sans text-[13px] text-slate-700 dark:text-slate-300">
+                        <ShieldCheck className="h-4 w-4 text-brand-strong shrink-0" aria-hidden="true" />
                         <span>{caption}</span>
                       </div>
                     )}
@@ -139,40 +139,40 @@ export function Install() {
           </Tabs>
         </div>
         <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="flex flex-col justify-between rounded-[2px] border border-border bg-card p-5">
+          <div className="surface-card flex flex-col justify-between rounded-[6px] p-6">
             <div>
               <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-brand-strong uppercase">
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.install.integrationTitle}</span>
               </div>
-              <p className="mt-2 font-mono text-[12.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-2 font-sans text-[14px] leading-relaxed text-muted-foreground">
                 {t.install.integrationDesc}
               </p>
             </div>
 
-            <div className="mt-4 flex items-center justify-between rounded-[2px] border border-border bg-slate-100 text-slate-900 dark:bg-[#0d131a] dark:text-[#ccd6df] px-3 py-2 font-mono text-[12px] transition-colors">
+            <div className="mt-4 flex items-center justify-between rounded-[4px] border border-border bg-slate-100 text-slate-900 dark:bg-[#0c121c] dark:text-[#e2e8f0] px-3.5 py-2.5 font-mono text-[12.5px] transition-colors">
               <code>{t.install.integrationCmd}</code>
               <button
                 type="button"
                 onClick={() => copyText(t.install.integrationCmd, "integrate")}
                 aria-label={t.install.copyIntegrationAria}
-                className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 {copiedKey === "integrate" ? (
-                  <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                  <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
                 ) : (
-                  <Copy className="h-3 w-3" aria-hidden="true" />
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
               </button>
             </div>
           </div>
-          <div className="flex flex-col justify-between rounded-[2px] border border-border bg-card p-5">
+          <div className="surface-card flex flex-col justify-between rounded-[6px] p-6">
             <div>
               <div className="flex items-center justify-between font-mono text-[11px] font-semibold text-muted-foreground uppercase">
                 <span>{t.install.sourceContribTitle}</span>
-                <span>{t.install.licenseTag}</span>
+                <span className="rounded-[3px] bg-muted px-2 py-0.5 text-foreground">{t.install.licenseTag}</span>
               </div>
-              <p className="mt-2 font-mono text-[12.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-2 font-sans text-[14px] leading-relaxed text-muted-foreground">
                 {t.install.sourceContribDesc}
               </p>
             </div>
@@ -182,7 +182,7 @@ export function Install() {
                 href="https://github.com/enesehs/konvert"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-[2px] border border-border bg-muted/60 px-4 py-2 font-mono text-[12px] font-medium text-foreground hover:bg-muted transition-colors"
+                className="inline-flex items-center gap-2 rounded-[4px] border border-border bg-muted/60 px-4 py-2 font-sans text-[13px] font-medium text-foreground hover:bg-muted transition-colors"
               >
                 <span>{t.install.viewRepo}</span>
                 <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />

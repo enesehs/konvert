@@ -38,23 +38,23 @@ export function Formats() {
     {
       id: "image",
       icon: FileImage,
-      engineTitle: "image-rs, ImageMagick, libjxl & rqrr",
+      engineTitle: "image-rs, avifenc, ImageMagick, libjxl & rqrr",
       engineDetails: t.formats.engineDetails.image,
       conversions: [
-        { from: "PNG", to: "JXL", engine: "cjxl (libjxl)", speed: "~24ms", param: t.formats.params.jxlNextGen },
-        { from: "JPG", to: "JXL", engine: "cjxl (libjxl)", speed: "~20ms", param: t.formats.params.jxlLossless },
-        { from: "JXL", to: "PNG", engine: "djxl / image-rs", speed: "~18ms", param: t.formats.params.losslessRgba },
-        { from: "JXL", to: "JPG", engine: "djxl / image-rs", speed: "~19ms", param: t.formats.params.exifStrip },
-        { from: "WEBP", to: "PNG", engine: "image-rs", speed: "~14ms", param: t.formats.params.losslessRgba },
-        { from: "PNG", to: "WEBP", engine: "ImageMagick", speed: "~22ms", param: t.formats.params.webOptimize },
-        { from: "JPG", to: "WEBP", engine: "ImageMagick", speed: "~18ms", param: t.formats.params.saving60 },
-        { from: "PNG", to: "JPG", engine: "image-rs JpegEncoder", speed: "~16ms", param: t.formats.params.exifStrip },
-        { from: "SVG", to: "PNG", engine: "ImageMagick / rsvg-convert", speed: "~15ms", param: t.formats.params.dpiRender },
-        { from: "HEIC", to: "JPG", engine: "ImageMagick (libheif)", speed: "~45ms", param: t.formats.params.appleDecode },
-        { from: "AVIF", to: "PNG", engine: "ImageMagick / image-rs", speed: "~38ms", param: t.formats.params.hdrDecode },
-        { from: "GIF", to: "WEBP", engine: "ImageMagick", speed: "~32ms", param: t.formats.params.animatedFrames },
-        { from: "ICO", to: "PNG", engine: "image-rs", speed: "~6ms", param: t.formats.params.extractMultiRes },
-        { from: "QR", to: "TXT", engine: "rqrr (Pure Rust)", speed: "~8ms", param: t.formats.params.qrDecodeOffline },
+        { from: "PNG", to: "AVIF", engine: "avifenc (-j threaded)", speed: "77ms (26.9×)", param: t.formats.params.hdrDecode },
+        { from: "PNG", to: "BMP", engine: "image-rs (in-memory)", speed: "20ms", param: t.formats.params.losslessRgba },
+        { from: "PNG", to: "ICO", engine: "image-rs (in-memory)", speed: "22ms", param: t.formats.params.extractMultiRes },
+        { from: "PNG", to: "JPG", engine: "image-rs JpegEncoder", speed: "43ms", param: t.formats.params.exifStrip },
+        { from: "PNG", to: "JXL", engine: "cjxl (libjxl)", speed: "64ms/img", param: t.formats.params.jxlNextGen },
+        { from: "PNG", to: "WEBP", engine: "cwebp -mt / libwebp", speed: "89ms", param: t.formats.params.webOptimize },
+        { from: "JPG", to: "JXL", engine: "cjxl (libjxl)", speed: "64ms/img", param: t.formats.params.jxlLossless },
+        { from: "WEBP", to: "PNG", engine: "image-rs", speed: "~28ms", param: t.formats.params.losslessRgba },
+        { from: "JPG", to: "WEBP", engine: "cwebp / libwebp", speed: "~75ms", param: t.formats.params.saving60 },
+        { from: "SVG", to: "PNG", engine: "ImageMagick / rsvg-convert", speed: "~35ms", param: t.formats.params.dpiRender },
+        { from: "HEIC", to: "JPG", engine: "ImageMagick (libheif)", speed: "~65ms", param: t.formats.params.appleDecode },
+        { from: "GIF", to: "WEBP", engine: "ImageMagick", speed: "~55ms", param: t.formats.params.animatedFrames },
+        { from: "JXL", to: "PNG", engine: "djxl / image-rs", speed: "~40ms", param: t.formats.params.losslessRgba },
+        { from: "QR", to: "TXT", engine: "rqrr (Pure Rust)", speed: "~6ms", param: t.formats.params.qrDecodeOffline },
       ],
     },
     {
@@ -137,14 +137,14 @@ export function Formats() {
         <div className="mt-10">
           <Tabs defaultValue="image" className="w-full">
             <Reveal delay={0.05}>
-              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-[2px] border border-border bg-muted/40 p-1">
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-[5px] border border-border bg-muted/50 p-1">
                 {categories.map((cat) => {
                   const Icon = cat.icon;
                   return (
                     <TabsTrigger
                       key={cat.id}
                       value={cat.id}
-                      className="flex items-center gap-2 rounded-[2px] px-3.5 py-1.5 font-mono text-[12px] font-medium transition-colors data-[state=active]:bg-brand data-[state=active]:text-primary-foreground"
+                      className="flex items-center gap-2 rounded-[4px] px-3.5 py-1.5 font-sans text-[13px] font-medium transition-colors data-[state=active]:bg-brand data-[state=active]:text-white"
                     >
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.formats.tabs[cat.id]}</span>
@@ -156,29 +156,29 @@ export function Formats() {
 
             {categories.map((cat) => (
               <TabsContent key={cat.id} value={cat.id} className="mt-5 focus-visible:outline-none">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-border bg-muted/40 px-3.5 py-2.5 font-mono text-[11.5px]">
-                  <div className="flex items-center gap-2 text-foreground font-semibold">
-                    <Cpu className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[5px] border border-border bg-muted/50 px-4 py-3 text-[13px]">
+                  <div className="flex items-center gap-2 font-mono text-[12px] text-foreground font-semibold">
+                    <Cpu className="h-3.5 w-3.5 text-brand-strong shrink-0" aria-hidden="true" />
                     <span>{t.formats.engineTag}: {cat.engineTitle}</span>
                   </div>
-                  <span className="text-muted-foreground">
+                  <span className="font-sans text-[13px] text-muted-foreground">
                     {cat.engineDetails}
                   </span>
                 </div>
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-2">
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-2.5">
                   {cat.conversions.map((conv) => (
                     <div
                       key={`${conv.from}-${conv.to}`}
-                      className="flex items-center justify-between border border-border bg-card px-3.5 py-2.5 font-mono text-[12px] transition-colors hover:border-brand"
+                      className="surface-card flex items-center justify-between gap-2 rounded-[5px] px-4 py-3"
                     >
-                      <div className="flex items-center gap-2 font-semibold">
+                      <div className="flex items-center gap-2 font-mono text-[12.5px] font-semibold">
                         <span className="text-foreground">{conv.from}</span>
-                        <ArrowRight className="h-3 w-3 text-brand" aria-hidden="true" />
+                        <ArrowRight className="h-3 w-3 text-brand-strong" aria-hidden="true" />
                         <span className="text-brand-strong">{conv.to}</span>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                        <span>{conv.param}</span>
-                        <span className="rounded-[2px] border border-border bg-muted px-1.5 py-0.5 text-[10px] text-foreground/80 font-mono">
+                      <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
+                        <span className="font-sans">{conv.param}</span>
+                        <span className="shrink-0 rounded-[3px] border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-medium text-foreground">
                           {conv.speed}
                         </span>
                       </div>
@@ -203,19 +203,19 @@ export function Formats() {
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {t.formats.profiles.map((profile) => (
-              <div key={profile.name} className="flex flex-col justify-between rounded-[2px] border border-border bg-card p-5">
+              <div key={profile.name} className="surface-card flex flex-col justify-between rounded-[6px] p-5">
                 <div>
                   <span className="font-mono text-[10.5px] font-semibold text-brand-strong uppercase tracking-wider">
                     {profile.label}
                   </span>
-                  <h3 className="mt-2 font-heading font-heading-expanded text-[15px] font-bold text-foreground">
+                  <h3 className="mt-2 font-sans text-[15.5px] font-semibold text-foreground">
                     {profile.name}
                   </h3>
-                  <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+                  <p className="mt-2 font-sans text-[13.5px] leading-relaxed text-muted-foreground">
                     {profile.desc}
                   </p>
                 </div>
-                <div className="mt-4 border-t border-border pt-2 font-mono text-[10px] text-muted-foreground/60">
+                <div className="mt-4 border-t border-border pt-2.5 font-mono text-[10.5px] text-muted-foreground">
                   {t.formats.defaultRayon}
                 </div>
               </div>
@@ -229,22 +229,22 @@ export function Formats() {
               <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
               {t.formats.capabilitiesTitle}
             </span>
-            <span className="text-muted-foreground/70 font-normal">
+            <span className="text-muted-foreground font-normal">
               {t.formats.capabilitiesTag}
             </span>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {t.formats.capabilities.map((cap) => (
-              <div key={cap.name} className="flex flex-col justify-between rounded-[2px] border border-border bg-card p-5">
+              <div key={cap.name} className="surface-card flex flex-col justify-between rounded-[6px] p-5">
                 <div>
-                  <span className="inline-block rounded-[2px] border border-border bg-muted px-2 py-0.5 font-mono text-[10.5px] font-semibold text-brand-strong">
+                  <span className="inline-block rounded-[3px] border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-strong">
                     {cap.flag}
                   </span>
-                  <h3 className="mt-2.5 font-heading font-heading-expanded text-[15px] font-bold text-foreground">
+                  <h3 className="mt-2.5 font-sans text-[15.5px] font-semibold text-foreground">
                     {cap.name}
                   </h3>
-                  <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+                  <p className="mt-2 font-sans text-[13.5px] leading-relaxed text-muted-foreground">
                     {cap.desc}
                   </p>
                 </div>

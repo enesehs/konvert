@@ -180,6 +180,52 @@ export const en: Translations = {
       "OFFLINE CONVERSIONS · ZERO TELEMETRY · AIR-GAP READY",
       "GPL-3.0-or-later · INDEPENDENTLY AUDITABLE BUILD",
     ],
+    comparisonTable: {
+      title: "Konvert vs. CloudConvert / Convertio vs. Manual CLI",
+      subtitle: "Built to replace ad-filled web converters and repetitive shell commands with one native Linux workflow.",
+      colFeature: "Capability",
+      colKonvert: "Konvert (v0.6.3)",
+      colOnline: "Web Converters",
+      colCli: "Manual FFmpeg / Magick",
+      rows: [
+        {
+          feature: "Privacy & Offline Execution",
+          konvert: "100% local, zero uploads, zero telemetry",
+          online: "Files uploaded to third-party servers",
+          cli: "100% local",
+        },
+        {
+          feature: "Right-Click Desktop Menus",
+          konvert: "Dolphin (KF6), Nautilus, Nemo, Thunar",
+          online: "None (browser upload tab)",
+          cli: "None (terminal only)",
+        },
+        {
+          feature: "File Size & Daily Limits",
+          konvert: "Unlimited (local disk only)",
+          online: "50 MB caps, queues & paywalls",
+          cli: "Unlimited",
+        },
+        {
+          feature: "Discord / Email 2-Pass Sizing",
+          konvert: "Built-in 1-click (10 MB / 25 MB / custom)",
+          online: "Manual or paid tiers",
+          cli: "Hand-written 2-pass scripts",
+        },
+        {
+          feature: "Multi-Core Batch & AVIF Speed",
+          konvert: "Rayon thread budgets · 77ms 1080p AVIF",
+          online: "Shared server queues",
+          cli: "Manual xargs / GNU parallel",
+        },
+        {
+          feature: "Idle Resource Footprint",
+          konvert: "0 MB RAM (spawns on demand)",
+          online: "Browser tab memory + ads",
+          cli: "0 MB RAM",
+        },
+      ],
+    },
   },
   formats: {
     badge: "SUPPORTED FORMATS & ENGINES",
@@ -371,6 +417,8 @@ export const en: Translations = {
     subtitle:
       "Click any conversion pair to copy its CLI command — or trigger the exact same action directly from your right-click menu in Dolphin, Nautilus, Nemo, or Thunar.",
     copyHint: "Click to copy command",
+    searchPlaceholder: "Filter conversions (heic, udf, discord, mkv, pdf)…",
+    noResults: "No matching conversion found — try another format like avif, webp, mp4, flac, or udf.",
     footnote:
       "Private offline alternative to CloudConvert, Convertio, and Smallpdf — zero uploads, zero file size paywalls.",
     categories: {

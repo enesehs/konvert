@@ -99,12 +99,64 @@ function useKonvertVersion() {
   return version;
 }
 
+function useGitHubStars() {
+  const [stars, setStars] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    let cachedCount: number | null = null;
+    try {
+      const cached = sessionStorage.getItem("konvert_gh_stars");
+      if (cached) {
+        const parsed = Number(cached);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          cachedCount = parsed;
+        }
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+
+    const load =
+      cachedCount !== null
+        ? Promise.resolve(cachedCount)
+        : fetch("https://api.github.com/repos/enesehs/konvert")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data: { stargazers_count?: unknown } | null) => {
+              if (data && typeof data.stargazers_count === "number" && data.stargazers_count > 0) {
+                try {
+                  sessionStorage.setItem("konvert_gh_stars", String(data.stargazers_count));
+                } catch {
+                  // Ignore storage errors
+                }
+                return data.stargazers_count;
+              }
+              return null;
+            });
+
+    load
+      .then((count) => {
+        if (active && count !== null) {
+          setStars(count);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return stars;
+}
+
 export function SiteHeader() {
   const { t, locale, setLocale } = useI18n();
   const pathname = usePathname();
   const [scrolled, setScrolled] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const version = useKonvertVersion();
+  const stars = useGitHubStars();
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -148,17 +200,17 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav aria-label={t.nav.mainNavAria} className="hidden items-center gap-0.5 lg:flex">
+        <nav aria-label={t.nav.mainNavAria} className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={item.active ? "page" : undefined}
               className={cn(
-                "px-2.5 py-1 font-mono text-[12px] whitespace-nowrap transition-colors",
+                "rounded-[4px] px-2.5 py-1.5 font-sans text-[13px] whitespace-nowrap transition-colors",
                 item.active
-                  ? "text-brand-strong font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "text-brand-strong font-semibold bg-brand/10"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
               )}
             >
               {item.label}
@@ -176,10 +228,15 @@ export function SiteHeader() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t.nav.starProject}
-            className="hidden h-7 items-center gap-1.5 border border-border bg-card px-2.5 font-mono text-[11.5px] font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
+            className="hidden h-7 items-center gap-1.5 rounded-[4px] border border-border bg-card px-2.5 font-sans text-[12px] font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
           >
-            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500/20" aria-hidden="true" />
+            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500/25" aria-hidden="true" />
             <span>{t.nav.starProject}</span>
+            {stars !== null && (
+              <span className="ml-0.5 rounded-[3px] bg-muted px-1.5 py-0.2 font-mono text-[10.5px] font-semibold text-foreground tabular-nums">
+                {stars.toLocaleString()}
+              </span>
+            )}
           </a>
 
           <a
@@ -187,9 +244,9 @@ export function SiteHeader() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t.nav.supportProject}
-            className="hidden h-7 items-center gap-1.5 border border-border bg-card px-2.5 font-mono text-[11.5px] font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
+            className="hidden h-7 items-center gap-1.5 rounded-[4px] border border-border bg-card px-2.5 font-sans text-[12px] font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex"
           >
-            <Heart className="h-3.5 w-3.5 text-pink-500 fill-pink-500/20" aria-hidden="true" />
+            <Heart className="h-3.5 w-3.5 text-pink-500 fill-pink-500/25" aria-hidden="true" />
             <span>{t.nav.supportProject}</span>
           </a>
 

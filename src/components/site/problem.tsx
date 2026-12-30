@@ -91,18 +91,18 @@ function RightClickEmulation() {
               )}
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-rose-500/30 bg-rose-500/10 text-rose-500">
+                <div className="flex h-8 w-8 items-center justify-center rounded-[4px] border border-rose-500/30 bg-rose-500/10 text-rose-500">
                   <FileImage className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 text-[12.5px] font-semibold text-foreground">
                     <span>screenshot-01.png</span>
-                    <span className="rounded-[2px] border border-rose-500/30 bg-rose-500/15 px-1 py-0.2 text-[9.5px] font-bold text-rose-600 dark:text-rose-400 uppercase">
+                    <span className="rounded-[3px] border border-rose-500/30 bg-rose-500/15 px-1.5 py-0.2 text-[9.5px] font-bold text-rose-600 dark:text-rose-400 uppercase">
                       {t.workflow.sourceTag}
                     </span>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    33 MB · PNG Image (2560x1440)
+                    2.8 MiB · PNG Image (1920×1080)
                   </div>
                 </div>
               </div>
@@ -116,22 +116,22 @@ function RightClickEmulation() {
             </div>
 
             {isDone && (
-              <div className="animate-in fade-in slide-in-from-top-3 duration-300 flex h-[58px] items-center justify-between rounded-[2px] border border-emerald-500/50 bg-emerald-500/10 px-3.5 shadow-xs">
+              <div className="animate-in fade-in slide-in-from-top-3 duration-300 flex h-[58px] items-center justify-between rounded-[4px] border border-emerald-500/50 bg-emerald-500/10 px-3.5 shadow-xs">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-emerald-500/40 bg-emerald-500/20 text-emerald-500">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-[4px] border border-emerald-500/40 bg-emerald-500/20 text-emerald-500">
                     <FileImage className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2 text-[12.5px] font-semibold text-foreground">
-                      <span className="text-emerald-600 dark:text-emerald-400">screenshot-01.jxl</span>
-                      <span className="rounded-[2px] border border-emerald-500/40 bg-emerald-500/20 px-1.5 py-0.2 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="text-emerald-600 dark:text-emerald-400">screenshot-01.avif</span>
+                      <span className="rounded-[3px] border border-emerald-500/40 bg-emerald-500/20 px-1.5 py-0.2 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400">
                         {t.workflow.newTag}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] text-emerald-600/80 dark:text-emerald-400/80">
-                      <span className="font-bold">26 MB</span>
+                    <div className="flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
+                      <span className="font-bold">380 KiB</span>
                       <span>·</span>
-                      <span>JPEG XL (2560x1440)</span>
+                      <span>AVIF · avifenc (1920×1080)</span>
                     </div>
                   </div>
                 </div>
@@ -164,35 +164,33 @@ function RightClickEmulation() {
                 <ChevronRight className="h-3 w-3" aria-hidden="true" />
 
                 {showSubMenu && (
-                  <div className="animate-in fade-in zoom-in-95 duration-150 absolute left-[calc(100%-2px)] top-0 z-30 w-[140px] rounded-[2px] border border-border bg-card p-1 text-[11px] text-foreground shadow-2xl">
+                  <div className="animate-in fade-in zoom-in-95 duration-150 absolute left-[calc(100%-2px)] top-0 z-30 w-[140px] rounded-[4px] border border-border bg-card p-1 text-[11px] text-foreground shadow-2xl">
                     <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
                       <span>PNG</span>
-                      <span className="text-[10px] opacity-70">.png</span>
+                      <span className="text-[10px]">.png</span>
                     </div>
                     <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
                       <span>JPG</span>
-                      <span className="text-[10px] opacity-70">.jpg</span>
+                      <span className="text-[10px]">.jpg</span>
                     </div>
-
+                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
+                      <span>JXL</span>
+                      <span className="text-[10px]">.jxl</span>
+                    </div>
+                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
+                      <span>WEBP</span>
+                      <span className="text-[10px]">.webp</span>
+                    </div>
                     <div
                       className={cn(
-                        "flex h-[26px] items-center justify-between px-2 transition-colors",
+                        "flex h-[26px] items-center justify-between rounded-[3px] px-2 transition-colors",
                         step === 3
-                          ? "bg-brand text-primary-foreground font-bold shadow-xs"
+                          ? "bg-brand text-white font-bold shadow-xs"
                           : "bg-muted font-semibold text-brand-strong"
                       )}
                     >
-                      <span>JXL</span>
-                      <span className="text-[10px] font-mono">.jxl</span>
-                    </div>
-
-                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
-                      <span>WEBP</span>
-                      <span className="text-[10px] opacity-70">.webp</span>
-                    </div>
-                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
                       <span>AVIF</span>
-                      <span className="text-[10px] opacity-70">.avif</span>
+                      <span className="text-[10px] font-mono">.avif</span>
                     </div>
                   </div>
                 )}
@@ -262,8 +260,8 @@ function RightClickEmulation() {
                 {t.workflow.summaryTitle}
               </span>
             </div>
-            <span className="rounded-none border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400 tracking-wider">
-              240MS · LIBJXL
+            <span className="rounded-[3px] border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400 tracking-wider">
+              77MS · AVIFENC
             </span>
           </div>
 
@@ -336,37 +334,37 @@ export function Problem() {
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Reveal delay={0.05}>
-            <div className="flex h-full flex-col justify-between rounded-[2px] border border-border bg-card p-6 sm:p-7">
+            <div className="surface-card flex h-full flex-col justify-between rounded-[6px] p-6 sm:p-7">
               <div>
-                <div className="flex items-center justify-between border-b border-border pb-3.5">
+                <div className="flex items-center justify-between gap-2 border-b border-border pb-3.5">
                   <div className="flex items-center gap-2">
                     <Terminal className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    <h3 className="font-mono text-[14px] font-semibold text-foreground">
+                    <h3 className="font-sans text-[15px] font-semibold text-foreground">
                       {t.comparison.oldWayTitle}
                     </h3>
                   </div>
-                  <span className="font-mono text-[10px] text-muted-foreground/70 uppercase">
+                  <span className="shrink-0 rounded-[3px] bg-muted px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground uppercase">
                     {t.comparison.oldWayTag}
                   </span>
                 </div>
 
-                <div className="mt-4 overflow-hidden rounded-[2px] border border-border bg-slate-100 dark:bg-[#0d131a] p-3 font-mono text-[11.5px] leading-relaxed text-slate-800 dark:text-[#ccd6df]">
+                <div className="mt-4 overflow-hidden rounded-[4px] border border-border bg-slate-100 dark:bg-[#0c121c] p-3.5 font-mono text-[12px] leading-relaxed text-slate-800 dark:text-[#e2e8f0]">
                   <p className="text-red-600 dark:text-red-400">
                     $ ffmpeg -i screencast.mp4 -vf &quot;fps=15,scale=720:-1&quot; -c:v gif out.gif
                   </p>
                 </div>
 
-                <ul className="mt-5 space-y-3 font-mono text-[12.5px] text-muted-foreground">
+                <ul className="mt-5 space-y-3 font-sans text-[14px] text-muted-foreground">
                   {t.comparison.oldWayPoints.map((point) => (
                     <li key={point} className="flex items-start gap-2.5">
-                      <span className="select-none font-bold text-muted-foreground/50">−</span>
-                      <span className="leading-snug">{point}</span>
+                      <span className="select-none font-bold text-rose-500">−</span>
+                      <span className="leading-relaxed">{point}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="mt-6 border-t border-border pt-3 font-mono text-[10.5px] text-muted-foreground/60">
+              <div className="mt-6 border-t border-border pt-3.5 font-mono text-[11px] font-medium text-muted-foreground">
                 {t.comparison.oldWayResult}
               </div>
             </div>
