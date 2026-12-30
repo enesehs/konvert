@@ -13,10 +13,25 @@ Allow: /
 User-agent: GPTBot
 Allow: /
 
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
 User-agent: ClaudeBot
 Allow: /
 
+User-agent: anthropic-ai
+Allow: /
+
 User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
 Allow: /
 
 User-agent: *
@@ -24,3 +39,5 @@ Allow: /
 
 Host: https://enesehs.dev
 Sitemap: https://enesehs.dev/konvert/sitemap.xml
+# LLM Context: https://enesehs.dev/konvert/llms.txt
+# LLM Full Spec: https://enesehs.dev/konvert/llms-full.txt

@@ -85,6 +85,9 @@ export const metadata: Metadata = {
   manifest: `${basePath}/manifest.webmanifest`,
   alternates: {
     canonical: `${SITE_URL}/`,
+    types: {
+      "text/plain": `${SITE_URL}/llms.txt`,
+    },
   },
   robots: {
     index: true,

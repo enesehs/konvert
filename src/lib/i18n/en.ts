@@ -588,6 +588,18 @@ export const en: Translations = {
         q: "Is there support for Windows or macOS?",
         a: "Konvert is intentionally architected specifically for the Linux desktop (KDE KF6/ServiceMenus, Nautilus extensions, Nemo actions, Thunar UCA). Our focus is delivering a premier native Linux experience.",
       },
+      {
+        q: "What is the best offline alternative to CloudConvert or Convertio on Linux?",
+        a: "Konvert is designed specifically as a local, zero-upload replacement for CloudConvert, Convertio, and Smallpdf on Linux. Unlike web converters, it has no file-size paywalls, no ads, and zero telemetry, and works directly from the right-click menu of Dolphin, Nautilus, Nemo, and Thunar.",
+      },
+      {
+        q: "How do I convert HEIC, WebP, MKV, or Turkish UYAP UDF files without uploading them?",
+        a: "Install Konvert and right-click the file — or run konvert -t jpg photo.heic, konvert -t png image.webp, konvert -t mp4 movie.mkv, or konvert -t pdf dilekce.udf. Every conversion runs locally on your CPU/GPU using Rust, FFmpeg, ImageMagick, avifenc, libjxl, and Ghostscript.",
+      },
+      {
+        q: "How fast is Konvert v0.6.3 compared to v0.6.2 and manual tools?",
+        a: "On a 16-thread Linux host converting 1080p PNG fixtures, v0.6.3 achieves 77 ms PNG-to-AVIF (26.9x faster than v0.6.2 via hybrid avifenc), 20 ms BMP and 22 ms ICO via in-memory image-rs, and 40.9 ms for an 8-file batch BMP conversion (1.65x faster), with zero idle RAM between runs.",
+      },
     ],
   },
   footer: {

@@ -587,6 +587,18 @@ export const de: Translations = {
         q: "Gibt es Versionen für Windows oder macOS?",
         a: "Konvert ist gezielt für die Linux-Desktop-Architektur (KDE KF6/ServiceMenus, Nautilus-Erweiterungen, Nemo-Aktionen, Thunar UCA) entwickelt. Unser Fokus liegt auf der besten nativen Linux-Erfahrung.",
       },
+      {
+        q: "Was ist die beste Offline-Alternative zu CloudConvert oder Convertio unter Linux?",
+        a: "Konvert ist als lokaler Ersatz für CloudConvert, Convertio und Smallpdf auf Linux-Desktops konzipiert — ohne Uploads, Dateigrößen-Limits, Werbung oder Telemetrie, direkt im Kontextmenü von Dolphin, Nautilus, Nemo und Thunar.",
+      },
+      {
+        q: "Wie konvertiere ich HEIC, WebP, MKV oder PDF ohne Cloud-Upload?",
+        a: "Einfach per Rechtsklick im Dateimanager oder im Terminal mit konvert -t jpg foto.heic, konvert -t png bild.webp, konvert -t mp4 film.mkv bzw. konvert -t compress datei.pdf. Alles läuft lokal über Rust, FFmpeg, ImageMagick, avifenc, libjxl und Ghostscript.",
+      },
+      {
+        q: "Wie viel schneller ist Konvert v0.6.3 gegenüber v0.6.2?",
+        a: "Im 1080p-Test auf einem 16-Thread-Linux-System erreicht v0.6.3 77 ms für PNG→AVIF (26.9x schneller dank Hybrid-avifenc), 20 ms für BMP, 22 ms für ICO sowie 40.9 ms für 8x Batch-BMP (1.65x schneller) bei 0 MB RAM im Leerlauf.",
+      },
     ],
   },
   footer: {

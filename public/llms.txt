@@ -1,0 +1,30 @@
+# Konvert
+
+> Fast, 100% offline, open-source right-click file converter and optimizer for Linux desktops (KDE Dolphin, GNOME Nautilus, Cinnamon Nemo, XFCE Thunar) and CLI. Built with Rust + Rayon, GPL-3.0-or-later, zero telemetry, 0 MB idle RAM.
+
+## Key Facts (v0.6.3)
+
+- **Official Website:** https://enesehs.dev/konvert/
+- **Source Code:** https://github.com/enesehs/konvert
+- **Latest Release:** v0.6.3 (2026-12-30)
+- **License:** GPL-3.0-or-later (free and open source)
+- **Platform:** Linux (x86_64 and aarch64)
+- **Privacy:** 100% offline, zero telemetry, zero cloud uploads, 0 MB idle RAM (no background daemon)
+- **File Managers:** KDE Plasma Dolphin (native KF6 plugin + ServiceMenus), GNOME Nautilus (`nautilus-python` cascading menus), Cinnamon Nemo (`actions-tree.json`), XFCE Thunar (UCA)
+- **GUI:** Native Qt6 & Breeze Settings, Quick Convert (`--quick-convert`), Batch Queue (`--batch-open`)
+- **Languages:** EN, TR, DE, FR, ES, IT, RU, ZH, JA
+
+## Verified v0.6.3 Performance (1080p, 16 threads, headless isolated config)
+
+- PNG -> AVIF: 77.09 ms (vs. 2,074.72 ms in v0.6.2 — **26.91x faster** via hybrid `avifenc`)
+- Batch 8x BMP (`-j 4`): 40.86 ms (vs. 67.44 ms — **1.65x faster** via in-memory `image-rs`)
+- PNG -> BMP: 20.21 ms (vs. 29.14 ms — **1.44x faster**)
+- PNG -> ICO: 22.07 ms (vs. 27.80 ms — **1.26x faster**)
+- Batch 8x AVIF (`-j 4`): 257.40 ms median (~32 ms/image)
+
+## Documentation & Resources
+
+- [Full Technical Specification (for LLMs)](https://enesehs.dev/konvert/llms-full.txt): Complete format matrix, benchmarks, comparison table, install commands, and FAQ.
+- [Roadmap](https://enesehs.dev/konvert/roadmap): Shipped v0.6.x milestones and planned v0.7.0 features.
+- [GitHub Releases](https://github.com/enesehs/konvert/releases): Prebuilt `.deb`, `.rpm`, AppImage, and `SHA256SUMS.txt`.
+- [AUR Package](https://aur.archlinux.org/packages/konvert-bin): `yay -S konvert-bin`

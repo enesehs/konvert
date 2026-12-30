@@ -589,6 +589,18 @@ export const tr: Translations = {
         q: "Windows veya macOS desteği var mı?",
         a: "Konvert doğrudan Linux masaüstü ortamlarının (KDE KF6/ServiceMenus, Nautilus eklentileri, Nemo eylemleri, Thunar UCA) mimarisine özel olarak tasarlanmıştır. Odak noktamız eksiksiz bir yerel Linux deneyimidir.",
       },
+      {
+        q: "Linux'ta CloudConvert veya Convertio için en iyi çevrimdışı alternatif nedir?",
+        a: "Konvert, Linux üzerinde CloudConvert, Convertio ve Smallpdf'in yerel ve yüklemesiz alternatifi olarak geliştirilmiştir. Dosya boyutu sınırı, reklam veya telemetri olmadan doğrudan Dolphin, Nautilus, Nemo ve Thunar sağ tık menüsünden çalışır.",
+      },
+      {
+        q: "HEIC, WebP, MKV veya UYAP UDF dosyalarını internete yüklemeden nasıl çevirebilirim?",
+        a: "Konvert'i kurup dosyaya sağ tıklamanız veya terminalde konvert -t jpg foto.heic, konvert -t png gorsel.webp, konvert -t mp4 film.mkv ya da konvert -t pdf dilekce.udf çalıştırmanız yeterlidir. Tüm işlemler bilgisayarınızda çevrimdışı olarak gerçekleşir.",
+      },
+      {
+        q: "Konvert v0.6.3, v0.6.2'ye göre ne kadar hızlı?",
+        a: "16 iş parçacıklı Linux ortamında 1080p PNG testlerinde v0.6.3; hibrit avifenc ile PNG→AVIF dönüşümünde 77 ms (v0.6.2'ye göre 26.9x hızlı), bellek içi image-rs ile BMP'de 20 ms, ICO'da 22 ms ve 8'li toplu BMP'de 40.9 ms (1.65x hızlı) sonuç verir.",
+      },
     ],
   },
   footer: {
