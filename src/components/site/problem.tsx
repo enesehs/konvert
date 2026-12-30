@@ -123,15 +123,15 @@ function RightClickEmulation() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2 text-[12.5px] font-semibold text-foreground">
-                      <span className="text-emerald-600 dark:text-emerald-400">screenshot-01.avif</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">screenshot-01.jxl</span>
                       <span className="rounded-[3px] border border-emerald-500/40 bg-emerald-500/20 px-1.5 py-0.2 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400">
                         {t.workflow.newTag}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
-                      <span className="font-bold">380 KiB</span>
+                      <span className="font-bold">1.8 MiB</span>
                       <span>·</span>
-                      <span>AVIF · avifenc (1920×1080)</span>
+                      <span>JPEG XL · cjxl (1920×1080)</span>
                     </div>
                   </div>
                 </div>
@@ -173,14 +173,6 @@ function RightClickEmulation() {
                       <span>JPG</span>
                       <span className="text-[10px]">.jpg</span>
                     </div>
-                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
-                      <span>JXL</span>
-                      <span className="text-[10px]">.jxl</span>
-                    </div>
-                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
-                      <span>WEBP</span>
-                      <span className="text-[10px]">.webp</span>
-                    </div>
                     <div
                       className={cn(
                         "flex h-[26px] items-center justify-between rounded-[3px] px-2 transition-colors",
@@ -189,8 +181,16 @@ function RightClickEmulation() {
                           : "bg-muted font-semibold text-brand-strong"
                       )}
                     >
+                      <span>JXL</span>
+                      <span className="text-[10px] font-mono">.jxl</span>
+                    </div>
+                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
+                      <span>WEBP</span>
+                      <span className="text-[10px]">.webp</span>
+                    </div>
+                    <div className="flex h-[24px] items-center justify-between px-2 text-muted-foreground hover:bg-muted">
                       <span>AVIF</span>
-                      <span className="text-[10px] font-mono">.avif</span>
+                      <span className="text-[10px]">.avif</span>
                     </div>
                   </div>
                 )}
@@ -261,7 +261,7 @@ function RightClickEmulation() {
               </span>
             </div>
             <span className="rounded-[3px] border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400 tracking-wider">
-              77MS · AVIFENC
+              64MS · LIBJXL
             </span>
           </div>
 
