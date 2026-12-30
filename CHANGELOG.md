@@ -5,6 +5,15 @@ All notable changes to **Konvert** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-30
+
+### Fixed
+- **Subtitle to TXT Literal Braces (#11):** Narrowed `strip_subtitle_markup` in `src/converter/document/subtitle.rs` to strip only ASS/SSA override blocks (`{\...}` with at least one command character) instead of all `{...}` blocks, preserving ordinary braced text such as `{value}`, `{}`, `{\}`, `{i}`, and `{foo\bar}` in both `.srt` and `.vtt` to `.txt` conversions.
+
+### Changed
+- **Unified Desktop Integration Layout (`integration/`):** Relocated the native KDE Plasma 6 Dolphin KF6 plugin from `dolphin-plugin/` to `integration/kde/` and extracted GNOME (`integration/gnome/konvert_nautilus.py.in`, `konvert_nautilus_script.sh.in`), XFCE (`integration/xfce/konvert_uca_action.xml.in`), and Cinnamon (`integration/cinnamon/konvert.nemo_action.in`) templates embedded via `include_str!` in `src/desktop/`. Updated code generators, CI workflows, packaging scripts, and documentation.
+- **Website Separated to Orphan `website` Branch:** Moved the Next.js website out of `main/docs/` into a dedicated orphan `website` branch (leaving `docs/adr/` and `docs/konvert.1` on `main`), moved the standalone web installer to `scripts/web-install.sh` (with `scripts/web-install.sh.sha256`), and switched installer/version references to `raw.githubusercontent.com/enesehs/konvert/main/...`.
+
 ## [0.6.2] - 2026-12-27
 
 ### Added

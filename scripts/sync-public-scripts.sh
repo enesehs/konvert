@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Single Source of Truth synchronization for public installer/uninstaller scripts
+# Checksum maintenance for the hosted raw GitHub installer script
 # and repository-wide version parity verification.
 # Usage:
-#   ./scripts/sync-public-scripts.sh          # sync docs/public/uninstall.sh and install.sh.sha256
-#   ./scripts/sync-public-scripts.sh --check  # verify sync and version parity (for CI)
+#   ./scripts/sync-public-scripts.sh          # regenerate scripts/web-install.sh.sha256
+#   ./scripts/sync-public-scripts.sh --check  # verify checksum and version parity (for CI)
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC_UNINSTALL="${ROOT_DIR}/scripts/uninstall.sh"
-PUB_UNINSTALL="${ROOT_DIR}/docs/public/uninstall.sh"
-PUB_DIR="${ROOT_DIR}/docs/public"
+SCRIPTS_DIR="${ROOT_DIR}/scripts"
 
 check_version_parity() {
     python3 - "${ROOT_DIR}" <<'PY'
@@ -38,7 +36,6 @@ def read_text(rel: str) -> str:
 versions: dict[str, str] = {}
 
 versions["VERSION"] = norm_ver(read_text("VERSION"))
-versions["docs/public/VERSION"] = norm_ver(read_text("docs/public/VERSION"))
 
 cargo_text = read_text("Cargo.toml")
 m_cargo = re.search(
@@ -53,11 +50,6 @@ m_pkgbuild = re.search(r'(?m)^pkgver=([^\s#]+)', pkgbuild_text)
 if not m_pkgbuild:
     raise RuntimeError("Could not parse pkgver in packaging/PKGBUILD")
 versions["packaging/PKGBUILD"] = norm_ver(m_pkgbuild.group(1))
-
-pkg_json = json.loads(read_text("docs/package.json"))
-if not isinstance(pkg_json.get("version"), str):
-    raise RuntimeError("Could not parse version in docs/package.json")
-versions["docs/package.json"] = norm_ver(pkg_json["version"])
 
 flatpak_json = json.loads(read_text("packaging/io.github.enesehs.konvert.json"))
 flatpak_tag = None
@@ -103,18 +95,15 @@ PY
 }
 
 if [[ "${1:-}" == "--check" ]]; then
-    if ! cmp -s "${SRC_UNINSTALL}" "${PUB_UNINSTALL}"; then
-        echo "ERROR: docs/public/uninstall.sh is out of sync with scripts/uninstall.sh" >&2
-        echo "Run: ./scripts/sync-public-scripts.sh" >&2
+    if [[ ! -f "${SCRIPTS_DIR}/web-install.sh" || ! -f "${SCRIPTS_DIR}/web-install.sh.sha256" ]]; then
+        echo "ERROR: scripts/web-install.sh or scripts/web-install.sh.sha256 is missing" >&2
         exit 1
     fi
-    (cd "${PUB_DIR}" && sha256sum -c install.sh.sha256)
+    (cd "${SCRIPTS_DIR}" && sha256sum -c web-install.sh.sha256)
     check_version_parity
-    echo "[OK] Public scripts, checksums, and version parity are in sync."
+    echo "[OK] Public scripts, checksum, and version parity are in sync."
     exit 0
 fi
 
-cp "${SRC_UNINSTALL}" "${PUB_UNINSTALL}"
-chmod +x "${PUB_UNINSTALL}"
-(cd "${PUB_DIR}" && sha256sum install.sh > install.sh.sha256)
-echo "[OK] Synced docs/public/uninstall.sh and updated docs/public/install.sh.sha256"
+(cd "${SCRIPTS_DIR}" && sha256sum web-install.sh > web-install.sh.sha256)
+echo "[OK] Updated scripts/web-install.sh.sha256"

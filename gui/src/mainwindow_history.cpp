@@ -46,7 +46,7 @@
 #include <cmath>
 
 #ifndef KONVERT_APP_VERSION
-#define KONVERT_APP_VERSION "v0.6.2"
+#define KONVERT_APP_VERSION "v0.6.3"
 #endif
 
 #include "mainwindow_helpers.h"

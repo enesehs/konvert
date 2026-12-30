@@ -4,7 +4,7 @@ debug/
 
 # ── Qt6 GUI / KDE Dolphin plugin build output ─────────────────────
 /gui/build/
-/dolphin-plugin/build/
+/integration/kde/build/
 CMakeLists.txt.user*
 CMakeCache.txt
 CMakeFiles/
@@ -36,13 +36,6 @@ packaging/*.pkg.tar.*
 packaging/*.src.tar.*
 packaging/pkg/
 packaging/src/
-
-# ── Website (docs/ Next.js) ───────────────────────────────────────
-docs/node_modules
-docs/.next
-docs/out
-docs/*.tsbuildinfo
-docs/next-env.d.ts
 
 # ── Local-only working files (never published) ────────────────────
 /tests/

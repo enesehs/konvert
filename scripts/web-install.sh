@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  Konvert - Universal One-Line Installer
-#  Host: https://enesehs.dev/konvert/install.sh
-#  Usage: curl -sSL https://enesehs.dev/konvert/install.sh | bash
+#  Host: https://raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh
+#  Usage: curl -fsSL https://raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh | bash
 # ==============================================================================
 
 set -euo pipefail

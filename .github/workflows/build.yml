@@ -72,10 +72,9 @@ jobs:
           bash scripts/sync-public-scripts.sh --check
           shellcheck -S warning \
             scripts/install.sh \
+            scripts/web-install.sh \
             scripts/uninstall.sh \
             scripts/sync-public-scripts.sh \
-            docs/public/install.sh \
-            docs/public/uninstall.sh \
             packaging/build-deb.sh \
             packaging/build-rpm.sh \
             packaging/build-appimage.sh \
@@ -103,12 +102,12 @@ jobs:
 
       - name: Build Dolphin KF6 Plugin
         run: |
-          rm -rf dolphin-plugin/build
-          cmake -B dolphin-plugin/build -S dolphin-plugin -GNinja \
+          rm -rf integration/kde/build
+          cmake -B integration/kde/build -S integration/kde -GNinja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror" \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          ninja -C dolphin-plugin/build
+          ninja -C integration/kde/build
 
       - name: Run clang-tidy on Dolphin KF6 Plugin
         run: |
@@ -116,15 +115,15 @@ jobs:
           if clang-tidy --help 2>/dev/null | grep -q -- '--removed-arg'; then
             CT_ARGS+=(--removed-arg=-mno-direct-extern-access)
           fi
-          clang-tidy -p dolphin-plugin/build "${CT_ARGS[@]}" \
+          clang-tidy -p integration/kde/build "${CT_ARGS[@]}" \
             --checks='-*,clang-analyzer-core.*,clang-analyzer-security.*,clang-analyzer-unix.*' \
-            dolphin-plugin/konvertfileitemaction.cpp
+            integration/kde/konvertfileitemaction.cpp
 
       - name: Upload Dolphin KF6 Plugin Artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: konvert-dolphin-plugin-x86_64
-          path: dolphin-plugin/build/konvertfileitemaction.so
+          path: integration/kde/build/konvertfileitemaction.so
 
   build:
     name: Build & Package (Linux ${{ matrix.target.arch }})
@@ -205,7 +204,7 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: konvert-dolphin-plugin-x86_64
-          path: dolphin-plugin/build
+          path: integration/kde/build
 
       - name: Run End-to-End Verification Suite
         run: python3 scripts/verify-e2e.py
@@ -272,8 +271,8 @@ jobs:
           mkdir -p "${PKG_NAME}/assets" "${PKG_NAME}/packaging" "${PKG_NAME}/docs"
           cp target/release/konvert "${PKG_NAME}/"
           cp gui/build/konvert-settings "${PKG_NAME}/"
-          if [ "${ARCH}" = "x86_64" ] && [ -f dolphin-plugin/build/konvertfileitemaction.so ]; then
-            cp dolphin-plugin/build/konvertfileitemaction.so "${PKG_NAME}/"
+          if [ "${ARCH}" = "x86_64" ] && [ -f integration/kde/build/konvertfileitemaction.so ]; then
+            cp integration/kde/build/konvertfileitemaction.so "${PKG_NAME}/"
           fi
           cp scripts/install.sh "${PKG_NAME}/"
           cp scripts/uninstall.sh "${PKG_NAME}/"
