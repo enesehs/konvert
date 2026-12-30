@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.6.3] - 2026-12-30
 
-### Fixed
-- **Subtitle to TXT Literal Braces (#11):** Narrowed `strip_subtitle_markup` in `src/converter/document/subtitle.rs` to strip only ASS/SSA override blocks (`{\...}` with at least one command character) instead of all `{...}` blocks, preserving ordinary braced text such as `{value}`, `{}`, `{\}`, `{i}`, and `{foo\bar}` in both `.srt` and `.vtt` to `.txt` conversions.
+### Added
+- **Comment-Preserving `config.toml` Writes (`toml_edit`):** Adopted `toml_edit` in `src/config/io.rs` (`Config::to_toml_preserving()`) so saving settings via CLI or Qt6 Settings updates values in place while preserving user `#` comments, inline formatting, blank lines, and custom section ordering (updating ADR-0001).
 
 ### Changed
-- **Unified Desktop Integration Layout (`integration/`):** Relocated the native KDE Plasma 6 Dolphin KF6 plugin from `dolphin-plugin/` to `integration/kde/` and extracted GNOME (`integration/gnome/konvert_nautilus.py.in`, `konvert_nautilus_script.sh.in`), XFCE (`integration/xfce/konvert_uca_action.xml.in`), and Cinnamon (`integration/cinnamon/konvert.nemo_action.in`) templates embedded via `include_str!` in `src/desktop/`. Updated code generators, CI workflows, packaging scripts, and documentation.
-- **Website Separated to Orphan `website` Branch:** Moved the Next.js website out of `main/docs/` into a dedicated orphan `website` branch (leaving `docs/adr/` and `docs/konvert.1` on `main`), moved the standalone web installer to `scripts/web-install.sh` (with `scripts/web-install.sh.sha256`), and switched installer/version references to `raw.githubusercontent.com/enesehs/konvert/main/...`.
+- **Performance & Multi-Core Efficiency:**
+  - **Hybrid AVIF Fast Path:** Prefer native `avifenc` (`-j` threaded) and ImageMagick `libheif` before falling back to pure-Rust `rav1e`, speeding up 1080p PNG-to-AVIF conversion by ~27x (2075 ms to 77 ms on a 16-core host).
+  - **Direct In-Memory BMP & ICO Fast Paths:** Encode BMP and ICO directly via `image-rs` without spawning ImageMagick subprocesses (31% faster single 1080p BMP, 39% faster 8-file batch BMP, 21% faster 1080p ICO).
+  - **Dedicated Lossy WebP Fast Path & Fast Intermediate PNG:** Added `cwebp -mt` fast path when installed, switched internal temporary PNG staging to `CompressionType::Fast` + `FilterType::Sub`, vectorized `flatten_to_rgb8` with `as_chunks::<4>`, and used 64 KiB `BufReader` I/O.
+  - **PATH Lookup Cache & Per-Job Thread Budgeting:** Added a PATH-aware `RwLock` tool lookup cache in `src/deps.rs`, cached core count, and propagated `per_job_threads()` budgets across `magick` (`MAGICK_THREAD_LIMIT`/`OMP_NUM_THREADS`), `cjxl` (`--num_threads`), `oxipng` (`-t`), `avifenc` (`-j`), and `cwebp` (`-mt`) to prevent thread oversubscription in parallel batches.
+  - **Zero-Allocation FFmpeg Progress Loop & KF6 LTO/IPO:** Reused line buffers and a bounded `VecDeque` stderr ring in FFmpeg progress parsing, and enabled CMake LTO/IPO on `integration/kde/konvertfileitemaction.so`.
+- **Professional Repository Layout:** Reorganized assets and scripts into `data/{desktop,metainfo,mime,man,icons,i18n,schema}`, `docs/{README.tr.md,adr/,media/}`, `integration/{kde,gnome,xfce,cinnamon}/`, `packaging/`, and `scripts/{codegen,qa}/` (keeping `scripts/{install,uninstall,web-install}.sh` at `scripts/` root for stable raw GitHub URLs), and removed duplicate `gui/logo.svg` in favor of `data/icons/logo.svg`.
+- **Rust & C++ Mega-File Modularization & Zero Production Unwraps:** Split `src/converter/video/mod.rs`, `src/converter/paths.rs`, `src/process.rs`, `src/main.rs` (`src/dispatcher/management.rs`), `gui/src/configmanager.cpp` (`configmanager_toml.cpp`, `configmanager_snapshot.h`), and `integration/kde/konvertfileitemaction.cpp` (`config_reader.{h,cpp}`), renamed `src/v061_regressions.rs` to `src/regressions.rs`, and eliminated the last production `.expect()` call in `src/`.
+- **Website Separated to Orphan `website` Branch:** Moved the Next.js website out of `main/docs/` into a dedicated orphan `website` branch and switched installer/version references to `raw.githubusercontent.com/enesehs/konvert/main/...`.
+
+### Fixed
+- **Subtitle to TXT Literal Braces (#11):** Narrowed `strip_subtitle_markup` in `src/converter/document/subtitle.rs` to strip only ASS/SSA override blocks (`{\...}` with at least one command character) instead of all `{...}` blocks, preserving ordinary braced text such as `{value}`, `{}`, `{\}`, `{i}`, and `{foo\bar}` in both `.srt` and `.vtt` to `.txt` conversions.
 
 ## [0.6.2] - 2026-12-27
 

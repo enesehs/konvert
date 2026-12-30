@@ -67,7 +67,7 @@
   <releases>
     <release version="0.6.3" date="2026-12-30">
       <description>
-        <p>Patch release 0.6.3 fixing subtitle-to-TXT conversion so literal braces like {value} are preserved while ASS/SSA override tags ({\an8}) are stripped (#11), consolidating desktop integrations under integration/{kde,gnome,xfce,cinnamon}/, and separating the website onto an orphan website branch served with raw GitHub installer/version URLs.</p>
+        <p>Release 0.6.3 fixing subtitle-to-TXT literal brace handling (#11), adding major performance optimizations (hybrid avifenc AVIF fast path, direct in-memory BMP/ICO encoding, cwebp fast path, PATH lookup caching, per-job thread budgeting, zero-allocation FFmpeg progress parsing, and KF6 LTO), adopting toml_edit for comment-preserving config.toml saves, reorganizing the repository into data/, docs/, integration/, and scripts/{codegen,qa}/, modularizing large Rust and C++ files with zero production unwraps, and moving the website onto a dedicated orphan website branch.</p>
       </description>
     </release>
     <release version="0.6.2" date="2026-12-27">
