@@ -136,6 +136,15 @@ fn try_encode_webp_cwebp(
     }
 }
 
+fn file_has_avif_header(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(mut f) = File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; 12];
+    f.read_exact(&mut header).is_ok() && &header[4..8] == b"ftyp"
+}
+
 fn try_encode_avif_native(
     input_path: &Path,
     pending_path: &Path,
@@ -166,7 +175,7 @@ fn try_encode_avif_native(
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         match crate::process::run_tracked_status(&mut cmd) {
-            Ok(st) if st.success() && pending_path.exists() => return Ok(true),
+            Ok(st) if st.success() && file_has_avif_header(pending_path) => return Ok(true),
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
             _ => {
                 let _ = fs::remove_file(pending_path);
@@ -176,6 +185,9 @@ fn try_encode_avif_native(
 
     if crate::deps::imagemagick_available() {
         let im_input = imagemagick_first_frame_arg(input_path);
+        // Prefix with "AVIF:" because pending_path ends with ".part".
+        let mut im_output = std::ffi::OsString::from("AVIF:");
+        im_output.push(pending_path.as_os_str());
         let mut im_args: Vec<&std::ffi::OsStr> =
             vec![im_input.as_os_str(), std::ffi::OsStr::new("-auto-orient")];
         if strip_metadata {
@@ -184,10 +196,10 @@ fn try_encode_avif_native(
         im_args.extend([
             std::ffi::OsStr::new("-quality"),
             std::ffi::OsStr::new(&q_str),
-            pending_path.as_os_str(),
+            im_output.as_os_str(),
         ]);
         match crate::converter::run_imagemagick(&im_args) {
-            Ok(()) if pending_path.exists() => return Ok(true),
+            Ok(()) if file_has_avif_header(pending_path) => return Ok(true),
             Err(err) if crate::process::is_cancelled_error(&err) => return Err(err),
             _ => {
                 let _ = fs::remove_file(pending_path);
