@@ -1,0 +1,16 @@
+[Nemo Action]
+Name=@NAME_EN@
+Name[tr]=@NAME_TR@
+Name[de]=@NAME_DE@
+Name[fr]=@NAME_FR@
+Name[es]=@NAME_ES@
+Name[it]=@NAME_IT@
+Name[ru]=@NAME_RU@
+Name[zh]=@NAME_ZH@
+Name[ja]=@NAME_JA@
+Comment=@COMMENT@
+Exec=@EXEC@
+Icon-Name=@ICON@
+Selection=@SELECTION@
+Quote=double
+Extensions=@EXTENSIONS@

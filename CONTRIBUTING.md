@@ -17,7 +17,7 @@ Thank you for your interest in contributing to **Konvert**. Please follow these 
 3. **Atomic file I/O:** Write outputs to temporary `.part` files and commit atomically, respecting collision avoidance and `--backup` semantics.
 4. **Offline & zero telemetry:** Konvert must remain 100% offline. Network requests are only allowed in explicit update-check commands (`--check-update`).
 5. **Cross-distro Qt6 compatibility:** Keep `CMAKE_POSITION_INDEPENDENT_CODE ON` in `gui/CMakeLists.txt` and avoid relying on unreleased Qt6 APIs.
-6. **Public script & version parity:** `scripts/install.sh` is the local source and release-tarball installer, whereas `docs/public/install.sh` is the hosted universal web installer (`https://enesehs.dev/konvert/install.sh`) verified via `docs/public/install.sh.sha256` — they serve different installation paths and are intentionally distinct. By contrast, `scripts/uninstall.sh` and `docs/public/uninstall.sh` must remain identical. Whenever you modify `scripts/uninstall.sh` or `docs/public/install.sh`, run `./scripts/sync-public-scripts.sh` to sync `docs/public/uninstall.sh` and regenerate `docs/public/install.sh.sha256`, and verify everything (including 7-file version parity) with `./scripts/sync-public-scripts.sh --check`.
+6. **Public script & version parity:** `scripts/install.sh` is the local source and release-tarball installer, whereas `scripts/web-install.sh` is the standalone web installer fetched directly from `raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh` and verified via `scripts/web-install.sh.sha256`. Whenever you modify `scripts/web-install.sh`, run `./scripts/sync-public-scripts.sh` to regenerate `scripts/web-install.sh.sha256`, and verify everything (including 5-file version parity on `main`) with `./scripts/sync-public-scripts.sh --check`. (The marketing website lives on the separate orphan `website` branch.)
 7. **No emojis:** Keep all source code, CLI output, GUI strings, commit messages, and documentation (including Markdown tables and status badges — use plain text like `Yes`/`No`, never Unicode emojis or `:shortcode:` syntax) completely free of emojis.
 
 ## Required Checks Before Opening a PR
@@ -40,11 +40,11 @@ cmake -B gui/build -S gui -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="
 ninja -C gui/build
 ```
 
-If you modified the KDE Plasma 6 Dolphin plugin (`dolphin-plugin/`):
+If you modified the KDE Plasma 6 Dolphin plugin (`integration/kde/`):
 
 ```bash
-cmake -B dolphin-plugin/build -S dolphin-plugin -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror"
-ninja -C dolphin-plugin/build
+cmake -B integration/kde/build -S integration/kde -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror"
+ninja -C integration/kde/build
 ```
 
 Run the isolated end-to-end verification suite (requires built `target/release/konvert` and `gui/build/konvert-settings`):

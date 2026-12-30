@@ -269,16 +269,16 @@ cd konvert
 
 #### Alternative: Script Installer (Inspect Before Running)
 
-For distros without a native package above, download and verify the SHA-256 checksum first. The script hosted at `enesehs.dev/konvert/install.sh` is published directly from [`docs/public/install.sh`](docs/public/install.sh) (fetches the SHA-256 checksummed release tarball and runs the same steps as [`scripts/install.sh`](scripts/install.sh)):
+For distros without a native package above, download and verify the SHA-256 checksum first. The script is hosted directly from [`scripts/web-install.sh`](scripts/web-install.sh) on `main` (fetches the SHA-256 checksummed release tarball and runs the same steps as [`scripts/install.sh`](scripts/install.sh)):
 
 ```bash
 # 1. Download and verify checksum
-curl -fsSL https://enesehs.dev/konvert/install.sh -o /tmp/install.sh
-curl -fsSL https://enesehs.dev/konvert/install.sh.sha256 -o /tmp/install.sh.sha256
-(cd /tmp && sha256sum -c install.sh.sha256)
+curl -fsSL https://raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh -o /tmp/web-install.sh
+curl -fsSL https://raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh.sha256 -o /tmp/web-install.sh.sha256
+(cd /tmp && sha256sum -c web-install.sh.sha256)
 
-# 2. Inspect before running (optional: less /tmp/install.sh), then install
-bash /tmp/install.sh
+# 2. Inspect before running (optional: less /tmp/web-install.sh), then install
+bash /tmp/web-install.sh
 ```
 
 </details>
@@ -299,7 +299,7 @@ Konvert handles JPEG encoding (`image-rs`), `.srt`/`.vtt` subtitles, `.udf`/`.do
 | `libjxl` (`cjxl`/`djxl`) | Optional | JPEG XL encoding & decoding |
 | `potrace`, `oxipng` | Optional | Raster-to-SVG vector tracing and lossless PNG optimization |
 | `python-nautilus` | Optional | Dynamic cascading submenus in GNOME Files (Nautilus) |
-| `kio`, `kcoreaddons` (KF6) | Optional | Native KDE Plasma 6 Dolphin nested hover plugin (`dolphin-plugin/`) |
+| `kio`, `kcoreaddons` (KF6) | Optional | Native KDE Plasma 6 Dolphin nested hover plugin (`integration/kde/`) |
 
 ---
 
@@ -328,7 +328,7 @@ Measured on AMD Ryzen 7 7800X3D (8 cores / 16 threads) with [`scripts/benchmark.
 
 ```mermaid
 flowchart TD
-    DESK["<b>Desktop Integration</b><br>• Detector &amp; desktop entry (<i>detector.rs, entry.rs</i>)<br>• Dolphin (<i>desktop/dolphin/</i>), Nemo, Thunar, Nautilus<br>• Native KF6 Dolphin plugin (<i>dolphin-plugin/</i>)"]
+    DESK["<b>Desktop Integration</b><br>• Detector &amp; desktop entry (<i>detector.rs, entry.rs</i>)<br>• Dolphin (<i>desktop/dolphin/</i>), Nemo, Thunar, Nautilus<br>• Native KF6 Dolphin plugin (<i>integration/kde/</i>)"]
     FM["<b>Desktop File Managers and Shell Pipelines</b><br>KDE Dolphin • Cinnamon Nemo<br>XFCE Thunar • GNOME Nautilus"]
     ENTRY["<b>Entry and Dispatch</b><br>• CLI parser, batch queue, watcher (<i>cli.rs, batch_queue.rs, watch.rs</i>)<br>• Dispatchers (<i>dispatcher/{single,batch,mixed,stdin,integrations}.rs</i>)"]
     CORE["<b>Conversion Core</b><br>• Converters (<i>converter/{image/,document/,video/,audio.rs}</i>)<br>• Dispatch, detection, schema &amp; paths (<i>dispatch.rs, detect.rs, paths.rs, formats_generated.rs</i>)"]
@@ -371,7 +371,7 @@ Open a section below for the module-level view. Dashed grey boxes are modules th
 ```mermaid
 flowchart LR
     USER(["Linux User"])
-    DPLUG["<b>Dolphin Plugin</b><br><i>dolphin-plugin/</i>"]
+    DPLUG["<b>Dolphin Plugin</b><br><i>integration/kde/</i>"]
     MAIN["<b>Rust Entry Point</b><br><i>main.rs</i>"]
     CLI["<b>CLI, Queue &amp; Watch</b><br><i>cli.rs • batch_queue.rs • watch.rs</i>"]
     DISPS["<b>Single, Batch &amp; Mixed</b><br><i>dispatcher/{mod,single,batch,mixed}.rs</i>"]
@@ -552,7 +552,7 @@ flowchart TD
 
     subgraph DESKTOP["Desktop Integration"]
         DDET["<b>Detector &amp; Desktop Entry</b><br><i>desktop/{detector,entry}.rs</i>"]
-        DPLUG["<b>Dolphin KF6 Plugin</b><br><i>dolphin-plugin/{konvertfileitemaction.cpp,actions_data.h,formats_data.h}</i>"]
+        DPLUG["<b>Dolphin KF6 Plugin</b><br><i>integration/kde/{konvertfileitemaction.cpp,actions_data.h,formats_data.h}</i>"]
         DOLP["<b>Dolphin Integration</b><br><i>desktop/dolphin/{mod,actions,menu,install}.rs</i>"]
         NAUT["<b>Nautilus Integration</b><br><i>desktop/nautilus.rs</i>"]
         NEMO["<b>Nemo Integration</b><br><i>desktop/nemo.rs</i>"]
@@ -585,7 +585,7 @@ flowchart TD
 
 </details>
 
-**Why Rust + Qt6/Breeze?** The CLI and file-manager orchestrator are written in Rust for fast startup, zero idle memory, safe process/signal management, and atomic I/O. The optional settings/history UI uses native Qt6 Widgets so it inherits KDE Plasma's Breeze theme, palette, HiDPI scaling, and desktop feel without bundling Electron or a web runtime. On KDE Plasma 6, an optional native `KAbstractFileItemActionPlugin` (`konvertfileitemaction` in `dolphin-plugin/`) provides live nested hover submenus (`Konvert ▸ Rotate & Flip ▸ ...`) with automatic `.desktop` ServiceMenu fallback on other setups.
+**Why Rust + Qt6/Breeze?** The CLI and file-manager orchestrator are written in Rust for fast startup, zero idle memory, safe process/signal management, and atomic I/O. The optional settings/history UI uses native Qt6 Widgets so it inherits KDE Plasma's Breeze theme, palette, HiDPI scaling, and desktop feel without bundling Electron or a web runtime. On KDE Plasma 6, an optional native `KAbstractFileItemActionPlugin` (`konvertfileitemaction` in `integration/kde/`) provides live nested hover submenus (`Konvert ▸ Rotate & Flip ▸ ...`) with automatic `.desktop` ServiceMenu fallback on other setups.
 
 > [!NOTE]
 > **Target-Size Units & Container Behavior:** Size flags (`--target-size`, `email_25mb`) and `parse_size_bytes` use binary 1024-based units (`KB/KiB = 1024`, `MB/MiB = 1024^2`, `GB/GiB = 1024^3`). The `discord` target reads `general.discord_target_size` from `config.toml` (default `"10MB"`, configurable) and applies upload headroom so outputs stay under Discord's decimal MB upload limit (`discord_20mb` and `discord_8mb` remain supported aliases). Target-size video compression outputs H.264 + AAC in an `.mp4` (`+faststart`) container for universal playback across Discord, email clients, and browsers.

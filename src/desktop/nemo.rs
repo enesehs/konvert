@@ -298,6 +298,44 @@ pub fn install_nemo_actions_with_options(
     install_nemo_actions_with_actions(&cfg.context_menu.enabled_actions, custom_exec, target_dir)
 }
 
+const NEMO_ACTION_TEMPLATE: &str =
+    include_str!("../../integration/cinnamon/konvert.nemo_action.in");
+
+struct NemoActionParams<'a> {
+    name_en: &'a str,
+    name_tr: &'a str,
+    name_de: &'a str,
+    name_fr: &'a str,
+    name_es: &'a str,
+    name_it: &'a str,
+    name_ru: &'a str,
+    name_zh: &'a str,
+    name_ja: &'a str,
+    comment: &'a str,
+    exec: &'a str,
+    icon: &'a str,
+    selection: &'a str,
+    extensions: &'a str,
+}
+
+fn render_nemo_action(params: &NemoActionParams<'_>) -> String {
+    NEMO_ACTION_TEMPLATE
+        .replace("@NAME_EN@", params.name_en)
+        .replace("@NAME_TR@", params.name_tr)
+        .replace("@NAME_DE@", params.name_de)
+        .replace("@NAME_FR@", params.name_fr)
+        .replace("@NAME_ES@", params.name_es)
+        .replace("@NAME_IT@", params.name_it)
+        .replace("@NAME_RU@", params.name_ru)
+        .replace("@NAME_ZH@", params.name_zh)
+        .replace("@NAME_JA@", params.name_ja)
+        .replace("@COMMENT@", params.comment)
+        .replace("@EXEC@", params.exec)
+        .replace("@ICON@", params.icon)
+        .replace("@SELECTION@", params.selection)
+        .replace("@EXTENSIONS@", params.extensions)
+}
+
 pub fn install_nemo_actions_with_actions(
     enabled_action_ids: &[String],
     custom_exec: Option<&str>,
@@ -318,46 +356,44 @@ pub fn install_nemo_actions_with_actions(
 
     let mut generated_files = HashSet::new();
 
-    let quick_convert_content = format!(
-        "[Nemo Action]\n\
-         Name=Convert with Options...\n\
-         Name[tr]=Seçeneklerle Dönüştür...\n\
-         Name[de]=Mit Optionen konvertieren...\n\
-         Name[fr]=Convertir avec options...\n\
-         Name[es]=Convertir con opciones...\n\
-         Name[it]=Converti con opzioni...\n\
-         Name[ru]=Конвертировать с параметрами...\n\
-         Name[zh]=使用选项转换...\n\
-         Name[ja]=オプションを指定して変換...\n\
-         Comment=Konvert: Convert with Options\n\
-         Exec={quoted_exec} --quick-convert %F\n\
-         Icon-Name=konvert-symbolic\n\
-         Selection=notnone\n\
-         Quote=double\n\
-         Extensions=any;\n"
-    );
+    let quick_exec = format!("{quoted_exec} --quick-convert %F");
+    let quick_convert_content = render_nemo_action(&NemoActionParams {
+        name_en: "Convert with Options...",
+        name_tr: "Seçeneklerle Dönüştür...",
+        name_de: "Mit Optionen konvertieren...",
+        name_fr: "Convertir avec options...",
+        name_es: "Convertir con opciones...",
+        name_it: "Converti con opzioni...",
+        name_ru: "Конвертировать с параметрами...",
+        name_zh: "使用选项转换...",
+        name_ja: "オプションを指定して変換...",
+        comment: "Konvert: Convert with Options",
+        exec: &quick_exec,
+        icon: "konvert-symbolic",
+        selection: "notnone",
+        extensions: "any;",
+    });
     let quick_name = "konvert_quick_convert.nemo_action";
     write_nemo_action_file(&dir.join(quick_name), &quick_convert_content)?;
     generated_files.insert(quick_name.to_string());
 
-    let batch_add_content = format!(
-        "[Nemo Action]\n\
-         Name=Add to Batch Queue\n\
-         Name[tr]=Toplu İş Kuyruğuna Ekle\n\
-         Name[de]=Zur Stapelwarteschlange hinzufügen\n\
-         Name[fr]=Ajouter à la file de traitement\n\
-         Name[es]=Añadir a la cola por lotes\n\
-         Name[it]=Aggiungi alla coda batch\n\
-         Name[ru]=Добавить в очередь пакетов\n\
-         Name[zh]=添加到批处理队列\n\
-         Name[ja]=バッチキューに追加\n\
-         Comment=Konvert: Add to Batch Queue\n\
-         Exec={quoted_exec} --batch-add %F\n\
-         Icon-Name=konvert-layers\n\
-         Selection=notnone\n\
-         Quote=double\n\
-         Extensions=any;\n"
-    );
+    let batch_exec = format!("{quoted_exec} --batch-add %F");
+    let batch_add_content = render_nemo_action(&NemoActionParams {
+        name_en: "Add to Batch Queue",
+        name_tr: "Toplu İş Kuyruğuna Ekle",
+        name_de: "Zur Stapelwarteschlange hinzufügen",
+        name_fr: "Ajouter à la file de traitement",
+        name_es: "Añadir a la cola por lotes",
+        name_it: "Aggiungi alla coda batch",
+        name_ru: "Добавить в очередь пакетов",
+        name_zh: "添加到批处理队列",
+        name_ja: "バッチキューに追加",
+        comment: "Konvert: Add to Batch Queue",
+        exec: &batch_exec,
+        icon: "konvert-layers",
+        selection: "notnone",
+        extensions: "any;",
+    });
     let batch_name = "konvert_batch_add.nemo_action";
     write_nemo_action_file(&dir.join(batch_name), &batch_add_content)?;
     generated_files.insert(batch_name.to_string());
@@ -371,38 +407,24 @@ pub fn install_nemo_actions_with_actions(
         } else {
             "notnone"
         };
-        let content = format!(
-            "[Nemo Action]\n\
-             Name={name_en}\n\
-             Name[tr]={name_tr}\n\
-             Name[de]={name_de}\n\
-             Name[fr]={name_fr}\n\
-             Name[es]={name_es}\n\
-             Name[it]={name_it}\n\
-             Name[ru]={name_ru}\n\
-             Name[zh]={name_zh}\n\
-             Name[ja]={name_ja}\n\
-             Comment=Konvert: {name_en}\n\
-             Exec={exec} {args}\n\
-             Icon-Name={icon}\n\
-             Selection={selection}\n\
-             Quote=double\n\
-             Extensions={extensions}\n",
-            name_en = action.name_en,
-            name_tr = action.name_tr,
-            name_de = action.name_de,
-            name_fr = action.name_fr,
-            name_es = action.name_es,
-            name_it = action.name_it,
-            name_ru = action.name_ru,
-            name_zh = action.name_zh,
-            name_ja = action.name_ja,
-            exec = quoted_exec,
-            args = action.cmd_args,
-            icon = action.icon,
-            selection = selection,
-            extensions = nemo_extensions(action.category),
-        );
+        let comment = format!("Konvert: {}", action.name_en);
+        let action_exec = format!("{quoted_exec} {}", action.cmd_args);
+        let content = render_nemo_action(&NemoActionParams {
+            name_en: action.name_en,
+            name_tr: action.name_tr,
+            name_de: action.name_de,
+            name_fr: action.name_fr,
+            name_es: action.name_es,
+            name_it: action.name_it,
+            name_ru: action.name_ru,
+            name_zh: action.name_zh,
+            name_ja: action.name_ja,
+            comment: &comment,
+            exec: &action_exec,
+            icon: action.icon,
+            selection,
+            extensions: nemo_extensions(action.category),
+        });
 
         let fname = action_file_name(action.id);
         let path = dir.join(&fname);

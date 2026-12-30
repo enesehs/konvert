@@ -2,7 +2,7 @@
 """
 Generate format, extension, MIME, and category tables from `schema/formats.json`:
   - `src/formats_generated.rs`
-  - `dolphin-plugin/formats_data.h`
+  - `integration/kde/formats_data.h`
   - `gui/src/formats_data.h`
 
 Usage:
@@ -20,7 +20,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_JSON = ROOT / "schema" / "formats.json"
 RUST_OUT = ROOT / "src" / "formats_generated.rs"
-DOLPHIN_OUT = ROOT / "dolphin-plugin" / "formats_data.h"
+DOLPHIN_OUT = ROOT / "integration" / "kde" / "formats_data.h"
 GUI_OUT = ROOT / "gui" / "src" / "formats_data.h"
 
 

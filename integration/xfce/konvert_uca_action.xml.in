@@ -1,0 +1,9 @@
+  <action>
+    <icon>@ICON@</icon>
+    <name>@NAME@</name>
+    <submenu>@SUBMENU@</submenu>
+    <unique-id>@UNIQUE_ID@</unique-id>
+    <command>@COMMAND@</command>
+    <description>@DESCRIPTION@</description>
+    <patterns>@PATTERNS@</patterns>
+@RANGE_TAG@@FILE_TYPES@  </action>

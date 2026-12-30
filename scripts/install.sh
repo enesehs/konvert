@@ -117,18 +117,18 @@ else
     echo "Warning: cmake not found; the settings GUI will not be installed." >&2
   fi
 
-  if [ -f "${ROOT_DIR}/dolphin-plugin/CMakeLists.txt" ] && command -v cmake >/dev/null 2>&1; then
+  if [ -f "${ROOT_DIR}/integration/kde/CMakeLists.txt" ] && command -v cmake >/dev/null 2>&1; then
     echo "==> 3. Building optional KDE Dolphin native KF6 plugin (konvertfileitemaction.so)..."
-    if run_as_real_user cmake -B dolphin-plugin/build -S dolphin-plugin -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1; then
-      if run_as_real_user cmake --build dolphin-plugin/build; then
+    if run_as_real_user cmake -B integration/kde/build -S integration/kde -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1; then
+      if run_as_real_user cmake --build integration/kde/build; then
         echo "[OK] Built native Dolphin KF6 plugin."
       else
         echo "[WARN] Optional Dolphin KF6 plugin build failed; using .desktop ServiceMenus fallback for Dolphin." >&2
-        rm -rf dolphin-plugin/build 2>/dev/null || true
+        rm -rf integration/kde/build 2>/dev/null || true
       fi
     else
       echo "[INFO] KDE KF6 KIO headers not found; using .desktop ServiceMenus fallback for Dolphin."
-      rm -rf dolphin-plugin/build 2>/dev/null || true
+      rm -rf integration/kde/build 2>/dev/null || true
     fi
   fi
 fi
@@ -167,8 +167,8 @@ fi
 DOLPHIN_PLUGIN_SRC=""
 if [ "${PREBUILT}" -eq 1 ] && [ -f "${SCRIPT_DIR}/konvertfileitemaction.so" ]; then
   DOLPHIN_PLUGIN_SRC="${SCRIPT_DIR}/konvertfileitemaction.so"
-elif [ -f "${ROOT_DIR}/dolphin-plugin/build/konvertfileitemaction.so" ]; then
-  DOLPHIN_PLUGIN_SRC="${ROOT_DIR}/dolphin-plugin/build/konvertfileitemaction.so"
+elif [ -f "${ROOT_DIR}/integration/kde/build/konvertfileitemaction.so" ]; then
+  DOLPHIN_PLUGIN_SRC="${ROOT_DIR}/integration/kde/build/konvertfileitemaction.so"
 elif [ -f "${SCRIPT_DIR}/konvertfileitemaction.so" ]; then
   DOLPHIN_PLUGIN_SRC="${SCRIPT_DIR}/konvertfileitemaction.so"
 fi

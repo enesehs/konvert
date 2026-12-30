@@ -52,6 +52,34 @@ fn generate_thunar_actions_with_cmd(
     )
 }
 
+const THUNAR_UCA_ACTION_TEMPLATE: &str =
+    include_str!("../../integration/xfce/konvert_uca_action.xml.in");
+
+struct ThunarActionParams<'a> {
+    icon: &'a str,
+    name: &'a str,
+    submenu: &'a str,
+    unique_id: &'a str,
+    command: &'a str,
+    description: &'a str,
+    patterns: &'a str,
+    range_tag: &'a str,
+    file_types: &'a str,
+}
+
+fn render_thunar_action(params: &ThunarActionParams<'_>) -> String {
+    THUNAR_UCA_ACTION_TEMPLATE
+        .replace("@ICON@", params.icon)
+        .replace("@NAME@", params.name)
+        .replace("@SUBMENU@", params.submenu)
+        .replace("@UNIQUE_ID@", params.unique_id)
+        .replace("@COMMAND@", params.command)
+        .replace("@DESCRIPTION@", params.description)
+        .replace("@PATTERNS@", params.patterns)
+        .replace("@RANGE_TAG@", params.range_tag)
+        .replace("@FILE_TYPES@", params.file_types)
+}
+
 fn generate_thunar_actions_with_cmd_and_lang(
     exec_parts: &[String],
     enabled_action_ids: &[String],
@@ -70,18 +98,28 @@ fn generate_thunar_actions_with_cmd_and_lang(
     let all_file_types = "    <image-files/>\n    <video-files/>\n    <audio-files/>\n    <text-files/>\n    <other-files/>\n";
     let quick_label = xml_escape(t_lang("menu_quick_convert", lang));
     let batch_label = xml_escape(t_lang("menu_batch_add", lang));
-    out.push_str(&format!(
-        "  <action>\n    <icon>konvert-symbolic</icon>\n    <name>{quick_label}</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-quick-convert</unique-id>\n    <command>{exec} --quick-convert %F</command>\n    <description>Konvert: {quick_label}</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
-        quick_label = quick_label,
-        exec = escaped_exec,
-        file_types = all_file_types,
-    ));
-    out.push_str(&format!(
-        "  <action>\n    <icon>konvert-layers</icon>\n    <name>{batch_label}</name>\n    <submenu>Konvert</submenu>\n    <unique-id>konvert-batch-add</unique-id>\n    <command>{exec} --batch-add %F</command>\n    <description>Konvert: {batch_label}</description>\n    <patterns>*</patterns>\n{file_types}  </action>\n",
-        batch_label = batch_label,
-        exec = escaped_exec,
-        file_types = all_file_types,
-    ));
+    out.push_str(&render_thunar_action(&ThunarActionParams {
+        icon: "konvert-symbolic",
+        name: &quick_label,
+        submenu: "Konvert",
+        unique_id: "konvert-quick-convert",
+        command: &format!("{escaped_exec} --quick-convert %F"),
+        description: &format!("Konvert: {quick_label}"),
+        patterns: "*",
+        range_tag: "",
+        file_types: all_file_types,
+    }));
+    out.push_str(&render_thunar_action(&ThunarActionParams {
+        icon: "konvert-layers",
+        name: &batch_label,
+        submenu: "Konvert",
+        unique_id: "konvert-batch-add",
+        command: &format!("{escaped_exec} --batch-add %F"),
+        description: &format!("Konvert: {batch_label}"),
+        patterns: "*",
+        range_tag: "",
+        file_types: all_file_types,
+    }));
 
     for action in ALL_ACTIONS {
         if !enabled_action_ids.iter().any(|id| id == action.id) {
@@ -98,18 +136,17 @@ fn generate_thunar_actions_with_cmd_and_lang(
             .unwrap_or_default();
         let name = xml_escape(action.name_for(lang));
         let group = xml_escape(action.group.label_for(lang));
-        out.push_str(&format!(
-            "  <action>\n    <icon>{icon}</icon>\n    <name>{name}</name>\n    <submenu>Konvert/{group}</submenu>\n    <unique-id>konvert-{id}</unique-id>\n    <command>{exec} {args}</command>\n    <description>Konvert: {name}</description>\n    <patterns>{patterns}</patterns>\n{range_tag}{file_type}  </action>\n",
-            icon = xml_escape(action.icon),
-            name = name,
-            group = group,
-            id = xml_escape(action.id),
-            exec = escaped_exec,
-            args = xml_escape(action.cmd_args),
-            patterns = xml_escape(patterns),
-            range_tag = range_tag,
-            file_type = file_type,
-        ));
+        out.push_str(&render_thunar_action(&ThunarActionParams {
+            icon: &xml_escape(action.icon),
+            name: &name,
+            submenu: &format!("Konvert/{group}"),
+            unique_id: &format!("konvert-{}", xml_escape(action.id)),
+            command: &format!("{} {}", escaped_exec, xml_escape(action.cmd_args)),
+            description: &format!("Konvert: {name}"),
+            patterns: &xml_escape(patterns),
+            range_tag: &range_tag,
+            file_types: file_type,
+        }));
     }
     out
 }

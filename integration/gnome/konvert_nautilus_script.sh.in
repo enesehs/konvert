@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+if [ $# -gt 0 ]; then
+    exec @EXEC@ @ARGS@ -- "$@"
+elif [ -n "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}" ]; then
+    files=()
+    while IFS= read -r line; do
+        [ -n "$line" ] && files+=("$line")
+    done <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS}"
+    if [ "${#files[@]}" -gt 0 ]; then
+        exec @EXEC@ @ARGS@ -- "${files[@]}"
+    fi
+fi

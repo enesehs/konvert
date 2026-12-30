@@ -269,16 +269,16 @@ cd konvert
 
 #### Alternatif: Betik Kurucu (Çalıştırmadan Önce Denetleyin)
 
-Yukarıdaki paket formatlarının uygun olmadığı dağıtımlar için kurulum betiğini indirip SHA-256 özetini doğrulayın. `enesehs.dev/konvert/install.sh` adresindeki betik doğrudan [`docs/public/install.sh`](../docs/public/install.sh) dosyasından yayınlanır (SHA-256 özetli GitHub Release arşivini indirir ve [`scripts/install.sh`](../scripts/install.sh) ile aynı kurulum adımlarını uygular):
+Yukarıdaki paket formatlarının uygun olmadığı dağıtımlar için kurulum betiğini indirip SHA-256 özetini doğrulayın. Betik doğrudan `main` dalındaki [`scripts/web-install.sh`](../scripts/web-install.sh) dosyasından sunulur (SHA-256 özetli GitHub Release arşivini indirir ve [`scripts/install.sh`](../scripts/install.sh) ile aynı kurulum adımlarını uygular):
 
 ```bash
 # 1. İndir ve SHA-256 özetini doğrula
-curl -fsSL https://enesehs.dev/konvert/install.sh -o /tmp/install.sh
-curl -fsSL https://enesehs.dev/konvert/install.sh.sha256 -o /tmp/install.sh.sha256
-(cd /tmp && sha256sum -c install.sh.sha256)
+curl -fsSL https://raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh -o /tmp/web-install.sh
+curl -fsSL https://raw.githubusercontent.com/enesehs/konvert/main/scripts/web-install.sh.sha256 -o /tmp/web-install.sh.sha256
+(cd /tmp && sha256sum -c web-install.sh.sha256)
 
-# 2. Çalıştırmadan önce incele (isteğe bağlı: less /tmp/install.sh), sonra kur
-bash /tmp/install.sh
+# 2. Çalıştırmadan önce incele (isteğe bağlı: less /tmp/web-install.sh), sonra kur
+bash /tmp/web-install.sh
 ```
 
 </details>
@@ -299,7 +299,7 @@ Konvert; JPEG kodlamayı (`image-rs`), `.srt`/`.vtt` altyazılarını, `.udf`/`.
 | `libjxl` (`cjxl`/`djxl`) | İsteğe bağlı | JPEG XL kodlama ve çözme |
 | `potrace`, `oxipng` | İsteğe bağlı | Raster → SVG vektörleştirme ve kayıpsız PNG optimizasyonu |
 | `python-nautilus` | İsteğe bağlı | GNOME Files (Nautilus) içinde dinamik alt menüler |
-| `kio`, `kcoreaddons` (KF6) | İsteğe bağlı | Yerel KDE Plasma 6 Dolphin iç içe alt menü eklentisi (`dolphin-plugin/`) |
+| `kio`, `kcoreaddons` (KF6) | İsteğe bağlı | Yerel KDE Plasma 6 Dolphin iç içe alt menü eklentisi (`integration/kde/`) |
 
 ---
 
@@ -328,7 +328,7 @@ AMD Ryzen 7 7800X3D (8 çekirdek / 16 iş parçacığı) üzerinde [`scripts/ben
 
 ```mermaid
 flowchart TD
-    DESK["<b>Masaüstü Entegrasyonu</b><br>• Algılayıcı ve masaüstü girdisi (<i>detector.rs, entry.rs</i>)<br>• Dolphin (<i>desktop/dolphin/</i>), Nemo, Thunar, Nautilus<br>• Yerel KF6 Dolphin eklentisi (<i>dolphin-plugin/</i>)"]
+    DESK["<b>Masaüstü Entegrasyonu</b><br>• Algılayıcı ve masaüstü girdisi (<i>detector.rs, entry.rs</i>)<br>• Dolphin (<i>desktop/dolphin/</i>), Nemo, Thunar, Nautilus<br>• Yerel KF6 Dolphin eklentisi (<i>integration/kde/</i>)"]
     FM["<b>Dosya Yöneticileri ve Kabuk Boru Hatları</b><br>KDE Dolphin • Cinnamon Nemo<br>XFCE Thunar • GNOME Nautilus"]
     ENTRY["<b>Giriş ve Dağıtım</b><br>• CLI ayrıştırıcı, toplu kuyruk, izleyici (<i>cli.rs, batch_queue.rs, watch.rs</i>)<br>• Dağıtıcılar (<i>dispatcher/{single,batch,mixed,stdin,integrations}.rs</i>)"]
     CORE["<b>Dönüştürme Çekirdeği</b><br>• Dönüştürücüler (<i>converter/{image/,document/,video/,audio.rs}</i>)<br>• Dağıtım, tespit, şema ve yollar (<i>dispatch.rs, detect.rs, paths.rs, formats_generated.rs</i>)"]
@@ -371,7 +371,7 @@ Modül düzeyindeki görünüm için aşağıdaki bölümlerden birini açın. K
 ```mermaid
 flowchart LR
     USER(["Linux Kullanıcısı"])
-    DPLUG["<b>Dolphin Eklentisi</b><br><i>dolphin-plugin/</i>"]
+    DPLUG["<b>Dolphin Eklentisi</b><br><i>integration/kde/</i>"]
     MAIN["<b>Rust Giriş Noktası</b><br><i>main.rs</i>"]
     CLI["<b>CLI, Kuyruk ve İzleyici</b><br><i>cli.rs • batch_queue.rs • watch.rs</i>"]
     DISPS["<b>Tekli, Toplu ve Karışık</b><br><i>dispatcher/{mod,single,batch,mixed}.rs</i>"]
@@ -552,7 +552,7 @@ flowchart TD
 
     subgraph DESKTOP["Masaüstü Entegrasyonu"]
         DDET["<b>Algılayıcı ve Masaüstü Girdisi</b><br><i>desktop/{detector,entry}.rs</i>"]
-        DPLUG["<b>Dolphin KF6 Eklentisi</b><br><i>dolphin-plugin/{konvertfileitemaction.cpp,actions_data.h,formats_data.h}</i>"]
+        DPLUG["<b>Dolphin KF6 Eklentisi</b><br><i>integration/kde/{konvertfileitemaction.cpp,actions_data.h,formats_data.h}</i>"]
         DOLP["<b>Dolphin Entegrasyonu</b><br><i>desktop/dolphin/{mod,actions,menu,install}.rs</i>"]
         NAUT["<b>Nautilus Entegrasyonu</b><br><i>desktop/nautilus.rs</i>"]
         NEMO["<b>Nemo Entegrasyonu</b><br><i>desktop/nemo.rs</i>"]
@@ -585,7 +585,7 @@ flowchart TD
 
 </details>
 
-**Neden Rust + Qt6/Breeze?** CLI ve dosya yöneticisi orkestratörü hızlı açılış, sıfır boşta bellek tüketimi, güvenli süreç/sinyal yönetimi ve atomik G/Ç için Rust ile yazılmıştır. İsteğe bağlı ayarlar/geçmiş arayüzü ise Electron veya tarayıcı motoru paketlemeden KDE Plasma'nın Breeze temasını, renk paletini ve HiDPI ölçeklemesini devralmak için yerel Qt6 Widgets kullanır. KDE Plasma 6 üzerinde isteğe bağlı yerel `KAbstractFileItemActionPlugin` (`dolphin-plugin/` içindeki `konvertfileitemaction`) canlı iç içe alt menüler (`Konvert ▸ Döndür ve Çevir ▸ ...`) sunar; diğer ortamlarda `.desktop` ServiceMenu yedeği otomatik devreye girer.
+**Neden Rust + Qt6/Breeze?** CLI ve dosya yöneticisi orkestratörü hızlı açılış, sıfır boşta bellek tüketimi, güvenli süreç/sinyal yönetimi ve atomik G/Ç için Rust ile yazılmıştır. İsteğe bağlı ayarlar/geçmiş arayüzü ise Electron veya tarayıcı motoru paketlemeden KDE Plasma'nın Breeze temasını, renk paletini ve HiDPI ölçeklemesini devralmak için yerel Qt6 Widgets kullanır. KDE Plasma 6 üzerinde isteğe bağlı yerel `KAbstractFileItemActionPlugin` (`integration/kde/` içindeki `konvertfileitemaction`) canlı iç içe alt menüler (`Konvert ▸ Döndür ve Çevir ▸ ...`) sunar; diğer ortamlarda `.desktop` ServiceMenu yedeği otomatik devreye girer.
 
 > [!NOTE]
 > **Hedef Boyut Birimleri ve Kapsayıcı Davranışı:** Boyut bayrakları (`--target-size`, `email_25mb`) ve `parse_size_bytes` ikili 1024 tabanlı birimleri (`KB/KiB = 1024`, `MB/MiB = 1024^2`, `GB/GiB = 1024^3`) kullanır. `discord` hedefi `config.toml` içindeki `general.discord_target_size` değerini (varsayılan `"10MB"`, yapılandırılabilir) okur ve Discord'un ondalık MB yükleme sınırını aşmamak için güvenli yükleme payı uygular (`discord_20mb` ve `discord_8mb` takma adları da desteklenmeye devam eder). Hedef boyutlu video sıkıştırma, Discord, e-posta istemcileri ve tarayıcılarda evrensel oynatılabilirlik için H.264 + AAC kodlamalı `.mp4` (`+faststart`) çıktısı üretir.
