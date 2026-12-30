@@ -49,11 +49,11 @@ const TARGETS: Record<
   Target,
   { sizes: [string, string]; total: string; saved: number; time: string }
 > = {
-  PNG: { sizes: ["1,2 MB", "1,8 MB"], total: "3,0 MB", saved: 51, time: "14ms" },
-  JPG: { sizes: ["0,9 MB", "1,1 MB"], total: "2,0 MB", saved: 67, time: "11ms" },
-  JXL: { sizes: ["0,5 MB", "0,7 MB"], total: "1,2 MB", saved: 81, time: "22ms" },
-  WEBP: { sizes: ["0,6 MB", "0,8 MB"], total: "1,4 MB", saved: 77, time: "18ms" },
-  AVIF: { sizes: ["0,4 MB", "0,6 MB"], total: "1,0 MB", saved: 83, time: "38ms" },
+  PNG: { sizes: ["1,2 MB", "1,8 MB"], total: "3,0 MB", saved: 51, time: "12ms" },
+  JPG: { sizes: ["0,9 MB", "1,1 MB"], total: "2,0 MB", saved: 67, time: "43ms" },
+  JXL: { sizes: ["0,5 MB", "0,7 MB"], total: "1,2 MB", saved: 81, time: "64ms" },
+  WEBP: { sizes: ["0,6 MB", "0,8 MB"], total: "1,4 MB", saved: 77, time: "89ms" },
+  AVIF: { sizes: ["0,4 MB", "0,6 MB"], total: "1,0 MB", saved: 83, time: "77ms" },
 };
 
 type Phase = "idle" | "converting" | "done";

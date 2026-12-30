@@ -20,7 +20,7 @@ export const de: Translations = {
     ],
     roadmapTitle: "Roadmap — Konvert",
     roadmapDescription:
-      "Entdecken Sie Konverts veröffentlichtes v0.6.1-Release, die Sicherheits- & Stabilitätshärtung und die geplanten v0.7.0-Meilensteine.",
+      "Entdecken Sie Konverts veröffentlichtes v0.6.3-Release (26.9x schnelleres AVIF, 9-Sprachen-Parität, kommentarerhaltendes TOML) und geplante v0.7.0-Meilensteine.",
   },
   nav: {
     why: "Warum Konvert",
@@ -115,11 +115,11 @@ export const de: Translations = {
     ],
     oldWayResult: "ERGEBNIS: ZEITVERLUST · DATENSCHUTZRISIKO · UNTERBROCHENER FLOW",
     newWayTitle: "Die Konvert-Methode: Rechtsklick und fertig",
-    newWaySubtitle: "100% offline, null Leerlauf-Overhead, in 1 Sekunde konvertiert.",
+    newWaySubtitle: "100% offline, null Leerlauf-Overhead, 1080p-Bildkonvertierung unter 100ms.",
     newWayPoints: [
-      "Rechtsklick im Dateimanager -> Zielformat wählen -> in 1 Sekunde lokal konvertiert",
+      "Rechtsklick im Dateimanager -> Zielformat wählen -> in Millisekunden lokal konvertiert",
       "100% Offline: Ihre Daten verlassen niemals die SSD, null Telemetrie, null Hintergrund-Uploads",
-      "Hardwarebeschleunigte Rust-Engine: 0 MB RAM im Leerlauf, startet nur auf Abruf und beendet sich sofort",
+      "Rust-Engine: 0 MB RAM im Leerlauf, 26.9x schnelleres AVIF in v0.6.3, startet nur auf Abruf und beendet sich sofort",
       "Native System-Benachrichtigung: Neue Datei erscheint sofort neben dem Original",
     ],
   },
@@ -128,19 +128,19 @@ export const de: Translations = {
     fileCount1: "1 Datei",
     fileCount2: "2 Dateien (1 neu)",
     sourceTag: "QUELLE",
-    newTag: "NEU · -21.1%",
-    converting: "Konvertierung (libjxl)...",
-    doneToastTitle: "Konvertiert (240ms)",
-    doneToastDetail: "screenshot-01.jxl erstellt (26 MB)",
+    newTag: "NEU · 77ms AVIF",
+    converting: "Konvertierung (avifenc)...",
+    doneToastTitle: "Konvertiert (77ms)",
+    doneToastDetail: "screenshot-01.avif erstellt (1080p)",
     menuOpen: "Datei öffnen",
     menuCopy: "In Zwischenablage kopieren",
-    bottomStatus: "RECHTSKLICK · JXL WÄHLEN · SOFORT LOKAL KONVERTIEREN",
+    bottomStatus: "RECHTSKLICK · AVIF WÄHLEN · 26.9x SCHNELLER IN v0.6.3",
     replay: "Wiederholen",
-    summaryTitle: "Benchmark-Zusammenfassung",
+    summaryTitle: "Getestete v0.6.3 Benchmark-Zusammenfassung (1080p)",
     summaryItems: [
-      "33 MB → 26 MB · Verlustfreie lokale Kompression (-21.1%)",
+      "AVIF: 2.075ms (v0.6.2) → 77ms (v0.6.3) · 26.9x schneller",
+      "BMP/ICO: direkt im Speicher via image-rs · 20–22ms (1.65x Batch)",
       "0 Bytes auf externe Server hochgeladen · 100% offline",
-      "Sofortige Desktop-Benachrichtigung · D-Bus integriert (240ms)",
     ],
   },
   trustMetrics: {
@@ -219,7 +219,7 @@ export const de: Translations = {
         desc: "Erzwingt verlustfreie Bild- und CRF-0-Videokodierung mit 320k Audio für mathematisch exakte Master.",
       },
     ],
-    capabilitiesTitle: "v0.6.1 Desktop- & CLI-Workflows",
+    capabilitiesTitle: "v0.6.3 Desktop- & CLI-Workflows",
     capabilitiesTag: "INTEGRIERTE WERKZEUGE · KEIN DAEMON",
     capabilities: [
       {
@@ -301,12 +301,12 @@ export const de: Translations = {
     },
   },
   whatsNew: {
-    badge: "NEU IN v0.6.x",
-    title: "Entwickelt für echte Desktop-Stapelverarbeitung.",
+    badge: "NEU IN v0.6.3",
+    title: "Bis zu 26.9x schneller, gebaut für echte Desktop-Workflows.",
     subtitle:
-      "v0.6.0 bringt native KDE-Plasma-6-Menüs, ordnerübergreifende Warteschlangen, 3GP, Untertitel, QR-Dekodierung und PDF-Werkzeuge—während v0.6.1 Sicherheit und Stabilität härtet.",
-    shippedBadge: "v0.6.1 · VERÖFFENTLICHT",
-    hardeningBadge: "v0.6.1 · HÄRTUNG",
+      "v0.6.3 bringt Hybrid-avifenc-Encoding, In-Memory-BMP/ICO-Fast-Paths, PATH-Lookup-Cache, kommentarerhaltendes toml_edit, 9-Sprachen-GUI-Parität und Untertitel-Klammer-Fix (#11).",
+    shippedBadge: "v0.6.3 · VERÖFFENTLICHT",
+    hardeningBadge: "v0.6.3 · PERFORMANCE",
     shippedTitle: "Desktop-Workflows & Formaterweiterung",
     shippedSubtitle: "Sofort verfügbar über AUR (konvert-bin), .deb, .rpm und SHA-256-geprüftes Skript.",
     shippedItems: [

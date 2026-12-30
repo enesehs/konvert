@@ -20,7 +20,7 @@ export const en: Translations = {
     ],
     roadmapTitle: "Roadmap — Konvert",
     roadmapDescription:
-      "Explore Konvert's shipped v0.6.1 release, security & reliability hardening, and v0.7.0 planned milestones.",
+      "Explore Konvert's shipped v0.6.3 release (26.9x faster AVIF, 9-language parity, comment-preserving TOML) and v0.7.0 planned milestones.",
   },
   nav: {
     why: "Why Konvert",
@@ -115,11 +115,11 @@ export const en: Translations = {
     ],
     oldWayResult: "RESULT: WASTED TIME · PRIVACY RISKS · BROKEN FLOW",
     newWayTitle: "The Konvert Way: Right-Click & Done",
-    newWaySubtitle: "100% offline, zero idle overhead, converted in 1 second.",
+    newWaySubtitle: "100% offline, zero idle overhead, sub-100ms 1080p image conversion.",
     newWayPoints: [
-      "Right-click any file in your file manager -> pick target format -> converted in 1 second",
+      "Right-click any file in your file manager -> pick target format -> converted in milliseconds",
       "100% Offline: Your files never leave your SSD, zero telemetry, zero background uploads",
-      "Hardware-accelerated Rust speed: 0 MB idle RAM, spawns on-demand and exits instantly",
+      "Hardware-accelerated Rust speed: 0 MB idle RAM, 26.9x faster AVIF in v0.6.3, exits instantly",
       "Instant native desktop notification: Converted file appears right beside the original",
     ],
   },
@@ -128,19 +128,19 @@ export const en: Translations = {
     fileCount1: "1 file",
     fileCount2: "2 files (1 new)",
     sourceTag: "SOURCE",
-    newTag: "NEW · -21.1%",
-    converting: "Converting (libjxl)...",
-    doneToastTitle: "Converted (240ms)",
-    doneToastDetail: "screenshot-01.jxl created (26 MB)",
+    newTag: "NEW · 77ms AVIF",
+    converting: "Converting (avifenc)...",
+    doneToastTitle: "Converted (77ms)",
+    doneToastDetail: "screenshot-01.avif created (1080p)",
     menuOpen: "Open File",
     menuCopy: "Copy to Clipboard",
-    bottomStatus: "RIGHT CLICK · SELECT JXL · INSTANT LOCAL CONVERSION",
+    bottomStatus: "RIGHT CLICK · SELECT AVIF · 26.9x FASTER IN v0.6.3",
     replay: "Replay",
-    summaryTitle: "Benchmark Summary",
+    summaryTitle: "Tested v0.6.3 Benchmark Summary (1080p)",
     summaryItems: [
-      "33 MB → 26 MB · Lossless local compression (-21.1%)",
+      "AVIF: 2,075ms (v0.6.2) → 77ms (v0.6.3) · 26.9x speedup",
+      "BMP/ICO: direct in-memory image-rs · 20–22ms (up to 1.65x batch)",
       "0 bytes uploaded to external servers · 100% offline",
-      "Instant desktop notification · D-Bus integrated (240ms)",
     ],
   },
   trustMetrics: {
@@ -219,7 +219,7 @@ export const en: Translations = {
         desc: "Forces lossless image and CRF 0 video encoding with 320k audio for mathematically faithful masters.",
       },
     ],
-    capabilitiesTitle: "v0.6.1 Desktop & CLI Workflows",
+    capabilitiesTitle: "v0.6.3 Desktop & CLI Workflows",
     capabilitiesTag: "BUILTIN TOOLS · NO EXTRA DAEMON",
     capabilities: [
       {
@@ -301,12 +301,12 @@ export const en: Translations = {
     },
   },
   whatsNew: {
-    badge: "WHAT'S NEW IN v0.6.x",
-    title: "Built for real desktop batch workflows.",
+    badge: "WHAT'S NEW IN v0.6.3",
+    title: "Up to 26.9x faster, built for real desktop workflows.",
     subtitle:
-      "v0.6.0 brings native KDE Plasma 6 menus, cross-directory batching, 3GP, subtitles, QR decoding, and PDF page tools—while v0.6.1 hardens security and edge cases.",
-    shippedBadge: "v0.6.1 · SHIPPED",
-    hardeningBadge: "v0.6.1 · HARDENING",
+      "v0.6.3 delivers hybrid avifenc encoding, in-memory BMP/ICO fast paths, PATH lookup caching, comment-preserving toml_edit config saves, 9-language GUI parity, and literal-brace subtitle fixes (#11).",
+    shippedBadge: "v0.6.3 · SHIPPED",
+    hardeningBadge: "v0.6.3 · PERFORMANCE",
     shippedTitle: "Desktop Workflows & Format Expansion",
     shippedSubtitle: "Available today via AUR (konvert-bin), .deb, .rpm, and checksummed install script.",
     shippedItems: [

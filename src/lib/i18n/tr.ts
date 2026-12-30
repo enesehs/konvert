@@ -20,7 +20,7 @@ export const tr: Translations = {
     ],
     roadmapTitle: "Yol Haritası — Konvert",
     roadmapDescription:
-      "Konvert'in v0.6.1 sürümünü, güvenlik ve kararlılık sertleştirmesini ve v0.7.0 hedeflerini inceleyin.",
+      "Konvert'in yayınlanan v0.6.3 sürümünü (26.9x hızlı AVIF, 9 dil paritesi, yorum koruyan TOML) ve planlanan v0.7.0 hedeflerini inceleyin.",
   },
   nav: {
     why: "Neden Konvert",
@@ -115,11 +115,11 @@ export const tr: Translations = {
     ],
     oldWayResult: "SONUÇ: ZAMAN KAYBI · GİZLİLİK RİSKİ · İŞ AKIŞI KOPUKLUĞU",
     newWayTitle: "Konvert Çözümü: Doğrudan Sağ Tıkla ve Geç",
-    newWaySubtitle: "Tamamen çevrimdışı, sıfır hafıza yükü, 1 saniyede yerel çıktı.",
+    newWaySubtitle: "Tamamen çevrimdışı, sıfır hafıza yükü, 100 ms altında 1080p görsel dönüşümü.",
     newWayPoints: [
-      "Dosya yöneticinde dosyaya sağ tıkla -> hedef formatı seç -> 1 saniyede yerel dönüştür",
+      "Dosya yöneticinde dosyaya sağ tıkla -> hedef formatı seç -> milisaniyeler içinde yerel dönüştür",
       "%100 Çevrimdışı & Yerel: Dosyaların diskinden asla ayrılmaz, sıfır telemetri, sıfır arka plan yüklemesi",
-      "Donanım hızlandırmalı Rust motoru: Boşta 0 MB RAM, sadece tıklandığında çalışır ve anında kapanır",
+      "Rust motoru: Boşta 0 MB RAM, v0.6.3'te 26.9x hızlı AVIF, sadece tıklandığında çalışır ve anında kapanır",
       "Sistem bildirimiyle anında hazır: Yeni dosya orijinalin hemen altında belirir",
     ],
   },
@@ -128,19 +128,19 @@ export const tr: Translations = {
     fileCount1: "1 dosya",
     fileCount2: "2 dosya (1 yeni)",
     sourceTag: "KAYNAK",
-    newTag: "YENİ · -21.1%",
-    converting: "İşleniyor (libjxl)...",
-    doneToastTitle: "Dönüştürüldü (240ms)",
-    doneToastDetail: "screenshot-01.jxl oluşturuldu (26 MB)",
+    newTag: "YENİ · 77ms AVIF",
+    converting: "İşleniyor (avifenc)...",
+    doneToastTitle: "Dönüştürüldü (77ms)",
+    doneToastDetail: "screenshot-01.avif oluşturuldu (1080p)",
     menuOpen: "Dosyayı Aç",
     menuCopy: "Panoya Kopyala",
-    bottomStatus: "SAĞ TIKLA · JXL SEÇ · ANINDA YEREL OLUŞTUR",
+    bottomStatus: "SAĞ TIKLA · AVIF SEÇ · v0.6.3 İLE 26.9x DAHA HIZLI",
     replay: "Yeniden Oynat",
-    summaryTitle: "Kazanç Özeti (Benchmark)",
+    summaryTitle: "Test Edilen v0.6.3 Kıyaslama Özeti (1080p)",
     summaryItems: [
-      "33 MB → 26 MB · Kayıpsız yerel sıkıştırma (-%21.1)",
+      "AVIF: 2.075ms (v0.6.2) → 77ms (v0.6.3) · 26.9x hızlanma",
+      "BMP/ICO: doğrudan bellek içi image-rs · 20–22ms (topluda 1.65x)",
       "0 bayt harici sunuculara yüklendi · %100 çevrimdışı",
-      "Anlık yerel masaüstü bildirimi · D-Bus entegre (240ms)",
     ],
   },
   trustMetrics: {
@@ -219,7 +219,7 @@ export const tr: Translations = {
         desc: "Görsel ve videoda kayıpsız kodlama (CRF 0, 320k ses) ile piksel ve ses detayını sıfır kayıpla korur.",
       },
     ],
-    capabilitiesTitle: "v0.6.1 Masaüstü ve CLI İş Akışları",
+    capabilitiesTitle: "v0.6.3 Masaüstü ve CLI İş Akışları",
     capabilitiesTag: "DAHİLİ ARAÇLAR · EK DAEMON YOK",
     capabilities: [
       {
@@ -301,12 +301,12 @@ export const tr: Translations = {
     },
   },
   whatsNew: {
-    badge: "v0.6.x YENİLİKLERİ",
-    title: "Gerçek masaüstü toplu iş akışları için tasarlandı.",
+    badge: "v0.6.3 YENİLİKLERİ",
+    title: "26.9x'e varan hızlanma, gerçek masaüstü iş akışları için.",
     subtitle:
-      "v0.6.0 yerel KDE Plasma 6 menüleri, dizinler arası kuyruk, 3GP, altyazılar, QR çözme ve PDF sayfa araçlarını getiriyor; v0.6.1 ise güvenlik ve kararlılığı sertleştiriyor.",
-    shippedBadge: "v0.6.1 · YAYINLANDI",
-    hardeningBadge: "v0.6.1 · SERTLEŞTİRME",
+      "v0.6.3 hibrit avifenc kodlama, bellek içi BMP/ICO hızlı yolları, PATH arama önbelleği, yorum koruyan toml_edit kaydı, 9 dilde tam arayüz paritesi ve altyazı süslü parantez düzeltmesini (#11) getiriyor.",
+    shippedBadge: "v0.6.3 · YAYINLANDI",
+    hardeningBadge: "v0.6.3 · PERFORMANS",
     shippedTitle: "Masaüstü İş Akışları ve Format Genişlemesi",
     shippedSubtitle: "AUR (konvert-bin), .deb, .rpm ve SHA-256 doğrulamalı betikle hemen kullanılabilir.",
     shippedItems: [

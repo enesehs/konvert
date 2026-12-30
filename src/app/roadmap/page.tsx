@@ -4,15 +4,57 @@ import { RoadmapContent } from "@/components/site/roadmap-content";
 import { SiteFooter } from "@/components/site/site-footer";
 import { MobileCta } from "@/components/site/mobile-cta";
 
+const ROADMAP_URL = "https://enesehs.dev/konvert/roadmap";
+
 export const metadata: Metadata = {
-  title: "Roadmap — Konvert",
+  title: "Roadmap",
   description:
-    "Explore Konvert's shipped v0.6.1 release, security & reliability hardening, and v0.7.0 planned milestones.",
+    "Explore Konvert's shipped v0.6.3 release (26.9x faster AVIF, 9-language parity, comment-preserving TOML) and planned v0.7.0 milestones.",
+  alternates: {
+    canonical: ROADMAP_URL,
+  },
+  openGraph: {
+    title: "Roadmap — Konvert",
+    description:
+      "Track Konvert releases from v0.6.3 performance & security milestones to planned v0.7.0 pipeline presets, clipboard/drop-zone, and Flathub publishing.",
+    url: ROADMAP_URL,
+    siteName: "Konvert",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Roadmap — Konvert",
+    description:
+      "Track Konvert releases from v0.6.3 performance milestones to planned v0.7.0 features.",
+  },
+};
+
+const breadcrumbJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    {
+      "@type": "ListItem",
+      position: 1,
+      name: "Konvert",
+      item: "https://enesehs.dev/konvert/",
+    },
+    {
+      "@type": "ListItem",
+      position: 2,
+      name: "Roadmap",
+      item: ROADMAP_URL,
+    },
+  ],
 };
 
 export default function RoadmapPage() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <SiteHeader />
       <main id="main" className="relative flex-1">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
